@@ -60,11 +60,12 @@ public static class OutlineNavigation
     }
 
     /// <summary>
-    /// The headings the panel should show: those within the depth limit whose text matches
+    /// The headings a list of them should show (Insert Reference's; the panel's own rows come
+    /// from <see cref="OutlineSections.Rows"/>): those within the depth limit whose text matches
     /// the filter.
     ///
     /// Non-matching headings are dropped rather than dimmed, and their children are not kept
-    /// for context. The list is flat and has no expanders, so a parent retained only to
+    /// for context. A list being filtered has no expanders, so a parent retained only to
     /// explain a child would be indistinguishable from a parent that matched - and clicking
     /// it would jump somewhere the user did not search for.
     ///

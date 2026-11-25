@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using PaulTechGuy.MQ.App.ViewModels;
 using Windows.System;
 
 namespace PaulTechGuy.MQ.App.Views;
@@ -60,6 +61,14 @@ public sealed partial class MainWindow
         OutlineList.AddHandler(
             UIElement.DoubleTappedEvent, new DoubleTappedEventHandler(OnOutlineDoubleTapped), handledEventsToo: true);
 
+        // ContextRequested rather than RightTapped, so the Menu key and a press-and-hold raise it
+        // too; handled events, because a ListViewItem marks them on its way.
+        OutlineList.AddHandler(
+            UIElement.ContextRequestedEvent,
+            new Windows.Foundation.TypedEventHandler<UIElement, ContextRequestedEventArgs>(OnOutlineContextRequested),
+            handledEventsToo: true);
+
+        OutlineList.SetExpanded = SetOutlineSectionExpanded;
 
         OutlineFilterBox.GotFocus += OnOutlineGotFocus;
         OutlineFilterBox.KeyDown += OnOutlineFilterKeyDown;
@@ -150,7 +159,9 @@ public sealed partial class MainWindow
     /// </summary>
     private async void OnOutlineSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_followingOutline)
+        // A row leaving the list can take the selection with it. That is the panel redrawing, not
+        // the user picking anything, and the highlight is put back once it has finished.
+        if (_followingOutline || ViewModel.IsUpdatingOutlineRows)
         {
             return;
         }
@@ -165,6 +176,36 @@ public sealed partial class MainWindow
             case VirtualKey.Enter:
                 e.Handled = true;
                 await ViewModel.GoToOutlineRowAsync(OutlineList.SelectedIndex, focusEditor: true);
+                break;
+
+            // Left and Right are a tree's: open, then step in; close, then step out. Stepping
+            // shows the section in the document, as Up and Down do.
+            case VirtualKey.Right when OutlineList.SelectedItem is OutlineRowViewModel { CanExpand: true } row:
+                e.Handled = true;
+
+                if (row.IsExpanded)
+                {
+                    MoveToOutlineRow(OutlineList.SelectedIndex + 1);
+                }
+                else
+                {
+                    SetOutlineSectionExpanded(row, expand: true);
+                }
+
+                break;
+
+            case VirtualKey.Left when OutlineList.SelectedItem is OutlineRowViewModel row:
+                e.Handled = true;
+
+                if (row.IsExpanded)
+                {
+                    SetOutlineSectionExpanded(row, expand: false);
+                }
+                else
+                {
+                    MoveToOutlineRow(ViewModel.OutlineParentOf(row));
+                }
+
                 break;
 
             // The way back out for anyone who arrived by keyboard. Without it the panel is
@@ -198,7 +239,9 @@ public sealed partial class MainWindow
         // document shorter than the panel, and a click in the space below the last heading
         // selects nothing - so without this, pointing at empty space would take the editor
         // to whatever row was picked last.
-        if (!IsOutlineRow(e.OriginalSource))
+        //
+        // Nor one on a chevron, which has already done what it does.
+        if (!IsOutlineRow(e.OriginalSource) || IsOutlineChevron(e.OriginalSource))
         {
             return;
         }
@@ -247,7 +290,9 @@ public sealed partial class MainWindow
     /// Walked up the visual tree rather than asked of the source directly: what gets hit is
     /// the TextBlock the row draws, and the row itself is a parent or three above it.
     /// </summary>
-    private static bool IsOutlineRow(object? source)
+    private static bool IsOutlineRow(object? source) => OutlineItemAt(source) is not null;
+
+    private static ListViewItem? OutlineItemAt(object? source)
     {
         DependencyObject? node = source as DependencyObject;
 
@@ -256,7 +301,7 @@ public sealed partial class MainWindow
             node = VisualTreeHelper.GetParent(node);
         }
 
-        return node is not null;
+        return node as ListViewItem;
     }
 
     /// <summary>
@@ -293,6 +338,145 @@ public sealed partial class MainWindow
 
             default:
                 break;
+        }
+    }
+
+    // ----------------------------------------------------------------- sections
+
+    /// <summary>
+    /// The chevron takes the press before its row does, so clicking it neither selects the row
+    /// nor goes to the heading. A row with no chevron lets the press through, to be the row's.
+    /// </summary>
+    private void OnOutlineChevronPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is Border { DataContext: OutlineRowViewModel { CanExpand: true } } chevron
+            && e.GetCurrentPoint(chevron).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = chevron.CapturePointer(e.Pointer);
+        }
+    }
+
+    /// <summary>
+    /// Acts on release, and only over the chevron, so a press can be taken back by sliding off
+    /// it and a finger scrolling the list does not collapse whatever it landed on.
+    /// </summary>
+    private void OnOutlineChevronReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is not Border { DataContext: OutlineRowViewModel row, PointerCaptures.Count: > 0 } chevron)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        chevron.ReleasePointerCapture(e.Pointer);
+
+        Windows.Foundation.Point at = e.GetCurrentPoint(chevron).Position;
+
+        if (at.X >= 0 && at.Y >= 0 && at.X <= chevron.ActualWidth && at.Y <= chevron.ActualHeight)
+        {
+            SetOutlineSectionExpanded(row, !row.IsExpanded);
+        }
+    }
+
+    /// <summary>Whether a pointer event started on a chevron that does something.</summary>
+    private static bool IsOutlineChevron(object? source)
+    {
+        for (DependencyObject? node = source as DependencyObject;
+             node is not null and not ListViewItem;
+             node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is Border { Name: "OutlineChevron" } chevron)
+            {
+                return chevron.DataContext is OutlineRowViewModel { CanExpand: true };
+            }
+        }
+
+        return false;
+    }
+
+    private void SetOutlineSectionExpanded(OutlineRowViewModel row, bool expand) =>
+        KeepingOutlineFocus(() => ViewModel.SetOutlineSectionExpanded(row, expand));
+
+    /// <summary>
+    /// Runs a change to the rows, and leaves the keyboard on the highlighted row if a row had it:
+    /// the one it was on may have just been folded away.
+    /// </summary>
+    private void KeepingOutlineFocus(Action change)
+    {
+        bool hadFocus = OutlineItemAt(FocusManager.GetFocusedElement(OutlineList.XamlRoot)) is OutlineTreeItem;
+
+        change();
+
+        if (hadFocus && OutlineList.SelectedIndex >= 0)
+        {
+            FocusOutlineRow(OutlineList.SelectedIndex);
+        }
+    }
+
+    /// <summary>Selects a row as the arrow keys would, and puts the keyboard on it.</summary>
+    private void MoveToOutlineRow(int index)
+    {
+        if (index >= 0 && index < ViewModel.OutlineRows.Count)
+        {
+            OutlineList.SelectedIndex = index;
+            FocusOutlineRow(index);
+        }
+    }
+
+    /// <summary>The layout is for a row that has only just been scrolled to, and has no container yet.</summary>
+    private void FocusOutlineRow(int index)
+    {
+        OutlineList.ScrollIntoView(ViewModel.OutlineRows[index]);
+        OutlineList.UpdateLayout();
+        (OutlineList.ContainerFromIndex(index) as ListViewItem)?.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>
+    /// The outline's menu. On a row it offers that section; anywhere else in the list, only the
+    /// two items that act on all of them. None of them is a <c>Writes(...)</c>: collapsing
+    /// changes the panel and never the document.
+    /// </summary>
+    private void OnOutlineContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (!ViewModel.HasOutlineRows || IsInScrollBar(e.OriginalSource))
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        ListViewItem? item = OutlineItemAt(e.OriginalSource);
+        var menu = new MenuFlyout();
+
+        if (item?.Content is OutlineRowViewModel row)
+        {
+            bool expand = row.CanExpand && !row.IsExpanded;
+
+            var toggle = new MenuFlyoutItem { Text = expand ? "Expand" : "Collapse", IsEnabled = row.CanExpand };
+            toggle.Click += (_, _) => SetOutlineSectionExpanded(row, expand);
+
+            menu.Items.Add(toggle);
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
+
+        var collapseAll = new MenuFlyoutItem { Text = "Collapse All", IsEnabled = ViewModel.CanCollapseOutline };
+        collapseAll.Click += (_, _) => KeepingOutlineFocus(ViewModel.CollapseAllOutlineSections);
+
+        var expandAll = new MenuFlyoutItem { Text = "Expand All", IsEnabled = ViewModel.CanExpandOutline };
+        expandAll.Click += (_, _) => KeepingOutlineFocus(ViewModel.ExpandAllOutlineSections);
+
+        menu.Items.Add(collapseAll);
+        menu.Items.Add(expandAll);
+
+        FrameworkElement target = item ?? (FrameworkElement)OutlineList;
+
+        if (e.TryGetPosition(target, out Windows.Foundation.Point point))
+        {
+            menu.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        }
+        else
+        {
+            menu.ShowAt(target);
         }
     }
 

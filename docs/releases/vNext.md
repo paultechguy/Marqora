@@ -9,6 +9,13 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## Collapse sections in the outline
+
+A heading with others under it now has a chevron in the outline. Click it, or press `Left` and
+`Right`, to collapse or expand that section; right-click for Collapse All and Expand All. Filtering
+still finds headings inside collapsed sections. What is collapsed lasts while the document is open
+and follows its headings as you edit. Nothing is saved to the file.
+
 ## Fixes
 
 **The preview's right-click menu says what it exports.** Right-clicking a diagram offered Export to

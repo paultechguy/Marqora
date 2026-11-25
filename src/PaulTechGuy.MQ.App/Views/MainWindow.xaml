@@ -2551,13 +2551,13 @@
                                    Style="{StaticResource MqCaptionTextStyle}"
                                    Visibility="{x:Bind CollapsedWhen(ViewModel.HasOutlineRows), Mode=OneWay}" />
 
-                        <ListView x:Name="OutlineList"
-                                  ItemsSource="{x:Bind ViewModel.OutlineRows, Mode=OneWay}"
-                                  SelectionMode="Single"
-                                  Padding="0,0,0,8"
-                                  ItemContainerStyle="{StaticResource MqListRowStyle}"
-                                  AutomationProperties.Name="Document outline">
-                            <ListView.ItemTemplate>
+                        <views:OutlineTreeList x:Name="OutlineList"
+                                               ItemsSource="{x:Bind ViewModel.OutlineRows, Mode=OneWay}"
+                                               SelectionMode="Single"
+                                               Padding="0,0,0,8"
+                                               ItemContainerStyle="{StaticResource MqListRowStyle}"
+                                               AutomationProperties.Name="Document outline">
+                            <views:OutlineTreeList.ItemTemplate>
                                 <DataTemplate x:DataType="vm:OutlineRowViewModel">
                                     <!--
                                         Two runs rather than one string. The number is the
@@ -2574,15 +2574,41 @@
                                         between two runs is content, not layout: XAML
                                         collapses it to a space, which would indent every
                                         unnumbered row by one character.
+
+                                        The chevron's column keeps its width on a row without
+                                        one, so the words line up. Its negative margin reaches
+                                        over the row's padding, which gives it a fair size to
+                                        press without pushing the words any further in.
                                     -->
-                                    <TextBlock Margin="{x:Bind Indent}"
-                                               FontWeight="{x:Bind Weight}"
-                                               FontSize="12.5"
-                                               TextTrimming="CharacterEllipsis"
-                                               ToolTipService.ToolTip="{x:Bind Tooltip}"><Run Text="{x:Bind NumberLabel}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /><Run Text="{x:Bind Text}" /></TextBlock>
+                                    <Grid Margin="{x:Bind Indent, Mode=OneWay}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border x:Name="OutlineChevron"
+                                                Margin="-10,-4,0,-4"
+                                                Padding="4,0,0,0"
+                                                Background="Transparent"
+                                                PointerPressed="OnOutlineChevronPressed"
+                                                PointerReleased="OnOutlineChevronReleased">
+                                            <FontIcon Glyph="{x:Bind ChevronGlyph, Mode=OneWay}"
+                                                      FontSize="9"
+                                                      Opacity="0.7"
+                                                      HorizontalAlignment="Left"
+                                                      VerticalAlignment="Center"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </Border>
+
+                                        <TextBlock Grid.Column="1"
+                                                   FontWeight="{x:Bind Weight, Mode=OneWay}"
+                                                   FontSize="12.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}"><Run Text="{x:Bind NumberLabel, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /><Run Text="{x:Bind Text, Mode=OneWay}" /></TextBlock>
+                                    </Grid>
                                 </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
+                            </views:OutlineTreeList.ItemTemplate>
+                        </views:OutlineTreeList>
                     </Grid>
                 </Grid>
             </Border>

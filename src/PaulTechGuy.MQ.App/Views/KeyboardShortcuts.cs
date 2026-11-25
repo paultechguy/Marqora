@@ -118,6 +118,7 @@ internal static class KeyboardShortcuts
 
             new("Dock the outline, or move it to the window edge", "Alt+4"),
             new("Go to the outline, and back", "Alt+Shift+4"),
+            new("Collapse or expand a section in the outline", "Left / Right"),
             new("Leave the outline", "Escape"),
 
             new("Dock the folder panel, or move it to the window edge", "Alt+6"),
