@@ -794,6 +794,9 @@ public sealed partial class MainWindow
         // Deliberately not joined by the exports below them: those are about the document,
         // they are what this menu has always meant by Export, and a diagram that wants a
         // file of its own can be opened in its own window and exported from there.
+        //
+        // They say Document, unlike the File menu's, because this menu is also raised on a
+        // diagram, where a bare Export reads as being about the diagram.
         _openDiagramItem = new MenuFlyoutItem { Text = "Open in Window" };
         _openDiagramItem.Click += (_, _) => OpenClickedDiagram(maximize: false);
 
@@ -821,16 +824,16 @@ public sealed partial class MainWindow
         menu.Items.Add(_copyDiagramSvgItem);
         menu.Items.Add(_diagramSeparator);
 
-        var pdf = new MenuFlyoutItem { Text = "Export to PDF..." };
+        var pdf = new MenuFlyoutItem { Text = "Export Document to PDF..." };
         pdf.Click += (_, _) => ViewModel.ExportPdfCommand.Execute(null);
 
-        var html = new MenuFlyoutItem { Text = "Export to HTML..." };
+        var html = new MenuFlyoutItem { Text = "Export Document to HTML..." };
         html.Click += (_, _) => ViewModel.ExportHtmlCommand.Execute(null);
 
-        var word = new MenuFlyoutItem { Text = "Export to Word..." };
+        var word = new MenuFlyoutItem { Text = "Export Document to Word..." };
         word.Click += (_, _) => ViewModel.ExportWordCommand.Execute(null);
 
-        var print = new MenuFlyoutItem { Text = "Print...", KeyboardAcceleratorTextOverride = "Ctrl+P" };
+        var print = new MenuFlyoutItem { Text = "Print Document...", KeyboardAcceleratorTextOverride = "Ctrl+P" };
         print.Click += (_, _) => ViewModel.PrintCommand.Execute(null);
 
         menu.Items.Add(NeedsContent(pdf));
