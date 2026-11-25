@@ -23,6 +23,7 @@ internal static class MarkdownHeadingReader
         IReadOnlyDictionary<HeadingBlock, string>? numbers = null)
     {
         List<OutlineHeading> headings = [];
+        int closes = 0;
 
         foreach (HeadingBlock heading in document.Descendants<HeadingBlock>())
         {
@@ -30,8 +31,16 @@ internal static class MarkdownHeadingReader
             // the heading's own words whether the document has been numbered or not.
             string text = InlinePlainText.OfHeading(heading);
 
+            bool nested = heading.Parent is not MarkdigDocument;
+
             if (string.IsNullOrWhiteSpace(text))
             {
+                // Not listed, but still where the section above it ends.
+                if (!nested && (closes == 0 || heading.Level < closes))
+                {
+                    closes = heading.Level;
+                }
+
                 continue;
             }
 
@@ -47,7 +56,11 @@ internal static class MarkdownHeadingReader
                 Number = numbers is not null && numbers.TryGetValue(heading, out string? number)
                     ? number
                     : string.Empty,
+                IsNested = nested,
+                ClosesLevel = closes,
             });
+
+            closes = 0;
         }
 
         return headings;

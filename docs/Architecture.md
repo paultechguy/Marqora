@@ -1219,6 +1219,27 @@ have grown or shrunk.
 
 ---
 
+## The outline panel
+
+The rows are a flat `ListView` of the visible headings, for the folder panel's reasons (below).
+`OutlineSections` in `Domain` decides everything that does not need a window: which heading sits
+under which, the rows a set of collapsed sections leaves, and which heading is which after an edit.
+`OutlineTreeList` puts back what a tree says to Narrator.
+
+**What is collapsed** is held per open document in `MainViewModel.Outline.cs`, beside the document's
+outline, and written nowhere. A render replaces the outline, so the state is carried across by
+`OutlineSections.Match`: the surest evidence first, and equal headings taken in order only last, or
+two sections trading places would trade state.
+
+**Sections end at headings the outline does not list.** A heading with no words (a bare `##`, a
+picture) is left out of the panel but still closes the section above it; `ClosesLevel` carries that.
+A heading in a quote or a list is the other way round: listed, but `IsNested`, so it closes nothing
+and has no section of its own.
+
+**One path changes the rows.** `RebuildOutlineRows` applies a difference, and selection changes the
+list makes while it does are ignored by the view (`IsUpdatingOutlineRows`). Otherwise folding away
+the selected row would read as the user picking another and scroll the document.
+
 ## The folder panel
 
 One folder, the root, shown as a tree in the left-hand column above the outline. The logic that

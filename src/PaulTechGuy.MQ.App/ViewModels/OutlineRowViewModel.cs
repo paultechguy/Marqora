@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Paul Carver
 // SPDX-License-Identifier: Apache-2.0
 
+using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using PaulTechGuy.MQ.Domain;
@@ -11,16 +12,13 @@ namespace PaulTechGuy.MQ.App.ViewModels;
 /// <summary>
 /// One heading in the outline panel.
 ///
-/// A flat row rather than a node with children. The panel has no expanders - collapsing a
-/// section was deliberately left out - so the tree is expressed by an indent, and an indent
-/// is a number rather than a structure.
+/// A flat row rather than a node with children, as the folder panel's are: the tree is an
+/// indent and a chevron, and a collapsed section's rows are simply not in the list.
 ///
-/// The indent and the weight are worked out once, here, rather than in a converter. Every
-/// other binding in this app is an <c>x:Bind</c> to a function or a property, and a row is
-/// created once and read many times, so there is nothing to be gained by computing them at
-/// every repaint.
+/// Updated in place rather than replaced, so a row whose line or number moved, or whose section
+/// was collapsed, keeps its container, and with it the selection and the keyboard's place.
 /// </summary>
-public sealed class OutlineRowViewModel
+public sealed partial class OutlineRowViewModel : ObservableObject
 {
     /// <summary>
     /// How far each heading level is pushed in.
@@ -45,30 +43,46 @@ public sealed class OutlineRowViewModel
         ArgumentNullException.ThrowIfNull(heading);
 
         Heading = heading;
-        Level = heading.Level;
-        Text = heading.Text;
-        Number = heading.Number;
-        SourceLine = heading.SourceLine;
-
-        NumberLabel = heading.Number.Length == 0 ? string.Empty : heading.Number + NumberGap;
-
-        // Levels are 1-based, so an H1 sits flush against the panel's own padding.
-        Indent = new Thickness((heading.Level - 1) * IndentPerLevel, 0, 0, 0);
-
-        // Top-level headings carry the document's shape and are what the eye should find
-        // first when the panel is scanned rather than read.
-        Weight = heading.Level == 1 ? FontWeights.SemiBold : FontWeights.Normal;
     }
+
+    public OutlineRowViewModel(OutlineHeading heading, OutlineSectionRow section)
+        : this(heading) => Section = section;
+
+    /// <summary>The row's place in the tree, and whether its section can be and is expanded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExpand))]
+    [NotifyPropertyChangedFor(nameof(IsExpanded))]
+    [NotifyPropertyChangedFor(nameof(ChevronGlyph))]
+    public partial OutlineSectionRow Section { get; set; }
+
+    public bool CanExpand => Section.CanExpand;
+
+    public bool IsExpanded => Section.IsExpanded;
+
+    /// <summary>The folder panel's chevrons, or nothing for a section with nothing to show or hide.</summary>
+    public string ChevronGlyph => !CanExpand ? string.Empty
+        : IsExpanded ? ((char)0xE70D).ToString()
+        : ((char)0xE76C).ToString();
 
     /// <summary>
     /// The heading the row was made from. Insert Reference hands it back to the view model,
     /// which wants the slug and the number together rather than the row's display strings.
     /// </summary>
-    public OutlineHeading Heading { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Level))]
+    [NotifyPropertyChangedFor(nameof(Text))]
+    [NotifyPropertyChangedFor(nameof(Number))]
+    [NotifyPropertyChangedFor(nameof(NumberLabel))]
+    [NotifyPropertyChangedFor(nameof(CopyText))]
+    [NotifyPropertyChangedFor(nameof(SourceLine))]
+    [NotifyPropertyChangedFor(nameof(Indent))]
+    [NotifyPropertyChangedFor(nameof(Weight))]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    public partial OutlineHeading Heading { get; set; }
 
-    public int Level { get; }
+    public int Level => Heading.Level;
 
-    public string Text { get; }
+    public string Text => Heading.Text;
 
     /// <summary>
     /// The section number, as "1.2.1", or empty when the document is not numbered or the
@@ -77,10 +91,10 @@ public sealed class OutlineRowViewModel
     /// Apart from <see cref="Text"/> because the two are shown differently and searched
     /// differently: the number is dimmed, and the filter box matches only the words.
     /// </summary>
-    public string Number { get; }
+    public string Number => Heading.Number;
 
     /// <summary>The number as the row draws it, with the gap that holds it off the words.</summary>
-    public string NumberLabel { get; }
+    public string NumberLabel => Number.Length == 0 ? string.Empty : Number + NumberGap;
 
     /// <summary>
     /// What Copy puts on the clipboard: the row as it reads on screen.
@@ -92,11 +106,16 @@ public sealed class OutlineRowViewModel
     public string CopyText => Number.Length == 0 ? Text : $"{Number} {Text}";
 
     /// <summary>Zero-based line in the markdown source, which is what the jump uses.</summary>
-    public int SourceLine { get; }
+    public int SourceLine => Heading.SourceLine;
 
-    public Thickness Indent { get; }
+    /// <summary>Levels are 1-based, so an H1 sits flush against the panel's own padding.</summary>
+    public Thickness Indent => new((Level - 1) * IndentPerLevel, 0, 0, 0);
 
-    public FontWeight Weight { get; }
+    /// <summary>
+    /// Top-level headings carry the document's shape and are what the eye should find first when
+    /// the panel is scanned rather than read.
+    /// </summary>
+    public FontWeight Weight => Level == 1 ? FontWeights.SemiBold : FontWeights.Normal;
 
     /// <summary>
     /// What the row says on hover: the level and the line, which the row itself has no room

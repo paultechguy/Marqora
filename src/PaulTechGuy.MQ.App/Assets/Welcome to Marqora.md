@@ -146,7 +146,9 @@ regular-expression mode the replacement can refer back to what matched with `$1`
 **The outline.** The panel on the left lists this document's headings, indented by level, and
 highlights whichever section you are reading — the caret's in the source pane, the top of the
 page in preview. Click one, or walk them with the arrow keys, and both panes move together.
-Type in the box at the top to narrow a long document down to the headings you meant.
+Type in the box at the top to narrow a long document down to the headings you meant, or use the
+chevrons (`Left` and `Right` on the keyboard) to collapse the sections you are not working on.
+Right-click for **Collapse All** and **Expand All**.
 
 Its pin, or `Alt+4`, moves it to a tab on the window's edge, out of the way until you click
 the tab and it slides out over the text; pin it again to dock it. Either way, `Alt+Shift+4` is

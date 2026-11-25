@@ -3947,6 +3947,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // The document is going, and so are its headings. Left behind, they would keep a
         // closed document's outline alive for as long as the app ran.
         _outlines.Remove(id);
+        _collapsedSections.Remove(id);
 
         // And so is anything said about how it was numbered. The override is a reading
         // convenience for one sitting with one document - see _numberingOverrides - so
@@ -9755,12 +9756,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         bool Automatic = false);
 
     /// <summary>
-    /// The headings the panel is currently showing, after filtering.
+    /// The headings the panel is currently showing, after filtering and collapsing.
     ///
-    /// Held so a re-render can be compared against what is on screen. Typing inside a
-    /// paragraph re-renders the document without changing a single heading, and rebuilding
-    /// the rows anyway would drop the ListView's selection and flicker the panel on every
-    /// keystroke burst.
+    /// In step with <see cref="OutlineRows"/>, which it is written beside. The followed line is
+    /// looked up in it, and a re-render is compared against it.
     /// </summary>
     private IReadOnlyList<OutlineHeading> _shownOutline = [];
 
@@ -9770,7 +9769,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private int _followedLine = -1;
 
-    /// <summary>The rows in the panel, filtered and depth-limited.</summary>
+    /// <summary>The rows in the panel: filtered, depth-limited, and without what is in a collapsed section.</summary>
     public ObservableCollection<OutlineRowViewModel> OutlineRows { get; } = [];
 
     [ObservableProperty]
@@ -10091,52 +10090,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private const double MaximumOutlineFraction = 0.4;
 
     /// <summary>
-    /// Rebuilds the rows from the active document's cached headings.
-    ///
-    /// Skipped when the result would be identical to what is already listed, which is the
-    /// common case: most edits change a paragraph rather than a heading, and rebuilding
-    /// regardless would drop the selection and flicker the panel on every keystroke burst.
-    /// </summary>
-    private void RebuildOutlineRows(bool force = false)
-    {
-        IReadOnlyList<OutlineHeading> source =
-            _workspace.Active is { } document
-            && _outlines.TryGetValue(document.Id, out IReadOnlyList<OutlineHeading>? cached)
-                ? cached
-                : [];
-
-        // Ahead of the early return below: a document can gain or lose its only heading
-        // while a filter hides it either way, which would leave filtered unchanged even
-        // though this has not.
-        OnPropertyChanged(nameof(HasOutlineHeadings));
-
-        IReadOnlyList<OutlineHeading> filtered =
-            OutlineNavigation.Filter(source, OutlineFilter, OutlineMaxDepth);
-
-        if (!force && filtered.SequenceEqual(_shownOutline))
-        {
-            return;
-        }
-
-        _shownOutline = filtered;
-
-        OutlineRows.Clear();
-
-        foreach (OutlineHeading heading in filtered)
-        {
-            OutlineRows.Add(new OutlineRowViewModel(heading));
-        }
-
-        OnPropertyChanged(nameof(HasOutlineRows));
-        OnPropertyChanged(nameof(OutlineEmptyMessage));
-
-        // The rows are new objects, so whatever was selected no longer exists. Recomputing
-        // from the followed line puts the highlight back on the same heading.
-        OutlineSelectedIndex = -1;
-        RefreshOutlineFollow();
-    }
-
-    /// <summary>
     /// Works out which row the document is sitting in and tells the view, when that has
     /// changed.
     /// </summary>
@@ -10408,6 +10361,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Recorded on the way past, so the live-applying Preferences window can tell which
         // documents a changed preference actually moves. See ReapplyHeadingNumberingAsync.
         _renderedNumbering[documentId] = numbering;
+
+        CarryCollapsedSections(documentId, rendered.Outline);
 
         _outlines[documentId] = rendered.Outline;
 

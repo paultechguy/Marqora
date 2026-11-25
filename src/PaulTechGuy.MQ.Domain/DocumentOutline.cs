@@ -27,6 +27,19 @@ public sealed record OutlineHeading
 
     /// <summary>Zero-based line in the markdown source that produced this heading.</summary>
     public required int SourceLine { get; init; }
+
+    /// <summary>
+    /// Whether the heading is inside a quote, a list or a container. Such a heading belongs to the
+    /// section around it: it has no section of its own and ends no other.
+    /// </summary>
+    public bool IsNested { get; init; }
+
+    /// <summary>
+    /// The highest level (the smallest number) among the headings just before this one that the
+    /// outline leaves out because they have no words, or zero. Unlisted, they still end the
+    /// sections above them.
+    /// </summary>
+    public int ClosesLevel { get; init; }
 }
 
 /// <summary>
