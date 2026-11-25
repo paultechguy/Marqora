@@ -10,3 +10,7 @@
 -->
 
 ## Fixes
+
+**The preview's right-click menu says what it exports.** Right-clicking a diagram offered Export to
+PDF, HTML and Word, and Print, which read as being about that diagram. They have always meant the
+whole document, and now say so: Export Document to PDF, and Print Document.
