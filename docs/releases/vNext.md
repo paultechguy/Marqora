@@ -54,3 +54,7 @@ the other copy and says to close it.
 the clipboard or saving a pasted picture, or while the Insert Reference list was open, could put the
 text into the document you had switched to. Nothing is inserted now, and the status line says why.
 A pasted picture is still saved beside the document it was pasted into.
+
+**Renumber List no longer reports a change it didn't make.** If the editor dropped the renumbering,
+for instance because the document changed while the dialog was open, the status line still said the
+list had been renumbered. It now says nothing was changed.

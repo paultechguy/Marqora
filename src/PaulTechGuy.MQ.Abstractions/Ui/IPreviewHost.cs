@@ -860,8 +860,12 @@ public interface IPreviewHost
     /// Dropped too when <paramref name="documentId"/> is no longer the document in the editor.
     /// Required rather than optional: an edit that does not say whose it is would land in
     /// whichever tab happens to be in front when it arrives.
+    ///
+    /// True when the editor took the batch, false when it dropped it, so a command does not
+    /// report a change that never happened. True as well when the editor did not answer in
+    /// time, which says only that nothing is known.
     /// </summary>
-    Task ApplyEditsAsync(EditResult result, Guid documentId, int version = 0);
+    Task<bool> ApplyEditsAsync(EditResult result, Guid documentId, int version = 0);
 
     /// <summary>
     /// Replaces a document's text as a single undoable edit, rather than resetting the model.

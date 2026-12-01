@@ -1068,14 +1068,48 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         }
     }
 
-    public Task ApplyEditsAsync(EditResult result, Guid documentId, int version = 0)
+    /// <summary>Outstanding edit batches waiting to hear whether the editor took them.</summary>
+    private readonly Dictionary<Guid, TaskCompletionSource<bool>> _applyEditsRequests = [];
+
+    public async Task<bool> ApplyEditsAsync(EditResult result, Guid documentId, int version = 0)
     {
         ArgumentNullException.ThrowIfNull(result);
 
         if (result.IsEmpty)
         {
-            return Task.CompletedTask;
+            return true;
         }
+
+        if (!IsReady)
+        {
+            return false;
+        }
+
+        var requestId = Guid.NewGuid();
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _applyEditsRequests[requestId] = completion;
+
+        try
+        {
+            await SendEditsAsync(result, documentId, version, requestId).ConfigureAwait(true);
+
+            return await completion.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("The editor did not say within five seconds whether it applied an edit.");
+
+            return true;
+        }
+        finally
+        {
+            _applyEditsRequests.Remove(requestId);
+        }
+    }
+
+    private Task SendEditsAsync(EditResult result, Guid documentId, int version, Guid requestId)
+    {
 
         // The page focuses the editor once the edits land, but only within the page. This
         // is the other half: without it the keyboard stays with the toolbar button that was
@@ -1094,6 +1128,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         return SendAsync("applyEdits", new
         {
             id = documentId,
+            requestId,
             edits,
             version,
             selection = result.Selection is { } selection
@@ -1670,6 +1705,14 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                     && _editContextRequests.TryGetValue(contextId, out TaskCompletionSource<EditContext?>? context))
                 {
                     context.TrySetResult(ReadEditContext(payload));
+                }
+                break;
+
+            case "editsApplied":
+                if (Guid.TryParse(ReadString(payload, "requestId"), out Guid appliedId)
+                    && _applyEditsRequests.TryGetValue(appliedId, out TaskCompletionSource<bool>? applied))
+                {
+                    applied.TrySetResult(ReadBool(payload, "applied", true));
                 }
                 break;
 

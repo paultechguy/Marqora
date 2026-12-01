@@ -8960,7 +8960,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true);
+            // The prompt was a wait, and typing or a tab switch during it makes the editor drop
+            // the batch rather than write at offsets that have stopped meaning anything.
+            if (!await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true))
+            {
+                StatusText = "Renumber List did nothing: the document changed while it was working";
+
+                return;
+            }
 
             string items = list.Items == 1 ? "1 item" : $"{list.Items} items";
             string how = numbering switch
