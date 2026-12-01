@@ -1280,13 +1280,14 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         await WebViewPrinting.PrintAsync(core, job);
     }
 
-    public Task InsertTextAsync(string text) => SendAsync("insertText", new { text });
+    public Task InsertTextAsync(string text, Guid documentId) =>
+        SendAsync("insertText", new { id = documentId, text });
 
     public Task InsertTextAtPointAsync(string text, double x, double y) =>
         SendAsync("insertTextAtPoint", new { text, x, y });
 
-    public Task InsertReferenceAsync(string link, string slug) =>
-        SendAsync("insertReference", new { link, slug });
+    public Task InsertReferenceAsync(string link, string slug, Guid documentId) =>
+        SendAsync("insertReference", new { id = documentId, link, slug });
 
     public Task RequestReferenceAsync() => SendAsync("requestReference", new { });
 
