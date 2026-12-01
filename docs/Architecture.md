@@ -150,6 +150,9 @@ meaning anything — every edit is an absolute range against the document the ho
 the keyboard does not wait for a round trip. That stayed theoretical while every authoring
 command was a deliberate chord; `Tab` auto-repeats.
 
+The reply says which document it is as well, and `applyEdits` drops a batch whose document is no
+longer in the editor. Each model counts its own versions, so two tabs can stand at the same number.
+
 `imagePaste` is the odd one: it carries no payload at all. The shell sees a paste it decides is
 an image, stands down, and says so; the host then reads the Windows clipboard itself. What the
 page can see is the browser's own re-encode of a bitmap, and a copied file's path it cannot see

@@ -5811,7 +5811,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        if (_host is null || _workspace.Active is not { Text: { } text })
+        if (_host is null || _workspace.Active is not { Id: var documentId, Text: { } text })
         {
             return;
         }
@@ -5837,7 +5837,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new TextPosition(hit.Line, span.Start),
             new TextPosition(hit.Line, span.End));
 
-        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, target)], null))
+        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, target)], null), documentId)
             .ConfigureAwait(true);
 
         StatusText = $"Pointed at {target}";
@@ -5874,7 +5874,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task SetDiagramDirectionAsync(int line, DiagramDirection want)
     {
-        if (_host is null || _workspace.Active is not { Text: { } text })
+        if (_host is null || _workspace.Active is not { Id: var documentId, Text: { } text })
         {
             return;
         }
@@ -5904,7 +5904,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 new TextRange(new TextPosition(edit.Line, edit.Start), new TextPosition(edit.Line, edit.End)),
                 edit.Text);
 
-        await _host.ApplyEditsAsync(new EditResult([change], null)).ConfigureAwait(true);
+        await _host.ApplyEditsAsync(new EditResult([change], null), documentId).ConfigureAwait(true);
 
         StatusText = want == DiagramDirection.TopToBottom
             ? "Diagram laid out top to bottom"
@@ -6010,7 +6010,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task RemoveLinkAsync(LinkFindingHit hit)
     {
-        if (_host is null)
+        if (_host is null || _workspace.Active is not { Id: var documentId })
         {
             return;
         }
@@ -6024,7 +6024,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new TextPosition(hit.Line, hit.Start),
             new TextPosition(hit.Line, hit.End));
 
-        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, string.Empty)], null))
+        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, string.Empty)], null), documentId)
             .ConfigureAwait(true);
     }
 
@@ -6176,7 +6176,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task DemoteBlockedImageToLinkAsync(LinkFindingHit hit)
     {
-        if (_host is null || _workspace.Active is not { Text: { } text })
+        if (_host is null || _workspace.Active is not { Id: var documentId, Text: { } text })
         {
             return;
         }
@@ -6217,7 +6217,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new TextPosition(hit.Line, hit.Start),
             new TextPosition(hit.Line, hit.End));
 
-        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, demoted)], null))
+        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, demoted)], null), documentId)
             .ConfigureAwait(true);
 
         StatusText = "Changed to a link";
@@ -6399,7 +6399,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(replacement);
 
-        if (_host is null)
+        if (_host is null || _workspace.Active is not { Id: var documentId })
         {
             return;
         }
@@ -6413,7 +6413,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new TextPosition(hit.Line, hit.Start),
             new TextPosition(hit.Line, hit.End));
 
-        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, replacement)], null))
+        await _host.ApplyEditsAsync(new EditResult([new TextEdit(range, replacement)], null), documentId)
             .ConfigureAwait(true);
     }
 
@@ -8885,7 +8885,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await _host.ApplyEditsAsync(result, context.Version).ConfigureAwait(true);
+            await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true);
 
             string items = list.Items == 1 ? "1 item" : $"{list.Items} items";
             string how = numbering switch
@@ -9059,7 +9059,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (!result.IsEmpty)
             {
-                await _host.ApplyEditsAsync(result, context.Version).ConfigureAwait(true);
+                await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true);
             }
             else
             {

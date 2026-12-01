@@ -5331,6 +5331,7 @@
       requestId: requestId,
       firstLine: first - 1,
       lines: lines,
+      documentId: state.activeTabId,
       version: model.getVersionId(),
       startLine: selection.startLineNumber - 1,
       startColumn: selection.startColumn - 1,
@@ -5346,11 +5347,23 @@
     once rather than one after another. The undo stops either side collapse the batch into
     a single Ctrl+Z, the same way a reformat does.
   */
-  function applyEdits(edits, selection, version) {
+  function applyEdits(edits, selection, version, documentId) {
     var editor = state.editor;
     var model = editor && editor.getModel();
 
     if (!model || !edits || !edits.length) { return; }
+
+    /*
+      The document first. The version below counts each model's own changes, so two documents
+      can easily stand at the same number, and a tab switched while the host was working would
+      otherwise take the other one's edits.
+    */
+    var target = state.tabs[documentId];
+
+    if (!target || target.model !== model) {
+      report('warning', 'An edit was dropped: its document is no longer in front.');
+      return;
+    }
 
     /*
       Every edit is an absolute range against the document the host was shown, so a batch that
@@ -7283,7 +7296,7 @@
     },
 
     applyEdits: function (p) {
-      applyEdits(p.edits, p.selection, p.version);
+      applyEdits(p.edits, p.selection, p.version, p.id);
     },
 
     /*

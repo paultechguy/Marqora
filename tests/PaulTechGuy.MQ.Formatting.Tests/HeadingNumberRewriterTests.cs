@@ -462,6 +462,16 @@ public class HeadingNumberRewriterTests
             .LinksMoved.ShouldBe(0);
     }
 
+    [Fact]
+    public void A_commented_heading_is_neither_numbered_nor_counted()
+    {
+        HeadingNumberRewriter.Apply(
+                "# 1  A\n\n<!--\n# 2  Old\n-->\n\n# C\n\n# 2  B",
+                HeadingNumbering.FromHeading1,
+                HeadingNumberStyle.TwoSpaces)
+            .Text.ShouldBe("# 1  A\n\n<!--\n# 2  Old\n-->\n\n# 2  C\n\n# 3  B");
+    }
+
     // ------------------------------------------------------------------ count
 
     [Fact]

@@ -91,6 +91,24 @@ public class HeadingScannerTests
         found.Select(h => h.Text).ShouldBe(["Real", "Also real"]);
     }
 
+    [Theory]
+    [InlineData("# A\n<!--\n# Hidden\n-->\n# B")]
+    [InlineData("# A\n<!-- # Hidden\n## Also hidden --> # Still hidden\n# B")]
+    [InlineData("# A\n   <!-- one line -->\n# B")]
+    [InlineData("# A\n<!--\n```\n# Hidden\n```\n-->\n# B")]
+    [InlineData("# A\n\n<!-- note -->\n---\n# B")]
+    [InlineData("# A\n\nwords <!-- inline\n\n# B")]
+    public void A_heading_in_a_comment_is_not_one(string document) =>
+        Find(document).Select(h => h.Text).ShouldBe(["A", "B"]);
+
+    [Fact]
+    public void A_comment_left_open_runs_to_the_end() =>
+        Find("# A\n<!--\n# Hidden").Select(h => h.Text).ShouldBe(["A"]);
+
+    [Fact]
+    public void A_comment_in_a_fence_is_code() =>
+        Find("# A\n```\n<!--\n```\n# B").Select(h => h.Text).ShouldBe(["A", "B"]);
+
     [Fact]
     public void Front_matter_is_not_scanned()
     {

@@ -25,11 +25,16 @@ namespace PaulTechGuy.MQ.Domain;
 /// dropped rather than written at offsets that have stopped meaning anything. Zero when the
 /// editor did not say, which asks for no check.
 /// </param>
+/// <param name="DocumentId">
+/// Which document this is. Handed back with the edits as well: each document counts its own
+/// versions, so a version alone does not say whose it is.
+/// </param>
 public sealed record EditContext(
     IReadOnlyList<string> Lines,
     int FirstLine,
     TextRange Selection,
-    int Version = 0)
+    int Version = 0,
+    Guid DocumentId = default)
 {
     /// <summary>The document line number one past the last line carried.</summary>
     public int EndLine => FirstLine + Lines.Count;

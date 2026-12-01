@@ -21,3 +21,10 @@ and follows its headings as you edit. Nothing is saved to the file.
 **The preview's right-click menu says what it exports.** Right-clicking a diagram offered Export to
 PDF, HTML and Word, and Print, which read as being about that diagram. They have always meant the
 whole document, and now say so: Export Document to PDF, and Print Document.
+
+**An edit cannot land in another tab.** Switching tabs while a formatting command, Renumber List or a
+correction was still on its way could let it change the document you had switched to. It is now
+dropped.
+
+**Number Sections leaves comments alone.** A heading inside an HTML comment was counted, and could be
+numbered, which put the real headings after it out of step.
