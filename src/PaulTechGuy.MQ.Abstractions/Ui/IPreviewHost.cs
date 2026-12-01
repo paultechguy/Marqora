@@ -698,8 +698,12 @@ public interface IPreviewHost
     /// <summary>Selects the whole rendered document in the preview pane.</summary>
     Task SelectAllInPreviewAsync();
 
-    /// <summary>Inserts text at the caret, replacing any selection.</summary>
-    Task InsertTextAsync(string text);
+    /// <summary>
+    /// Inserts text at the caret, replacing any selection. Dropped when
+    /// <paramref name="documentId"/> is no longer the document in the editor, as
+    /// <see cref="ApplyEditsAsync"/> is.
+    /// </summary>
+    Task InsertTextAsync(string text, Guid documentId);
 
     /// <summary>
     /// Inserts text where a drag was dropped, at a point in the web view in device-independent
@@ -717,8 +721,11 @@ public interface IPreviewHost
     /// the selected text stays and becomes the link's text, pointing at <paramref name="slug"/>
     /// - so the editor decides which, at the moment of the edit, rather than the host deciding
     /// from a selection it last heard about at the right-click.
+    ///
+    /// Dropped when <paramref name="documentId"/>, the document whose headings were offered, is no
+    /// longer the one in the editor.
     /// </summary>
-    Task InsertReferenceAsync(string link, string slug);
+    Task InsertReferenceAsync(string link, string slug, Guid documentId);
 
     /// <summary>
     /// Asks the source pane where its caret is and whether anything is selected, for Insert >

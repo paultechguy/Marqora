@@ -49,3 +49,8 @@ the page never shows. They are now left as written.
 from a different folder, such as a test build beside the installed one, can leave the editor and
 preview blank. The message blamed a browser process left over from an earlier session. It now names
 the other copy and says to close it.
+
+**Paste and Insert Reference stay in their own tab.** Switching tabs while a paste was still reading
+the clipboard or saving a pasted picture, or while the Insert Reference list was open, could put the
+text into the document you had switched to. Nothing is inserted now, and the status line says why.
+A pasted picture is still saved beside the document it was pasted into.

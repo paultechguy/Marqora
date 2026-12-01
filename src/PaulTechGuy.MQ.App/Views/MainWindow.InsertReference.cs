@@ -47,6 +47,9 @@ public sealed partial class MainWindow
     /// <summary>Where the right-click was, so the picker opens where the menu did.</summary>
     private Point _referencePoint;
 
+    /// <summary>The document whose headings the picker is offering.</summary>
+    private Guid _referenceDocument;
+
     /// <summary>
     /// Number in force right now: chosen, possible in this document, and meaningful - with a
     /// selection the selected words are the link's text and neither choice applies.
@@ -98,6 +101,8 @@ public sealed partial class MainWindow
         {
             return;
         }
+
+        _referenceDocument = ViewModel.ActiveDocumentId;
 
         _referenceHasNumbers = outline.Any(heading => heading.Number.Length > 0);
 
@@ -233,7 +238,7 @@ public sealed partial class MainWindow
 
         InsertReferenceFlyout.Hide();
 
-        _ = ViewModel.InsertReferenceAsync(row.Heading, byNumber);
+        _ = ViewModel.InsertReferenceAsync(row.Heading, byNumber, _referenceDocument);
     }
 
     private void OnInsertReferenceOpened(object? sender, object e) =>

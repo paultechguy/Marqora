@@ -5347,6 +5347,23 @@
     once rather than one after another. The undo stops either side collapse the batch into
     a single Ctrl+Z, the same way a reformat does.
   */
+  /*
+    Whether the document the host means is the one in the editor. Every write the host sends
+    was decided about one document, and a tab switched while the host was busy (reading the
+    clipboard, saving a picture, working out an edit) would otherwise take it. Reported when it
+    is not, so a dropped write leaves a line in the log.
+  */
+  function isInFront(documentId) {
+    var editor = state.editor;
+    var model = editor && editor.getModel();
+    var target = state.tabs[documentId];
+
+    if (model && target && target.model === model) { return true; }
+
+    report('warning', 'An edit was dropped: its document is no longer in front.');
+    return false;
+  }
+
   function applyEdits(edits, selection, version, documentId) {
     var editor = state.editor;
     var model = editor && editor.getModel();
@@ -5358,12 +5375,7 @@
       can easily stand at the same number, and a tab switched while the host was working would
       otherwise take the other one's edits.
     */
-    var target = state.tabs[documentId];
-
-    if (!target || target.model !== model) {
-      report('warning', 'An edit was dropped: its document is no longer in front.');
-      return;
-    }
+    if (!isInFront(documentId)) { return; }
 
     /*
       Every edit is an absolute range against the document the host was shown, so a batch that
@@ -7415,6 +7427,7 @@
     },
 
     insertText: function (p) {
+      if (!isInFront(p.id)) { return; }
       if (state.viewMode === 'Preview') { post('command', { name: 'showSource' }); }
 
       insertAtCursor(p.text || '');
@@ -7474,7 +7487,7 @@
       var model = editor && editor.getModel();
       var selection = editor && editor.getSelection();
 
-      if (!model || !selection || !p.slug) { return; }
+      if (!model || !selection || !p.slug || !isInFront(p.id)) { return; }
 
       var text = selection.isEmpty()
         ? (p.link || '')

@@ -6954,7 +6954,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Paste is a host command rather than a Monaco one - the app owns the clipboard, see
         // the Clipboard section of the architecture notes - so the editor's read-only option
         // is not what stops it. This is.
-        if (RefuseActiveIfReadOnly("the paste"))
+        if (RefuseActiveIfReadOnly("the paste") || _workspace.Active is not { Id: var documentId })
         {
             return;
         }
@@ -6978,10 +6978,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             string text = await view.GetTextAsync();
 
-            if (!string.IsNullOrEmpty(text) && _host is not null)
+            if (string.IsNullOrEmpty(text) || _host is null)
             {
-                await _host.InsertTextAsync(text).ConfigureAwait(true);
+                return;
             }
+
+            // Reading the clipboard is a wait, and a tab switched during it is not where the
+            // paste was asked for. The editor checks again, at the moment of the edit.
+            if (_workspace.Active?.Id != documentId)
+            {
+                StatusText = "Nothing pasted: a different tab is now in front";
+
+                return;
+            }
+
+            await _host.InsertTextAsync(text, documentId).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -7036,7 +7047,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Ahead of EnsureSavedForImagesAsync for the reason PlaceImageAsync gives: it can raise
         // a Save As dialog and it writes files to disk, both on behalf of a reference the
         // document is going to refuse.
-        if (RefuseActiveIfReadOnly("the paste"))
+        if (RefuseActiveIfReadOnly("the paste") || _workspace.Active is not { Id: var documentId })
         {
             return false;
         }
@@ -7085,15 +7096,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 // Recorded so undoing the paste can undo the file. Only until the document is
                 // saved with the reference in it - after that it belongs to a saved document
                 // and the tracker lets go of it for good.
-                if (_workspace.Active?.Id is { } id)
-                {
-                    _pastedImages.Track(
-                        id,
-                        reference,
-                        Path.Combine(
-                            Path.GetDirectoryName(documentPath)!,
-                            Uri.UnescapeDataString(reference).Replace('/', Path.DirectorySeparatorChar)));
-                }
+                _pastedImages.Track(
+                    documentId,
+                    reference,
+                    Path.Combine(
+                        Path.GetDirectoryName(documentPath)!,
+                        Uri.UnescapeDataString(reference).Replace('/', Path.DirectorySeparatorChar)));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -7112,12 +7120,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        await RunEditAsync(context => _editor.InsertImages(references, context), "insert an image")
+        // Saving the pictures is a wait, and the links are relative to this document's folder:
+        // in another tab they would point at nothing. The pictures stay where they were saved.
+        if (_workspace.Active?.Id != documentId)
+        {
+            StatusText = "The image was saved but not linked: a different tab is now in front";
+
+            return false;
+        }
+
+        await RunEditAsync(context => _editor.InsertImages(references, context), "insert an image", expectedDocument: documentId)
             .ConfigureAwait(true);
 
         // The files just written have to be completable straight away: the commonest thing after
         // pasting one image is typing a reference to another beside it.
-        await PublishLinkTargetsAsync(_workspace.Active?.Id ?? Guid.Empty, documentPath)
+        await PublishLinkTargetsAsync(documentId, documentPath)
             .ConfigureAwait(true);
 
         StatusText = references.Count == 1
@@ -9080,7 +9097,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Func<EditContext, EditResult> compute,
         string what,
         EditContextScope scope = EditContextScope.Selection,
-        EditGate gate = EditGate.Caret)
+        EditGate gate = EditGate.Caret,
+        Guid expectedDocument = default)
     {
         // Said before the CanFormat check below, which already covers read-only but covers it
         // silently - it is one predicate standing for half a dozen reasons a command might be
@@ -9114,6 +9132,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             if (await _host.GetEditContextAsync(scope).ConfigureAwait(true) is not { } context)
+            {
+                return;
+            }
+
+            // A caller that did its own waiting first (saving a pasted picture) names the document
+            // it was working for; the editor answering for another one means the tab changed.
+            if (expectedDocument != Guid.Empty && context.DocumentId != expectedDocument)
             {
                 return;
             }
@@ -10328,6 +10353,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// filter and depth limit left standing, and a heading hidden in a panel that may not even
     /// be open is still a heading somebody can refer to.
     /// </summary>
+    /// <summary>The document in front, or <see cref="Guid.Empty"/> when there is none.</summary>
+    public Guid ActiveDocumentId => _workspace.Active?.Id ?? Guid.Empty;
+
     public IReadOnlyList<OutlineHeading> ActiveOutline =>
         _workspace.Active is { } document
         && _outlines.TryGetValue(document.Id, out IReadOnlyList<OutlineHeading>? cached)
@@ -10377,7 +10405,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// words are written rather than an empty link - the picker is where that choice is refused,
     /// not here.
     /// </summary>
-    public async Task InsertReferenceAsync(OutlineHeading heading, bool byNumber)
+    public async Task InsertReferenceAsync(OutlineHeading heading, bool byNumber, Guid documentId)
     {
         ArgumentNullException.ThrowIfNull(heading);
 
@@ -10386,9 +10414,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // The heading belongs to the document the picker was opened on. Its anchor means nothing
+        // in another one.
+        if (_workspace.Active?.Id != documentId)
+        {
+            StatusText = "No reference inserted: a different tab is now in front";
+
+            return;
+        }
+
         string label = byNumber && heading.Number.Length > 0 ? heading.Number : heading.Text;
 
-        await _host.InsertReferenceAsync(HeadingReference.Link(label, heading.Slug), heading.Slug)
+        await _host.InsertReferenceAsync(HeadingReference.Link(label, heading.Slug), heading.Slug, documentId)
             .ConfigureAwait(true);
 
         StatusText = $"Inserted a reference to “{heading.Text}”";
