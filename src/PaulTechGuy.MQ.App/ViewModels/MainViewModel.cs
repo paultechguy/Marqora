@@ -5929,12 +5929,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsCaretDiagramLeftToRight => CaretDiagramDirection == DiagramDirection.LeftToRight;
 
     /// <summary>
-    /// The text the caret's diagram was last read from, and its lines. Moving the caret without
-    /// typing then costs a fence lookup rather than splitting the whole document again.
+    /// The text the caret's diagram and numbered list were last read from, and its lines. Moving
+    /// the caret without typing then reuses the lines rather than splitting the whole document
+    /// again.
     /// </summary>
-    private string? _caretDiagramSource;
+    private string? _caretSource;
 
-    private string[] _caretDiagramLines = [];
+    private string[] _caretSourceLines = [];
+
+    private string[] CaretSourceLines(string text)
+    {
+        if (!ReferenceEquals(text, _caretSource))
+        {
+            _caretSource = text;
+            _caretSourceLines = SourceLines(text);
+        }
+
+        return _caretSourceLines;
+    }
 
     /// <summary>
     /// Reads the diagram at the caret again and announces all four properties whether or not
@@ -5948,15 +5960,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (_workspace.Active is { Text: { } text })
         {
-            if (!ReferenceEquals(text, _caretDiagramSource))
-            {
-                _caretDiagramSource = text;
-                _caretDiagramLines = SourceLines(text);
-            }
+            string[] lines = CaretSourceLines(text);
 
-            if (DiagramLayout.FenceAt(_caretDiagramLines, CursorLine - 1) is { } fence)
+            if (DiagramLayout.FenceAt(lines, CursorLine - 1) is { } fence)
             {
-                current = DiagramLayout.Current(_caretDiagramLines, fence.Open, fence.Close);
+                current = DiagramLayout.Current(lines, fence.Open, fence.Close);
             }
         }
 
@@ -8828,6 +8836,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Whether the caret or the selection reaches into a numbered list, as Renumber List itself
+    /// reads one: an item line, a paragraph or nested list under an item, or a selection that
+    /// starts outside a list and covers one. Format > Renumber List grays on it and the source
+    /// pane's right-click item hides on it, so neither offers a command that would only say it
+    /// did nothing.
+    ///
+    /// Read from the app's copy of the document, which lags the editor by a debounce, so it is
+    /// refreshed with the status report: that one arrives after the text does, after an edit as
+    /// well as a caret move. True while nothing is known (no selection reported yet for this
+    /// document, or one too large to ship), which leaves the item as it always was.
+    /// </summary>
+    public bool IsCaretInNumberedList { get; private set; } = true;
+
+    /// <summary>Format > Renumber List can act: a numbered list at the caret, in a document that can be written.</summary>
+    public bool CanRenumberList => CanFormat && IsCaretInNumberedList;
+
+    /// <summary>The selection the shell last reported, in document lines, and whose it was.</summary>
+    private TextRange? _caretSelection;
+
+    private Guid _caretSelectionDocument;
+
+    /// <summary>
+    /// Asks the same reader Renumber List uses whether the last reported selection reaches into a
+    /// numbered list. Announces only on a real change: this drives IsEnabled, which nothing flips
+    /// behind the binding's back.
+    /// </summary>
+    private void RefreshCaretNumberedList()
+    {
+        bool inList = true;
+
+        if (_workspace.Active is { Id: var id, Text: { } text }
+            && id == _caretSelectionDocument
+            && _caretSelection is { } selection)
+        {
+            inList = _editor.DescribeOrderedList(new EditContext(CaretSourceLines(text), 0, selection)) is not null;
+        }
+
+        if (inList == IsCaretInNumberedList)
+        {
+            return;
+        }
+
+        IsCaretInNumberedList = inList;
+
+        OnPropertyChanged(nameof(IsCaretInNumberedList));
+        OnPropertyChanged(nameof(CanRenumberList));
+        RenumberListCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
     /// Renumbers the numbered list at the caret, or the lists the selection touches, as all 0s,
     /// all 1s or 1, 2, 3 - whichever the prompt is answered with.
     ///
@@ -8837,7 +8895,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// the edits worked out from those same lines after. The prompt is a ContentDialog, so nothing
     /// can be typed while it is up; the version check in the shell is there if that ever changes.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanFormat))]
+    [RelayCommand(CanExecute = nameof(CanRenumberList))]
     private async Task RenumberListAsync()
     {
         if (RefuseActiveIfReadOnly("renumbering the list"))
@@ -8961,6 +9019,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void UpdateMarkState(EditContext? context)
     {
         MarkdownMarkState marks = context is null ? MarkdownMarkState.None : _editor.Describe(context);
+
+        // Kept for Renumber List, which is worked out when the status report follows. A selection
+        // too large to ship is not known, and unknown leaves the item lit.
+        _caretSelection = context?.Selection;
+        _caretSelectionDocument = context?.DocumentId ?? Guid.Empty;
 
         IsBoldActive = marks.Bold;
         IsItalicActive = marks.Italic;
@@ -10769,7 +10832,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     await FormatDocumentCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
 
-                case "renumberList" when RenumberListCommand.CanExecute(null):
+                // CanFormat rather than CanExecute: the list check behind the gray lags the editor by
+                // a debounce, and a key pressed straight after typing a list must not be swallowed.
+                // Outside a list the command says so on the status line.
+                case "renumberList" when CanFormat:
                     await RenumberListCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
 
@@ -11086,6 +11152,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // because this one also arrives after an edit, which can change the diagram's type or
         // direction without the caret moving at all.
         RefreshCaretDiagram();
+        RefreshCaretNumberedList();
 
         // The caret is what the outline follows while the source pane is the one in use.
         // Monaco counts lines from one and every line inside this app is counted from zero.

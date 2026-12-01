@@ -28,3 +28,9 @@ dropped.
 
 **Number Sections leaves comments alone.** A heading inside an HTML comment was counted, and could be
 numbered, which put the real headings after it out of step.
+
+**Renumber List is grayed when there is no numbered list to renumber.** Format > Renumber List was
+always lit, and away from a numbered list it only said on the status line that it had done nothing.
+It now grays unless the caret or the selection is in a numbered list, including a paragraph under
+one of its items. The right-click item follows the same rule, and Ctrl+Shift+9 still explains
+itself.

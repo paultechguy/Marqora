@@ -125,7 +125,7 @@ public sealed partial class MainWindow
     /// <summary>Shown only when the clipboard is actually carrying a picture.</summary>
     private MenuFlyoutItem? _pasteImageItem;
 
-    /// <summary>Shown only when the caret is on a numbered list item.</summary>
+    /// <summary>Shown only when the caret or selection reaches into a numbered list.</summary>
     private MenuFlyoutItem? _renumberListItem;
 
     /// <summary>
@@ -206,11 +206,10 @@ public sealed partial class MainWindow
             // an item that can never do anything on this clipboard is not worth a grayed row.
             Show(_pasteImageItem, ViewModel.ClipboardHasImage);
 
-            // Read from the toolbar's Numbered List state, which the shell keeps current as the
-            // caret moves, rather than a round trip for the whole document on every right-click.
-            // It only sees item lines, so a caret on a continuation line hides the item; the Format
-            // menu and Ctrl+Shift+9 still reach the list from there.
-            Show(_renumberListItem, ViewModel.IsNumberedListActive);
+            // The same answer Format > Renumber List grays on, kept current as the caret moves,
+            // rather than a round trip for the whole document on every right-click. Hidden here,
+            // grayed there: a menu bar keeps its rows still.
+            Show(_renumberListItem, ViewModel.IsCaretInNumberedList);
 
             // Disabled rather than collapsed: it belongs on every source menu, and a document
             // with no headings yet is one that will have some. CanInsertReference rather than the
