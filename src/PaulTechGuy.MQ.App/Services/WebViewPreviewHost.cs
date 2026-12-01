@@ -258,6 +258,62 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     }
 
     /// <summary>
+    /// What the startup failure says: about the other copy when one is running, and about a
+    /// left-over browser process otherwise. <paramref name="otherCopy"/> is its program's path,
+    /// empty when Windows would not say, and null when there is no other copy.
+    /// </summary>
+    private static string BrowserDidNotStart(string? otherCopy)
+    {
+        const string blank = "The preview's browser did not start, so the editor and preview will stay blank. ";
+
+        return otherCopy switch
+        {
+            null => blank
+                + "A Marqora browser process left over from an earlier session may still be "
+                + "running: close Marqora, end any msedgewebview2.exe processes left behind (or "
+                + "sign out and back in), and start Marqora again.",
+            "" => blank
+                + "Another copy of Marqora is already running and is using the preview's browser "
+                + "data. Close both copies, then start the one you want.",
+            _ => blank
+                + $"Another copy of Marqora is already running ({otherCopy}) and is using the "
+                + "preview's browser data. Close both copies, then start the one you want.",
+        };
+    }
+
+    /// <summary>
+    /// The program path of another running Marqora, empty when Windows will not say whose it
+    /// is, or null when this is the only one.
+    /// </summary>
+    private static string? OtherCopyRunning()
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        string? found = null;
+
+        foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName(self.ProcessName))
+        {
+            using (process)
+            {
+                if (found is not null || process.Id == self.Id)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    found = process.MainModule?.FileName ?? string.Empty;
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    found = string.Empty;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// Brings the current control up: creates its core, applies the settings, subscribes to
     /// it and points it at the shell.
     ///
@@ -268,16 +324,15 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     {
         await _webView.EnsureCoreWebView2Async();
 
-        // Null rather than an exception when the browser could not be started: seen when a
-        // browser process left over from an earlier session still held the WebView2 data
-        // folder - a print stuck inside Chromium outlived the app. Said in words the dialog
-        // can show, where the null went on to fail as "Object reference not set".
+        // Null rather than an exception when the browser could not be started. Seen two ways,
+        // both holding the WebView2 data folder this copy needs: a browser process left over
+        // from an earlier session (a print stuck inside Chromium outlived the app), and another
+        // copy of Marqora running from somewhere else - an installed one beside a development
+        // build, which share the folder. Said in words the dialog can show, where the null went
+        // on to fail as "Object reference not set", and naming the other copy when there is
+        // one, since ending browser processes is no help while it runs.
         CoreWebView2 core = _webView.CoreWebView2
-            ?? throw new InvalidOperationException(
-                "The preview's browser did not start, so the editor and preview will stay blank. "
-                + "A Marqora browser process left over from an earlier session may still be "
-                + "running: close Marqora, end any msedgewebview2.exe processes left behind (or "
-                + "sign out and back in), and start Marqora again.");
+            ?? throw new InvalidOperationException(BrowserDidNotStart(OtherCopyRunning()));
 
         // Chromium's own context menu is off. It offered browser commands the document has
         // no use for - Back, Reload, Save as, Inspect - and it was drawn by Edge, so it
