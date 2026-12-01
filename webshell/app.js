@@ -5368,14 +5368,14 @@
     var editor = state.editor;
     var model = editor && editor.getModel();
 
-    if (!model || !edits || !edits.length) { return; }
+    if (!model || !edits || !edits.length) { return false; }
 
     /*
       The document first. The version below counts each model's own changes, so two documents
       can easily stand at the same number, and a tab switched while the host was working would
       otherwise take the other one's edits.
     */
-    if (!isInFront(documentId)) { return; }
+    if (!isInFront(documentId)) { return false; }
 
     /*
       Every edit is an absolute range against the document the host was shown, so a batch that
@@ -5389,7 +5389,7 @@
     */
     if (version && model.getVersionId() !== version) {
       editor.focus();
-      return;
+      return false;
     }
 
     var eol = model.getEOL();
@@ -5416,7 +5416,9 @@
       All and a reload write, working exactly as before. An unchecked call therefore looked
       identical from the host's side whether the batch landed or vanished.
     */
-    if (!editor.executeEdits('marqora-authoring', operations)) {
+    var applied = editor.executeEdits('marqora-authoring', operations);
+
+    if (!applied) {
       report(
         'warning',
         'The editor refused an authoring edit.',
@@ -5425,13 +5427,15 @@
 
     editor.pushUndoStop();
 
-    if (selection) {
+    if (applied && selection) {
       editor.setSelection(new state.monaco.Selection(
         selection.startLine + 1, selection.startColumn + 1,
         selection.endLine + 1, selection.endColumn + 1));
     }
 
     editor.focus();
+
+    return !!applied;
   }
 
   // indent, marker, ordered digits, ordered delimiter, task box, gap, content.
@@ -7307,8 +7311,18 @@
       }
     },
 
+    /*
+      Answered whatever happens, a throw included: the host waits for the answer before it
+      reports what the command did, and holds the next command back while it waits.
+    */
     applyEdits: function (p) {
-      applyEdits(p.edits, p.selection, p.version, p.id);
+      var applied = false;
+
+      try {
+        applied = applyEdits(p.edits, p.selection, p.version, p.id);
+      } finally {
+        if (p.requestId) { post('editsApplied', { requestId: p.requestId, applied: applied }); }
+      }
     },
 
     /*
