@@ -53,6 +53,7 @@ public static partial class LinkTargetScanner
         ArgumentNullException.ThrowIfNull(lines);
 
         bool[] guarded = protectedLines ?? MarkdownRegionScanner.FindProtectedLines(lines);
+        string[] uncommented = MaskComments(lines, guarded);
         List<LinkTarget> targets = [];
 
         for (int i = 0; i < lines.Count; i++)
@@ -64,15 +65,15 @@ public static partial class LinkTargetScanner
 
             string line = lines[i];
 
-            if (line.Length == 0 || !line.Contains('#', StringComparison.Ordinal))
+            if (line.Length == 0 || !uncommented[i].Contains('#', StringComparison.Ordinal))
             {
                 continue;
             }
 
             // Runs over the masked copy and reads the answer off the original. The two are the
-            // same length and differ only where a code span was, which is exactly where a match
-            // must not be found.
-            string masked = LineMasker.MaskCodeSpans(line);
+            // same length and differ only where a comment or a code span was, which is exactly
+            // where a match must not be found.
+            string masked = LineMasker.MaskCodeSpans(uncommented[i]);
 
             Collect(Inline().Matches(masked), line, i, targets);
             Collect(Definition().Matches(masked), line, i, targets);
@@ -84,6 +85,106 @@ public static partial class LinkTargetScanner
         targets.Sort((a, b) => a.Line != b.Line ? a.Line - b.Line : a.Column - b.Column);
 
         return targets;
+    }
+
+    /// <summary>
+    /// Every line with its HTML comments blanked to spaces, so each keeps its length. A link
+    /// written inside a comment is not a link: the page never shows it, and a rename that edited
+    /// it would be changing notes the author put away.
+    ///
+    /// Read as CommonMark reads them. A comment opening at the head of a line is a block, and
+    /// left open it runs to the end of the document. One opening part-way along a line is inline,
+    /// and is a comment only if it closes before the paragraph ends; otherwise it is plain text
+    /// and the links after it are real. An opener inside a code span or a fence is code.
+    /// </summary>
+    private static string[] MaskComments(IReadOnlyList<string> lines, bool[] guarded)
+    {
+        string[] masked = new string[lines.Count];
+        bool inComment = false;
+
+        for (int i = 0; i < lines.Count; i++)
+        {
+            string line = lines[i];
+
+            // Ahead of the guard, so a fence written inside a comment does not hide its end.
+            if (!inComment && i < guarded.Length && guarded[i])
+            {
+                masked[i] = line;
+                continue;
+            }
+
+            char[] chars = line.ToCharArray();
+            string probe = LineMasker.MaskCodeSpans(line);
+            int at = 0;
+
+            while (at < line.Length)
+            {
+                if (inComment)
+                {
+                    int end = line.IndexOf("-->", at, StringComparison.Ordinal);
+                    int stop = end < 0 ? line.Length : end + 3;
+
+                    Array.Fill(chars, ' ', at, stop - at);
+                    at = stop;
+                    inComment = end < 0;
+
+                    continue;
+                }
+
+                int start = probe.IndexOf("<!--", at, StringComparison.Ordinal);
+
+                if (start < 0)
+                {
+                    break;
+                }
+
+                // From two along, so "<!-->" and "<!--->" close themselves, as CommonMark has it.
+                int close = line.IndexOf("-->", start + 2, StringComparison.Ordinal);
+
+                if (close >= 0)
+                {
+                    Array.Fill(chars, ' ', start, close + 3 - start);
+                    at = close + 3;
+
+                    continue;
+                }
+
+                bool block = start < 4 && line.AsSpan(0, start).IsWhiteSpace();
+
+                if (block || ClosesBeforeParagraphEnds(lines, guarded, i + 1))
+                {
+                    Array.Fill(chars, ' ', start, line.Length - start);
+                    inComment = true;
+
+                    break;
+                }
+
+                at = start + 4;
+            }
+
+            masked[i] = new string(chars);
+        }
+
+        return masked;
+    }
+
+    /// <summary>Whether a "-->" turns up from <paramref name="from"/> on before a blank line.</summary>
+    private static bool ClosesBeforeParagraphEnds(IReadOnlyList<string> lines, bool[] guarded, int from)
+    {
+        for (int i = from; i < lines.Count; i++)
+        {
+            if (lines[i].Trim().Length == 0 || (i < guarded.Length && guarded[i]))
+            {
+                return false;
+            }
+
+            if (lines[i].Contains("-->", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void Collect(MatchCollection matches, string line, int lineIndex, List<LinkTarget> into)
