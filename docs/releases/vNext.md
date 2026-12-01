@@ -34,3 +34,9 @@ always lit, and away from a numbered list it only said on the status line that i
 It now grays unless the caret or the selection is in a numbered list, including a paragraph under
 one of its items. The right-click item follows the same rule, and Ctrl+Shift+9 still explains
 itself.
+
+**Settings and dictionary changes are no longer lost now and then.** If something else had the
+settings file or the user dictionary open the moment Marqora saved it, such as a virus scanner or
+the search indexer reading the file just after it changed, the save failed and the change was
+quietly dropped. Marqora now tries again for up to three quarters of a second, as it already did when
+saving documents.

@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Domain;
 
 namespace PaulTechGuy.MQ.Repositories;
 
@@ -82,15 +83,12 @@ internal sealed class JsonFileStore<T>(string filePath, JsonTypeInfo<T> typeInfo
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            // Replace rather than delete-then-move so the old file survives a failure here.
-            if (File.Exists(filePath))
-            {
-                File.Replace(tempPath, filePath, destinationBackupFileName: null, ignoreMetadataErrors: true);
-            }
-            else
-            {
-                File.Move(tempPath, filePath);
-            }
+            await FileSwap.ReplaceAsync(
+                    tempPath,
+                    filePath,
+                    (ex, delay) => logger.LogDebug(ex, "State file {Path} is in use; trying again in {Delay} ms.", filePath, delay),
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             logger.LogDebug("Wrote state file {Path}.", filePath);
         }

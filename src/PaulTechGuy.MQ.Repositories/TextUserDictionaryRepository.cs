@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Repositories;
+using PaulTechGuy.MQ.Domain;
 
 namespace PaulTechGuy.MQ.Repositories;
 
@@ -179,14 +180,7 @@ public sealed class TextUserDictionaryRepository(IAppPaths paths, ILogger<TextUs
 
         await File.WriteAllLinesAsync(temporary, words, FileEncoding, cancellationToken).ConfigureAwait(false);
 
-        if (File.Exists(path))
-        {
-            File.Replace(temporary, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
-        }
-        else
-        {
-            File.Move(temporary, path);
-        }
+        await FileSwap.ReplaceAsync(temporary, path, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

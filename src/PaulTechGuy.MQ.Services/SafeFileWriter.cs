@@ -4,6 +4,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Domain;
 
 namespace PaulTechGuy.MQ.Services;
 
@@ -29,9 +30,6 @@ namespace PaulTechGuy.MQ.Services;
 public static partial class SafeFileWriter
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-
-    /// <summary>The waits, in milliseconds, before each further try at swapping a file in (<see cref="SwapInAsync"/>).</summary>
-    private static readonly int[] SwapRetries = [50, 100, 200, 400];
 
     /// <summary>Text, written as UTF-8 without a byte order mark.</summary>
     /// <param name="scratchRoot">Where scratch folders go; the temp folder's own unless a test says otherwise.</param>
@@ -183,40 +181,18 @@ public static partial class SafeFileWriter
     }
 
     /// <summary>
-    /// Replace rather than delete-and-move keeps what the existing file had - its permissions and
-    /// its creation time. Nothing is shown hidden that should not be: Replace carries the
-    /// temporary file's attributes over on some file systems.
-    ///
-    /// Tried again, briefly, when Windows says the file is in use. A virus scanner or the search
-    /// indexer opens a file just written to look at it, and while it does, Replace fails with
-    /// "Unable to remove the file to be replaced": about one write in a hundred, when the same
-    /// file was written a moment before, as a script running two commands over it does. The
-    /// waits total 750 ms, so a file that really cannot be written still fails at once, as far as
-    /// anyone waiting can tell, with the error it gave.
+    /// <see cref="FileSwap.ReplaceAsync"/>, which says why it replaces and why it tries again.
+    /// Nothing is shown hidden that should not be: Replace carries the temporary file's attributes
+    /// over on some file systems.
     /// </summary>
     private static async Task SwapInAsync(string temporary, string full, ILogger logger, CancellationToken cancellationToken)
     {
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                if (File.Exists(full))
-                {
-                    File.Replace(temporary, full, destinationBackupFileName: null, ignoreMetadataErrors: true);
-                }
-                else
-                {
-                    File.Move(temporary, full);
-                }
-
-                break;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < SwapRetries.Length)
-            {
-                logger.LogDebug(ex, "{Path} was in use; trying again in {Delay} ms.", full, SwapRetries[attempt]);
-                await Task.Delay(SwapRetries[attempt], cancellationToken).ConfigureAwait(false);
-            }
-        }
+        await FileSwap.ReplaceAsync(
+                temporary,
+                full,
+                (ex, delay) => logger.LogDebug(ex, "{Path} was in use; trying again in {Delay} ms.", full, delay),
+                cancellationToken)
+            .ConfigureAwait(false);
 
         File.SetAttributes(full, File.GetAttributes(full) & ~FileAttributes.Hidden);
     }
