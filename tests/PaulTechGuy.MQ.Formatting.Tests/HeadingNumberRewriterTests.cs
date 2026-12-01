@@ -373,6 +373,18 @@ public class HeadingNumberRewriterTests
     }
 
     [Fact]
+    public void A_link_in_a_comment_is_left_as_written()
+    {
+        HeadingNumberRewriter.Result result = HeadingNumberRewriter.Apply(
+            "[Scope](#scope)\n\n<!-- old: [Scope](#scope) -->\n\n# Scope",
+            HeadingNumbering.FromHeading1,
+            HeadingNumberStyle.TwoSpaces);
+
+        result.LinksMoved.ShouldBe(1);
+        result.Text.ShouldBe("[Scope](#1--scope)\n\n<!-- old: [Scope](#scope) -->\n\n# 1  Scope");
+    }
+
+    [Fact]
     public void A_reference_definition_and_an_html_anchor_move_too()
     {
         HeadingNumberRewriter.Result result = HeadingNumberRewriter.Apply(

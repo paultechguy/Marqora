@@ -40,3 +40,7 @@ settings file or the user dictionary open the moment Marqora saved it, such as a
 the search indexer reading the file just after it changed, the save failed and the change was
 quietly dropped. Marqora now tries again for up to three quarters of a second, as it already did when
 saving documents.
+
+**Section numbering leaves links inside HTML comments alone.** When Number Sections changes a
+heading, it also updates the links that point to it, and that included links inside comments, which
+the page never shows. They are now left as written.
