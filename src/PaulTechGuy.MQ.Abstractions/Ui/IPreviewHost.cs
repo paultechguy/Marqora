@@ -849,8 +849,12 @@ public interface IPreviewHost
     /// reason the whole batch is dropped if the document has changed since. Nothing here can
     /// stop a keystroke landing between reading the selection and applying the result; what it
     /// can do is refuse to write at offsets that have stopped meaning anything.
+    ///
+    /// Dropped too when <paramref name="documentId"/> is no longer the document in the editor.
+    /// Required rather than optional: an edit that does not say whose it is would land in
+    /// whichever tab happens to be in front when it arrives.
     /// </summary>
-    Task ApplyEditsAsync(EditResult result, int version = 0);
+    Task ApplyEditsAsync(EditResult result, Guid documentId, int version = 0);
 
     /// <summary>
     /// Replaces a document's text as a single undoable edit, rather than resetting the model.

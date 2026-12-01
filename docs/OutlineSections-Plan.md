@@ -8,6 +8,10 @@ Collapse is moderate and safe, and ships first. Move is larger than it looks: it
 document, and most of its cost is making sure it cannot do so wrongly (section 4.3). Drag is last,
 because the menu and keyboard commands are complete without it.
 
+**Status, 2026-11-25: collapse is built; moving is dropped.** Paul decided moving sections is too risky
+and complicated for how much it is wanted. Everything here about moving (D4 to D9, 4.2 to 4.7, WP-3
+to WP-7) is kept as the record of why, and is not to be built without a new decision.
+
 ---
 
 ## 1. Paul's answers, 2026-11-24
@@ -128,35 +132,58 @@ drops overlapping requests, as authoring commands do.
 
 ### 4.5 Order of the steps
 
-Move, then the safety check on the plain move, then renumber, then repoint links. The check runs
-before renumbering because renumbering changes heading text on purpose. Afterwards a second parse
-confirms the same headings in the same order, differing only in their numbers, and that every link
-inside the document still addresses the same heading. All of it is one batch and one Ctrl+Z.
+1. Move the lines, and run the safety check (4.3) on that plain move.
+2. Work out the new numbers (4.6), or find that the document is not one to renumber.
+3. Repoint links and update link text, from **one** map of old target to final target. Each link is
+   resolved to the heading it opened before the move and given that heading's final anchor, read
+   off the original text, so two anchors that trade places cannot chain.
+4. Parse the final text and require **exactly** what was planned: the expected headings, old source
+   text plus planned number; the plain move's blocks apart from the planned spans; the plain move's
+   links apart from the planned changes.
+
+If step 4 fails with renumbering, the move is made without it and says so. If it fails without,
+the move is refused (D8), as it is when a link's new anchor would open some other heading: anchors
+are not always unique (*Notes, Notes, Notes 1* gives `notes-1` twice), and a raw `id` can take one.
+
+**The edit.** One batch, one Ctrl+Z: a single replacement from the first changed line to the last,
+with numbers and links already in it, so no two edits can overlap. Lines are joined with `\n` only,
+because the shell turns each `\n` into the file's ending without looking for a `\r` first.
 
 ### 4.6 Renumbering
 
-*Number Headings* cannot be reused whole: it numbers headings the author left unnumbered, and
-applies one punctuation style throughout. The detector behind it can be.
+*Number Headings* cannot be reused: it numbers headings the author left unnumbered, and applies one
+punctuation style throughout. Its detector can, but a heading it marks only *agrees with the count*,
+and half of them agreeing is enough for it. Renumbering the marked ones alone would turn a correct
+document wrong. So:
 
-- **Before the move,** the detector says which leading numbers are the author's numbering. Nothing
-  is renumbered in a document it does not call numbered.
-- **Those marks travel with their headings.** Detecting again after the move would misread numbers
-  that the move has just put out of order.
-- **After the move,** only marked headings get a new number, from the same counting the detector
-  found: its start level, and whether unnumbered headings count. The detector must report that
-  second fact, which it keeps to itself today.
-- **Each number keeps its own dress:** `2.`, `2)`, `§2` and the spacing after it. A number that does
-  not change is not rewritten.
-- **Years, versions and quantities stay,** as do headings the author left unnumbered.
-- **Documents numbered within a named parent** (*1.1* under *Phase 1*): siblings are renumbered
-  within their parent. Moved under another parent, a section takes the front its new siblings
-  use; with none to copy, its number is left and the status line says so. The words *Phase 1* are
-  never changed.
-- **Links whose text is exactly the old number,** as Insert Reference by number writes, get the new
-  number: `[2.1](#21-scope)` becomes `[3.1](#31-scope)`.
-- **Plain prose is not touched.** "See section 2.1" without a link cannot be told from a version, or
-  a section of another document. When numbers changed, the status line says to check for them.
-- **Marqora's own heading numbers** are not in the text and follow by themselves.
+- **All or nothing.** Numbers change only when the count explains **every** top-level
+  heading that starts with a number, and no numbered heading sits under an unnumbered one at or
+  below the level counting starts from. Otherwise the section moves, no number changes, and the
+  status line says so.
+- **What that leaves out,** each moved without renumbering: a document already misnumbered; `1.0`
+  chapters over `1.1`; a year or version opening a heading among the numbers; numbering within a
+  named parent (*1.1* under *Phase 1*); counts that start at 0 or 2, or that restart in each part
+  and have unnumbered headings among them.
+- **Not seen as numbers at all:** `1\.`, `**1.**`, `` `3.` ``, a number inside a link, `A.1`, `IV.`,
+  *Step 2*, *Appendix B*. These move in silence, as unnumbered headings do.
+- **New numbers** come from the count that explained the document, run over the same set of headings:
+  its start level, and whether unnumbered headings are counted. The detector has to report which;
+  today it is private. If a new number has a different number of parts from the old one, nothing is
+  renumbered.
+- **Dress is kept:** `2.`, `2)`, `§2`, the spacing after it, and the width of a padded number (`01`
+  becomes `02`). A number that does not change is not rewritten.
+- **Headings come from Markdig,** top level only. The line scanner also finds headings in comments
+  and misses quoted ones, which still take an anchor. The detector accepts a list, so it needs no
+  scanner.
+- **Link text that starts with the target's old number** gets the new one and keeps the rest:
+  `[2.1](#21-scope)`, and `[2. Setup](#2-setup)` as a contents list or Insert Reference writes it.
+  The same where the number is one Marqora shows and the link wrote down (`[2.1](#scope)`), from the
+  shown numbers before and after. Only inline and full reference links; the text of `[2.1]` is also
+  its label, and is left.
+- **Plain prose is not touched.** "See section 2.1" without a link cannot be told from a version.
+  When numbers changed, the status line says to check for them.
+- **Links are found by Markdig's spans,** decoded and compared as a browser would. The line scanner
+  serves only raw `href`, and not inside comments.
 
 ### 4.7 Links from other files
 
@@ -169,9 +196,13 @@ Number Headings already has the second effect and warns about it. Only a documen
 *into* is affected, and Marqora does not read other files to find them. Headings with neither
 numbers nor twins keep their anchors wherever they move.
 
-**Decided (D9): move and say so.** The notice appears only when the two parses in 4.3 rule 4 and 4.5
-show that an anchor changed, so an ordinary move says nothing about links. It shares one status line
-with the reminder in 4.6 when both apply.
+**Decided (D9): move and say so.** The notice appears when some heading's own anchor differs before
+and after, compared heading by heading, quoted ones included: twins that trade places leave the set
+of anchors as it was. It is not shown for a document that has never been saved.
+
+**One status line:** first *numbers were not changed*, or *numbers changed; check any written in the
+text*; then the links notice. Example: "Moved Setup up. Numbers changed; check any written in the
+text. Links from other files may be affected."
 
 ### 4.8 Where the code goes
 
@@ -179,7 +210,8 @@ with the reminder in 4.6 when both apply.
 |:---|:---|
 | Extents, legal gaps, collapsed rows, row diff, state matching | `Domain`, beside `OutlineNavigation`, with tests |
 | Top-level boundaries | `Rendering`, beside the heading reader |
-| Moving text, the check, renumbering, repointing | `Rendering` for the parse and check; link rewriting shared with `Formatting`'s |
+| Moving text, the check, repointing | `Rendering` |
+| Number detector and the new numbers | `Markdown`, which `Rendering` and `Formatting` both reference. The detector moves there from `Formatting` |
 | Commands, gates, status | `MainViewModel`, a new partial file |
 | Rows, menu, drag | `MainWindow.Outline.cs` |
 
@@ -189,7 +221,7 @@ with the reminder in 4.6 when both apply.
 
 WP-1 and WP-2 were built 2026-11-24 and passed Paul's hand check 2026-11-25 (`OutlineCollapse-Checklist.md`).
 Of WP-0, the chevron question is answered by that check; the drag and keep-focus questions belong
-to moving and are still to be asked.
+to moving and were not asked.
 
 | WP | Work | Done when | Days |
 |:--|:---|:---|--:|
@@ -255,5 +287,27 @@ Found while checking, and missed by the review: the block comparison it proposed
 footnotes and link definitions, which Markdig gathers into groups at line 0. They are excluded
 from rule 1 and covered by rule 2.
 
-The review looked for a counterexample to D4 and found none. Sections 4.5 to 4.7 were added after it
-and have not been reviewed.
+The review looked for a counterexample to D4 and found none.
+
+### Second review: sections 4.5 to 4.7
+
+One adversarial agent, 2026-11-25: 2 blockers, 8 major, 4 minor, and a simplification. The sections
+were rewritten from it. *Checked* as above.
+
+| # | Finding | Severity | Outcome |
+|--:|:---|:---|:---|
+| 1 | Renumbering only marked headings makes correct documents wrong | Blocker | Accepted; checked in the detector. All or nothing |
+| 2 | *Phase 1* over *1.1* is usually read as a plain count | Blocker | Accepted; checked. Not renumbered |
+| 3 | Link text "number plus title" goes stale | Major | Accepted; checked. 4.6 |
+| 4 | Insert Reference by number writes Marqora's shown number | Major | Accepted; checked. 4.6 |
+| 5 | Changing the text of a shortcut reference breaks it | Major | Accepted. Left alone |
+| 6 | The detector does not report how it counted | Major | Accepted; checked. 4.6 |
+| 7 | Layering; two heading readers disagree | Major | Accepted; references checked. 4.6, 4.8 |
+| 8 | Second check too weak, failure undefined | Major | Accepted. 4.5 |
+| 9 | Links the scanner misses or wrongly finds | Major | Accepted; patterns checked. 4.6 |
+| 10 | Repointing in two passes; anchors not unique | Major | Accepted. 4.5 |
+| 11 | Overlapping edits; line endings doubled | Minor | Accepted; shell code checked. 4.5 |
+| 12 | Level edges change a number's depth | Minor | Accepted. 4.6 |
+| 13 | Unrecognized numbering gets silence | Minor | Accepted as excluded, and stated |
+| 14 | Padding, notice and status left open | Minor | Accepted. 4.6, 4.7 |
+| 15 | Cut named-parent renumbering | Simplification | Accepted |

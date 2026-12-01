@@ -82,7 +82,7 @@ public static partial class HeadingScanner
 
     /// <summary>
     /// Every heading in <paramref name="lines"/>, in document order, skipping anything inside a
-    /// fenced block or front matter.
+    /// fenced block, front matter or an HTML comment.
     ///
     /// Unlike <see cref="OrderedRuns.Find"/> this computes the protected lines itself when it is
     /// not given them. The two differ deliberately: a run of numbered lines that turns out to be
@@ -100,11 +100,27 @@ public static partial class HeadingScanner
 
         bool[] guarded = protectedLines ?? MarkdownRegionScanner.FindProtectedLines(lines);
         List<ScannedHeading> headings = [];
+        bool inComment = false;
 
         for (int i = 0; i < lines.Count; i++)
         {
+            // Ahead of the guard, so a fence written inside a comment does not hide its end.
+            if (inComment)
+            {
+                inComment = !ClosesComment(lines[i]);
+
+                continue;
+            }
+
             if (i < guarded.Length && guarded[i])
             {
+                continue;
+            }
+
+            if (OpensComment(lines[i]))
+            {
+                inComment = !ClosesComment(lines[i]);
+
                 continue;
             }
 
@@ -130,6 +146,17 @@ public static partial class HeadingScanner
 
         return headings;
     }
+
+    /// <summary>
+    /// Whether a line begins an HTML comment, as CommonMark reads one: at the head of the line,
+    /// indented three spaces at most. Left open, it runs to the end of the document. One that
+    /// starts part-way along a line is inline and stops no heading.
+    /// </summary>
+    private static bool OpensComment(string line) =>
+        !IsIndentedFourColumns(line) && line.AsSpan().TrimStart().StartsWith("<!--", StringComparison.Ordinal);
+
+    /// <summary>The line the comment ends on is part of it, whatever follows the end.</summary>
+    private static bool ClosesComment(string line) => line.Contains("-->", StringComparison.Ordinal);
 
     private static ScannedHeading Build(int line, int level, bool setext, int start, string text) =>
         new(line, level, setext, start, text, ReadPrefix(text));

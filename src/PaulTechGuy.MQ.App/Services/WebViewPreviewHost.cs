@@ -1013,7 +1013,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         }
     }
 
-    public Task ApplyEditsAsync(EditResult result, int version = 0)
+    public Task ApplyEditsAsync(EditResult result, Guid documentId, int version = 0)
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -1038,6 +1038,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
         return SendAsync("applyEdits", new
         {
+            id = documentId,
             edits,
             version,
             selection = result.Selection is { } selection
@@ -2236,7 +2237,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             text,
             ReadInt(payload, "firstLine", 0),
             selection,
-            ReadInt(payload, "version", 0));
+            ReadInt(payload, "version", 0),
+            Guid.TryParse(ReadString(payload, "documentId"), out Guid documentId) ? documentId : Guid.Empty);
     }
 
     /// <summary>
