@@ -44,3 +44,8 @@ saving documents.
 **Section numbering leaves links inside HTML comments alone.** When Number Sections changes a
 heading, it also updates the links that point to it, and that included links inside comments, which
 the page never shows. They are now left as written.
+
+**A clearer message when another copy of Marqora is running.** Starting a second copy of Marqora
+from a different folder, such as a test build beside the installed one, can leave the editor and
+preview blank. The message blamed a browser process left over from an earlier session. It now names
+the other copy and says to close it.
