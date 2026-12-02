@@ -811,19 +811,11 @@ those Windows shells and do not run in WSL. The commands themselves are the same
 what differs is the quoting, the redirection and the pipes around them, and in WSL those are
 bash's.
 
-marqora-cli is a Windows program, and WSL runs it, but by its full name: `marqora-cli.exe`. WSL
-finds it on the Windows PATH, which it adds to its own unless that has been turned off.
-
-To use the name the recipes use, link it once into a folder on WSL's PATH:
-
-```bash
-mkdir -p ~/.local/bin
-ln -s "$(command -v marqora-cli.exe)" ~/.local/bin/marqora-cli
-```
-
-A link, rather than an alias, also works inside `xargs` and scripts, which do not see aliases. On
-most distributions `~/.local/bin` is on PATH once it exists; if `marqora-cli version` is not found,
-open a new terminal.
+marqora-cli is a Windows program, and WSL runs it by the name the recipes use, `marqora-cli`,
+inside `xargs` and scripts too. WSL finds it on the Windows PATH, which it adds to its own
+unless that has been turned off: the installer's `bin` folder holds a small shell script of
+that name, which starts `marqora-cli.exe`. If `marqora-cli version` is not found, open a new
+terminal, and check that `bin` is on your Windows PATH.
 
 Three more things are different from a Linux program:
 

@@ -39,7 +39,10 @@ This manual comes with it too. It is in the `docs` folder beside `marqora-cli.ex
 [recipes](CLI-Recipes.md) and the [tour](cli-tour/) folder, and **Help > Command Line Manual**
 opens it in Marqora, read-only. Every command's `--help` ends by saying where it is.
 
-To run it from any terminal, its folder has to be on your PATH. The installer offers to do that:
+To run it from any terminal, the `bin` folder of the install has to be on your PATH. It holds
+only two small launchers that start `marqora-cli.exe`, one for cmd and PowerShell and one for
+Git Bash and WSL, so no other program on your PC can pick up the libraries Marqora ships with.
+The installer offers to do that:
 
 - **Double-clicking `Install.cmd`** asks "Add it to your PATH, so any terminal can run
   marqora-cli?" The answer is No unless you type `y`.
@@ -48,7 +51,10 @@ To run it from any terminal, its folder has to be on your PATH. The installer of
 The entry goes on your own PATH, not the machine's, so no administrator is needed. Open a new
 terminal afterward: one that was already open still has the old PATH. Uninstalling takes the
 entry out again, but only if the installer added it; a folder you put on PATH yourself is left
-alone.
+alone. To add it by hand, the folder is `%LOCALAPPDATA%\Programs\Marqora\bin`.
+
+One thing to know: in cmd and PowerShell, `Ctrl+C` stops marqora-cli and then asks "Terminate
+batch job (Y/N)?". That is the launcher; either answer is fine.
 
 Without the PATH entry, run it by its full path:
 
@@ -932,8 +938,8 @@ on one, so none is offered.
 
 ## Troubleshooting
 
-**"marqora-cli is not recognized".** Its folder is not on your PATH, or the terminal was open
-before it was added. Open a new terminal. If it is still missing, install again with
+**"marqora-cli is not recognized".** The install's `bin` folder is not on your PATH, or the
+terminal was open before it was added. Open a new terminal. If it is still missing, install again with
 `Install.cmd -AddToPath`, or run it by its full path, as [Install and PATH](#install-and-path)
 shows.
 

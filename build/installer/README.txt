@@ -51,7 +51,9 @@ once:
 The installer asks whether to put it on your PATH, so any terminal can run
 it. The answer is No unless you type y; Install.cmd -AddToPath says yes
 without asking. Open a new terminal afterwards. Uninstalling takes the
-entry out again.
+entry out again. What goes on PATH is the bin folder of the install, which
+holds only two small launchers for marqora-cli, so no other program can
+pick up the libraries Marqora ships with.
 
 marqora-cli --help lists its commands. The manual and the recipes are
 installed with it, in the docs folder beside marqora-cli.exe:

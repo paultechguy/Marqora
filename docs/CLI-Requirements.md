@@ -1083,8 +1083,9 @@ the app's install folder, sharing the runtime, `webshell/` and the themes.
 
 #### CLI-PKG-02: PATH, opt-in
 
-**Requirement.** `Install.ps1` offers to add the install folder to the user's `PATH`, per user,
-without administrator rights, off unless chosen. `Uninstall.ps1` removes it if it was added.
+**Requirement.** `Install.ps1` offers to add the install's `bin` folder, which holds launchers
+for marqora-cli and nothing else, to the user's `PATH`, per user, without administrator rights,
+off unless chosen. `Uninstall.ps1` removes it if it was added.
 **Acceptance.**
 - [ ] Install with the option: `marqora-cli version` works in a new shell
 - [ ] Uninstall removes the entry and leaves the rest of `PATH` as it was
