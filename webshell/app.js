@@ -55,6 +55,7 @@
     splitter: document.getElementById('splitter'),
     monacoHost: document.getElementById('monaco-host'),
     zoomBadge: document.getElementById('zoom-badge'),
+    linkStatus: document.getElementById('link-status'),
     boot: document.getElementById('boot')
   };
 
@@ -2842,6 +2843,63 @@
     post('linkActivated', { url: isAbsolute(href) ? href : (state.documentBaseUrl + href) });
   });
 
+  /*
+    Where a link goes, said while the pointer is on it, as a browser says it in the corner of
+    the window. Chromium's own status bar is off (WebViewPreviewHost) and would be wrong if it
+    were on: it resolves a relative link against the shell's address rather than the document's
+    folder, and Edge draws it in Edge's theme. So the readout is drawn here, from the href as the
+    author wrote it - "guide/setup.md#install" says more than the internal address it becomes
+    when clicked - with escapes decoded, as a browser decodes them.
+
+    It sits in the preview pane's bottom-left corner and moves to the bottom-right when the
+    pointer comes near it, which is what a browser does so the readout never covers the link.
+  */
+  var hoveredLink = null;
+
+  function linkStatusText(href) {
+    try { return decodeURI(href); } catch (err) { return href; }
+  }
+
+  function placeLinkStatus(clientX, clientY) {
+    var pane = els.previewPane.getBoundingClientRect();
+    var status = els.linkStatus;
+    var width = status.offsetWidth;
+    var height = status.offsetHeight;
+    var top = pane.bottom - height - 4;
+
+    var nearLeft = clientY > top - 12 && clientX < pane.left + 4 + width + 12;
+    status.style.left = (nearLeft ? pane.right - width - 4 : pane.left + 4) + 'px';
+    status.style.top = top + 'px';
+  }
+
+  function showLinkStatus(anchor, e) {
+    hoveredLink = anchor;
+    els.linkStatus.textContent = linkStatusText(anchor.getAttribute('href'));
+    els.linkStatus.style.maxWidth = Math.max(els.previewPane.clientWidth - 8, 0) * 0.66 + 'px';
+    placeLinkStatus(e.clientX, e.clientY);
+    els.linkStatus.classList.add('is-visible');
+  }
+
+  function hideLinkStatus() {
+    if (!hoveredLink) { return; }
+
+    hoveredLink = null;
+    els.linkStatus.classList.remove('is-visible');
+  }
+
+  els.preview.addEventListener('mouseover', function (e) {
+    var anchor = e.target.closest ? e.target.closest('a[href]') : null;
+
+    if (!anchor) { hideLinkStatus(); return; }
+    if (anchor !== hoveredLink) { showLinkStatus(anchor, e); }
+  });
+
+  els.preview.addEventListener('mousemove', function (e) {
+    if (hoveredLink) { placeLinkStatus(e.clientX, e.clientY); }
+  });
+
+  els.preview.addEventListener('mouseleave', hideLinkStatus);
+
   // --- applying a render ---------------------------------------------------
 
   /*
@@ -2865,6 +2923,10 @@
     // they are drawn again. See applyCommentMarks.
     var generation = ++state.renderGeneration;
     hideCommentButton();
+
+    // The link it named went with the old markup, and a pointer that has not moved sends no
+    // mouseout to say so.
+    hideLinkStatus();
 
     wrapWideTables();
     rewriteRelativeUrls();

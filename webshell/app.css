@@ -538,6 +538,43 @@ a.mq-blocked-media {
   transform: translateY(0);
 }
 
+/*
+  The address of the preview link under the pointer, in the preview pane's bottom-left corner
+  where a browser puts it. Placed by app.js against the pane, not the window, so it sits under
+  the preview in Side by Side. It lives outside #preview, so nothing copied or exported from the
+  preview can carry it.
+
+  Drawn in the color theme's link color, on the page color, so it reads as being about the link
+  and stands out from the page it floats over. That pair is one every theme already passes: the
+  link slot's contrast bar is measured against the page, in both modes, so no new slot or rule
+  was needed. The bar down the left carries the color for a reader who misses the text's hue.
+*/
+.mq-link-status {
+  position: fixed;
+  max-width: 60vw;
+  padding: 3px 9px 3px 8px;
+  border: 1px solid var(--mq-theme-link);
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: var(--mq-bg);
+  box-shadow: var(--mq-shadow);
+  color: var(--mq-theme-link);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.mq-link-status.is-visible {
+  opacity: 1;
+}
+
 /* ---------------------------------------------------------- boot splash */
 
 .mq-boot {
@@ -580,6 +617,7 @@ a.mq-blocked-media {
 @media (prefers-reduced-motion: reduce) {
   .mq-boot__pulse { animation: none; }
   .mq-zoom-badge { transition: none; }
+  .mq-link-status { transition: none; }
 
   /*
     The read-only message appears and goes on its own, so it is the animation rather than the
@@ -1517,6 +1555,7 @@ a.mq-blocked-media {
   .mq-pane--source,
   .mq-splitter,
   .mq-zoom-badge,
+  .mq-link-status,
   .mq-boot,
   .mq-diagram-frame {
     display: none !important;

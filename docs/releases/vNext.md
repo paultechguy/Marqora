@@ -16,6 +16,15 @@ A heading with others under it now has a chevron in the outline. Click it, or pr
 still finds headings inside collapsed sections. What is collapsed lasts while the document is open
 and follows its headings as you edit. Nothing is saved to the file.
 
+## See where a link goes before you click it
+
+Hold the pointer over a link in the preview and its address appears in the bottom corner of the
+preview, as it does in a web browser. A link to another file or to a heading shows the address the
+way it is written in the document, such as `guide/setup.md#install`, so you can tell where it leads
+without leaving the page. The address is drawn in your color theme's link color, so it is easy to
+spot, and it moves to the other corner if the pointer comes near it, so it never covers the link
+you are reading. It is never printed or exported.
+
 ## Fixes
 
 **The preview's right-click menu says what it exports.** Right-clicking a diagram offered Export to
