@@ -10,3 +10,12 @@
 -->
 
 ## Fixes
+
+**Putting marqora-cli on your PATH no longer affects other programs.** The installer used to add
+the whole Marqora folder to your PATH, and Windows then offered Marqora's own libraries to every
+other program on the PC. A program that picked one up kept it locked, so an update could fail
+with "Access to the path 'DWriteCore.dll' is denied" until that program was closed. PATH now gets
+a `bin` folder holding only two small launchers for marqora-cli, which run it in cmd, PowerShell,
+Git Bash and WSL; in WSL it now works as `marqora-cli` without the link the recipes used to ask
+for. Installing this version moves the old entry over by itself. In cmd and PowerShell, `Ctrl+C`
+now also asks "Terminate batch job (Y/N)?" after marqora-cli stops.

@@ -80,8 +80,8 @@ After `Install.cmd`:
                                           (written by the app; see AppPaths)
 ```
 
-Plus a Start menu shortcut, a desktop shortcut, the markdown file associations, the install
-folder on PATH if that was chosen, and an entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Marqora` so
+Plus a Start menu shortcut, a desktop shortcut, the markdown file associations, the install's
+`bin` folder on PATH if that was chosen, and an entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Marqora` so
 **Settings > Apps** shows Marqora with a working Uninstall button.
 
 ---
@@ -267,8 +267,8 @@ than that diagnosis.
 
 ### PATH, for marqora-cli
 
-The install folder goes on PATH only when the person installing chooses it, because a PATH
-entry is a change to every terminal they open, not only to Marqora:
+The install's `bin` folder goes on PATH only when the person installing chooses it, because a
+PATH entry is a change to every terminal they open, not only to Marqora:
 
 - **`-AddToPath`** adds it without asking.
 - **Without it, an interactive install asks**, "Add it to your PATH, so any terminal can run
@@ -276,6 +276,32 @@ entry is a change to every terminal they open, not only to Marqora:
   `Install.cmd` is interactive.
 - **`-Quiet`, or a session with nobody to ask, never adds it.** An unattended install that
   changed PATH on its own would be the software deciding.
+
+**PATH gets `bin`, never the install folder.** Windows searches PATH, last, whenever any program
+loads a DLL by a bare name it does not ship itself, so the install folder on PATH offered
+Marqora's few hundred DLLs to every program on the machine. Up to 1.0.41 that is what went on
+it. Seen on 2026-12-01: CorelDRAW had loaded Marqora's `DWriteCore.dll`, and an upgrade failed
+at "Copying files" with "Access to the path 'DWriteCore.dll' is denied" until CorelDRAW was
+closed. A program handed a DLL it never expected can also misbehave, in a way nobody would
+trace to Marqora.
+
+`bin` holds two launchers that start the real `marqora-cli.exe` one folder up, written by
+`New-CliLaunchers` on every install, whether PATH gets the folder or not:
+
+| File | Found by | Contents |
+| --- | --- | --- |
+| `marqora-cli.cmd` | cmd and PowerShell, through PATHEXT | `@"%~dp0..\marqora-cli.exe" %*` |
+| `marqora-cli` | Git Bash and WSL, which never run a `.cmd` by its bare name | a `#!/bin/sh` script that `exec`s `../marqora-cli.exe`, with LF endings |
+
+Exit codes, standard input and output pass through both unchanged, UTF-8 included; WSL sees a
+file on a Windows drive as executable, so it runs the script by name, inside `xargs` too. The
+one cost is the `.cmd`'s: Ctrl+C asks "Terminate batch job (Y/N)?" after marqora-cli has
+stopped. A copy or hard link of `marqora-cli.exe` alone cannot stand in for the launchers,
+because the .NET app host looks for its runtime beside wherever it was started from.
+
+An upgrade over an install whose manifest recorded the install folder itself adds `bin`,
+records it, and takes the old entry out. The install folder put on PATH by hand has no record,
+and stays: it is the user's.
 
 The entry is the user's, in `HKCU\Environment`, so no administrator is needed. The helpers are
 in `UserPath.ps1`, shipped beside the installer and copied into `uninstall\`.

@@ -47,11 +47,12 @@
     Skips registering .md and its siblings. The app still opens files from its own File menu.
 
 .PARAMETER AddToPath
-    Adds the install folder to your PATH, so marqora-cli runs from any terminal, without asking.
-    Without it, an interactive install asks, and the answer is No unless you type yes; -Quiet
-    never asks. Per user, no administrator. The uninstaller takes the entry out again, and only
-    an entry this installer added: a folder already on PATH is left as yours. An upgrade over an
-    install that added it keeps it.
+    Adds the install's bin folder to your PATH, so marqora-cli runs from any terminal, without
+    asking. Without it, an interactive install asks, and the answer is No unless you type yes;
+    -Quiet never asks. Per user, no administrator. The uninstaller takes the entry out again, and
+    only an entry this installer added: a folder already on PATH is left as yours. An upgrade over
+    an install that added it keeps it, and moves an entry an older install made for the install
+    folder itself over to bin.
 
 .PARAMETER Force
     Proceeds when the target directory holds something that does not look like a previous
@@ -116,6 +117,9 @@ $dataDirectory = Join-Path $env:LOCALAPPDATA 'PaulTechGuy\Marqora'
 
 $manifestName = 'install-manifest.json'
 $uninstallFolder = 'uninstall'
+
+# What goes on PATH: launchers for marqora-cli and nothing else. See New-CliLaunchers.
+$binFolder = 'bin'
 
 # The Evergreen WebView2 runtime's product code under EdgeUpdate. Stable, and the only
 # reliable way to answer "is the runtime here" without trying to create one.
@@ -503,6 +507,38 @@ function Get-PreviousPathEntry {
     return $null
 }
 
+function New-CliLaunchers {
+    param([string] $Directory)
+
+    # PATH gets this folder rather than the install folder, which once went on it whole. Windows
+    # searches PATH, last, whenever any program loads a DLL by a bare name it does not ship, so
+    # the install folder on PATH offered Marqora's few hundred DLLs to every program on the
+    # machine. One took DWriteCore.dll (CorelDRAW, seen 2026-12-01), which then could not be
+    # replaced, and the next install failed at "Copying files" for as long as it was open; a
+    # program can also misbehave on a version of a DLL it never expected. A copy or a hard link of
+    # marqora-cli.exe cannot stand in here: the app host looks for its runtime beside wherever it
+    # was started from. So the folder holds launchers that start the real one.
+    #
+    # Two, because no one file is found by name in every shell. cmd and PowerShell find
+    # marqora-cli.cmd through PATHEXT and never look at a file without an extension; Git Bash and
+    # WSL find marqora-cli, a shell script, and never run a .cmd by its bare name. The script is
+    # written with LF endings, which bash needs; WSL sees files on a Windows drive as executable.
+    #
+    # The .cmd costs one thing: Ctrl+C asks "Terminate batch job (Y/N)?" after marqora-cli has
+    # stopped. Its exit code, standard input and output pass through unchanged.
+    $bin = Join-Path $Directory $binFolder
+    New-Item -ItemType Directory -Path $bin -Force | Out-Null
+
+    $cmd = "@`"%~dp0..\$cliExeName`" %*`r`n"
+    $sh = "#!/bin/sh`nexec `"`$(dirname `"`$0`")/../$cliExeName`" `"`$@`"`n"
+
+    $ascii = New-Object System.Text.ASCIIEncoding
+    [System.IO.File]::WriteAllText((Join-Path $bin 'marqora-cli.cmd'), $cmd, $ascii)
+    [System.IO.File]::WriteAllText((Join-Path $bin 'marqora-cli'), $sh, $ascii)
+
+    return $bin
+}
+
 function Test-WantsPath {
     if ($AddToPath) {
         return $true
@@ -590,8 +626,9 @@ continue now and install it afterwards.
 
     # Asked once, before anything changes, so the question is not lost among the steps.
     $hasCli = Test-Path -LiteralPath (Join-Path $payload $cliExeName) -PathType Leaf
-    $pathEntry = Get-PreviousPathEntry -Directory $target
-    $wantsPath = $hasCli -and ($pathEntry -or (Test-WantsPath))
+    $previousEntry = Get-PreviousPathEntry -Directory $target
+    $wantsPath = $hasCli -and ($previousEntry -or (Test-WantsPath))
+    $pathEntry = $null
 
     Write-Step $(if ($upgrading) { "[1/5] Replacing the previous install" } else { "[1/5] Preparing" })
     Write-Detail $target
@@ -601,6 +638,9 @@ continue now and install it afterwards.
     Copy-Payload -Source $payload -Destination $target
     $fileCount = @(Get-ChildItem -LiteralPath $target -Recurse -File -Force).Count
     Write-Detail "$fileCount files"
+
+    # Whether or not PATH gets it, so someone who adds it by hand later finds it there.
+    $binDir = if ($hasCli) { New-CliLaunchers -Directory $target } else { $null }
 
     Write-Step '[3/5] Removing the download marker'
     Unblock-Payload -Directory $target
@@ -640,11 +680,23 @@ continue now and install it afterwards.
         Write-Detail 'markdown file types'
     }
 
-    if ($wantsPath -and -not $pathEntry) {
-        # False when PATH already had the folder: that entry is the user's, so it is not recorded
-        # and the uninstaller leaves it alone.
-        if (Add-UserPathEntry -Directory $target) {
-            $pathEntry = $target
+    if ($wantsPath) {
+        if ($previousEntry -and (Test-SamePathEntry -Entry $previousEntry -Directory $binDir)) {
+            $pathEntry = $previousEntry
+        }
+        else {
+            # False when PATH already had the folder: that entry is the user's, so it is not
+            # recorded and the uninstaller leaves it alone.
+            if (Add-UserPathEntry -Directory $binDir) {
+                $pathEntry = $binDir
+            }
+
+            # An older install recorded the install folder itself. Out, now that bin stands in for
+            # it: left in, it goes on offering the DLLs to every program. Only a recorded entry is
+            # taken; the install folder put on PATH by hand is the user's.
+            if ($previousEntry) {
+                [void] (Remove-UserPathEntry -Directory $previousEntry)
+            }
         }
     }
 
