@@ -19,3 +19,7 @@ a `bin` folder holding only two small launchers for marqora-cli, which run it in
 Git Bash and WSL; in WSL it now works as `marqora-cli` without the link the recipes used to ask
 for. Installing this version moves the old entry over by itself. In cmd and PowerShell, `Ctrl+C`
 now also asks "Terminate batch job (Y/N)?" after marqora-cli stops.
+
+**A list item after a sub-list no longer stands apart.** In the preview, print, PDF and HTML
+export, the item that followed a nested list had a paragraph-sized gap above it, as if a blank
+line had been written there. It now sits at the same spacing as the rest of the list.

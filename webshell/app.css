@@ -751,6 +751,14 @@ a.mq-blocked-media {
 
 .mq-preview li { margin: 0.28em 0; }
 
+/*
+  A list nested in an item takes the item spacing, not the list spacing above. The bottom margin
+  is there to part a list from the paragraph after it; on a nested list it opened a gap before
+  the next item of the outer list, so an item that came after a sub-list stood apart from the
+  rest.
+*/
+.mq-preview li > :is(ul, ol) { margin: 0.28em 0 0; }
+
 .mq-preview li::marker { color: var(--mq-theme-list-marker); }
 
 .mq-preview ul.contains-task-list { list-style: none; padding-left: 0.2em; }
