@@ -29,6 +29,14 @@ color off.
 - **Written into the file** as `<span class="mq-red">` and `<span class="mq-bg-yellow">`. Other
   markdown programs show the words uncolored, so let the words carry the meaning and the color
   only point at it.
+- **Not inside code, diagrams or math**, nor front matter or an HTML block, where the span would
+  show as literal text. Trying there leaves the text alone and says why on the status line.
+- **A format painter** copies a phrase's colors and paints them onto other text. `Ctrl+Shift+E`
+  (**Copy Format**) copies the colors at the cursor, and `Ctrl+Shift+P` (**Paste Format**) paints
+  them onto the selection or the word at the cursor, as often as you like; both are on the source
+  pane's right-click menu too. For the mouse, the format painter's button on the formatting bar
+  copies with one click and paints wherever you next click or select; double-click it to keep
+  painting until `Escape`.
 
 ## Fixes
 

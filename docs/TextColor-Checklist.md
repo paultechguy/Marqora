@@ -54,6 +54,23 @@ About forty-five minutes, in one sitting. Do a full rebuild first, then open
 - [ ] Open the HTML export in Edge, then DevTools > Rendering > Emulate vision deficiencies.
       Under each, the pairs table is still readable, though some colors merge.
 
+## The format painter
+
+In the steps below, "the brush" is the format painter's button on the formatting bar.
+
+- [ ] Ctrl+Shift+E in red-on-yellow text, then Ctrl+Shift+P on a plain word: it takes both.
+- [ ] The brush, one click with the cursor in colored text: the button stays pressed and the
+      pointer over the source text becomes a crosshair. Click a word: it is painted and the brush
+      goes up.
+- [ ] Drag across a phrase with the brush armed: the phrase is painted.
+- [ ] Double-click the brush: paint three words one after another, then Escape puts it down.
+- [ ] Click the brush with the cursor in plain text: refused, and the button does not stay down.
+- [ ] Armed, then each of these puts it down: a tab switch, a switch to Preview, marking the tab
+      Read-Only, Ctrl+Shift+E, a click on the brush.
+- [ ] Split view, armed: clicking in the preview paints nothing, and the pointer there is its own.
+- [ ] A read-only tab: the brush is grayed.
+- [ ] The button's tooltip, the status line and Help > Keyboard Shortcuts all say "Format painter".
+
 ## The documents
 
 - [ ] Help > Welcome to Marqora (Shift at startup for a fresh copy): the new try-it line works

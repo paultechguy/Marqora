@@ -219,6 +219,22 @@ body {
 }
 
 /*
+  The format brush's pointer over the source pane's text, while the brush is armed
+  (docs/TextColor-Plan.md, 8.3). The crosshair, for aiming, rather than a drawn brush: the
+  WinUI WebView2 control shows only the pointers Windows itself has, and drops any other. That
+  rules out an image written here, and copy too, which Windows lacks and Chromium draws itself;
+  both were tried, and the page set them while the screen kept the I-beam. Over the text only: the gutter, the scrollbar and the
+  preview keep their own pointers, and none of them paints.
+
+  !important because Monaco sets the text pointer on these same elements from its own sheet,
+  injected after this one, with a selector this cannot outweigh without repeating its internals.
+*/
+body.mq-format-brush .monaco-editor .view-lines,
+body.mq-format-brush .monaco-editor .view-lines * {
+  cursor: crosshair !important;
+}
+
+/*
   The find/replace bar's shadow. Monaco draws it as var(--vscode-shadow-lg), which only VS
   Code's workbench defines - in the standalone editor the variable is unset and the bar has no
   shadow at all. --mq-shadow is the one the app's other floating panels wear, and dark already

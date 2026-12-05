@@ -22,6 +22,41 @@
 
   var webview = window.chrome && window.chrome.webview ? window.chrome.webview : null;
 
+  /*
+    The format brush, while the host has it armed (docs/TextColor-Plan.md, 8.3).
+
+    A mouse button let go over the source pane's text paints: after a drag, the selection;
+    after a click, the phrase or word under it, which is what Paste Format does with a bare
+    caret. Only the text area counts - not the gutter, the scrollbar or a widget - and only the
+    source pane: the preview never changes the source, so it has no hook here at all.
+
+    Escape puts the brush down, and so does a click on its button. The editor losing focus does
+    not: a click on that button takes focus first, and a brush put down by the blur would be armed
+    again by the click that followed. Nothing else can paint - the preview has no hook - so a
+    brush left armed while the keyboard is elsewhere does no harm. A tab or view switch, a
+    read-only tab and a new copy are the host's to notice.
+  */
+  function wireFormatBrush() {
+    var editor = state.editor;
+    var types = state.monaco.editor.MouseTargetType;
+
+    editor.onMouseUp(function (e) {
+      if (!state.formatBrush || !e.event.leftButton) { return; }
+      if (e.target.type !== types.CONTENT_TEXT && e.target.type !== types.CONTENT_EMPTY) { return; }
+
+      post('command', { name: 'formatPainter.brush' });
+    });
+
+    editor.onKeyDown(function (e) {
+      if (!state.formatBrush || e.keyCode !== state.monaco.KeyCode.Escape) { return; }
+
+      e.preventDefault();
+      e.stopPropagation();
+      post('command', { name: 'formatPainter.disarm' });
+    });
+
+  }
+
   function post(type, payload) {
     if (!webview) { return; }
     try {
@@ -4566,6 +4601,8 @@
     { ctrl: true, shift: true, code: 'KeyX', run: 'md.strikethrough' },
     { ctrl: true, shift: true, code: 'KeyJ', run: 'md.color.text:last' },
     { ctrl: true, shift: true, code: 'KeyG', run: 'md.color.fill:last' },
+    { ctrl: true, shift: true, code: 'KeyE', run: 'formatPainter.copy' },
+    { ctrl: true, shift: true, code: 'KeyP', run: 'formatPainter.paste' },
     { ctrl: true, shift: true, code: 'KeyK', run: 'md.codeBlock' },
     { ctrl: true, shift: true, code: 'Period', run: 'md.blockquote' },
     { ctrl: true, shift: true, code: 'Digit8', run: 'md.bulletList' },
@@ -5180,6 +5217,8 @@
     els.previewPane.addEventListener('pointerdown', function () {
       post('paneFocused', { pane: 'Preview' });
     });
+
+    wireFormatBrush();
 
     wireCtrlWheelZoom(els.monacoHost, 'Source');
     wireCtrlWheelZoom(els.previewPane, 'Preview');
@@ -6852,6 +6891,13 @@
     setZoom: function (p) {
       if (p.pane === 'Source') { applySourceZoom(p.percent, false); }
       else { applyPreviewZoom(p.percent, false); }
+    },
+
+    // The format brush, armed or not (docs/TextColor-Plan.md, 8.3). The host owns the state;
+    // this page only shows it and reports where the paint goes.
+    setFormatBrush: function (p) {
+      state.formatBrush = !!p.armed;
+      document.body.classList.toggle('mq-format-brush', state.formatBrush);
     },
 
     setScrollSync: function (p) {

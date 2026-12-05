@@ -63,6 +63,21 @@ public sealed class MarkdownEditor : IMarkdownEditor
         return context.Lines.Count == 0 ? EditResult.None : ColorSpan.Apply(context, kind, name);
     }
 
+    public ColorReading ReadColors(EditContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.Lines.Count == 0 ? ColorReading.Refused(ColorSpan.NoColorsToCopy) : ColorSpan.Read(context);
+    }
+
+    public EditResult ApplyColors(DocumentColors colors, EditContext context)
+    {
+        ArgumentNullException.ThrowIfNull(colors);
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.Lines.Count == 0 ? EditResult.None : ColorSpan.Paint(context, colors);
+    }
+
     public MarkdownMarkState Describe(EditContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

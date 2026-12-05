@@ -65,7 +65,7 @@ internal static partial class ColorSpan
 {
     public const string Crossing = "The selection crosses other formatting. Select inside it or all of it.";
 
-    public const string InProtectedBlock = "Color can't go in a code block, front matter, a math block or an HTML block.";
+    public const string InProtectedBlock = "Color can't go in a code block, a diagram, a math block, front matter or an HTML block.";
 
     public const string NoText = "There is no text here to color.";
 
@@ -76,19 +76,38 @@ internal static partial class ColorSpan
             return EditResult.None;
         }
 
+        return Run(context, Recoloring.One(kind, name));
+    }
+
+    private static EditResult Run(EditContext context, Recoloring recoloring)
+    {
         var page = new Page(context);
         TextRange selection = Selections.Normalize(context);
 
         return selection.IsEmpty
-            ? AtCaret(page, selection.Start, kind, name)
-            : OverSelection(page, selection, kind, name);
+            ? AtCaret(page, selection.Start, recoloring)
+            : OverSelection(page, selection, recoloring);
     }
 
     public static IReadOnlyList<string> Names(ColorKind kind) =>
         kind == ColorKind.Text ? ThemeSlots.TextColorNames : ThemeSlots.TextFillNames;
 
-    private static string NothingToRemove(ColorKind kind) =>
-        $"There is no {(kind == ColorKind.Text ? "text" : "background")} color here to remove.";
+    /// <summary>
+    /// What an apply does to the colors of each character it covers: the one place the new
+    /// colors are decided. The color command sets one kind and keeps the other; the format
+    /// painter sets both, replacing what was there (docs/TextColor-Plan.md, P2). Everything
+    /// downstream - the runs, the refusals, the group rule - is the same for both.
+    /// </summary>
+    private sealed record Recoloring(Func<PaletteClasses, PaletteClasses> To, string NothingToRemove)
+    {
+        public static Recoloring One(ColorKind kind, string? name) => new(
+            colors => colors.With(kind, name),
+            $"There is no {(kind == ColorKind.Text ? "text" : "background")} color here to remove.");
+
+        public static Recoloring Both(PaletteClasses colors) => new(
+            _ => colors,
+            "There are no colors here to remove.");
+    }
 
     // ------------------------------------------------------------------------ caret
 
@@ -97,7 +116,7 @@ internal static partial class ColorSpan
     /// it runs (Paul's rule, 2026-12-04); otherwise the word under the caret is colored, or an
     /// empty span is left with the caret inside it.
     /// </summary>
-    private static EditResult AtCaret(Page page, TextPosition caret, ColorKind kind, string? name)
+    private static EditResult AtCaret(Page page, TextPosition caret, Recoloring recoloring)
     {
         int line = caret.Line;
 
@@ -116,7 +135,7 @@ internal static partial class ColorSpan
 
         if (GroupSpan(reading.Palette, column) is { } group)
         {
-            return Regroup(page, line, column, group, kind, name);
+            return Regroup(page, line, column, group, recoloring);
         }
 
         if (reading.Content.Parts.Count == 0)
@@ -124,9 +143,9 @@ internal static partial class ColorSpan
             return EditResult.Refused(NoText);
         }
 
-        if (name is null)
+        if (recoloring.To(default).IsEmpty)
         {
-            return EditResult.Refused(NothingToRemove(kind));
+            return EditResult.Refused(recoloring.NothingToRemove);
         }
 
         Stretch part = Nearest(reading.Content.Parts, column);
@@ -135,7 +154,7 @@ internal static partial class ColorSpan
 
         if (start < end)
         {
-            return OverSegments(page, [new Segment(line, start, end)], kind, name, new TextRange(new TextPosition(line, start), new TextPosition(line, end)));
+            return OverSegments(page, [new Segment(line, start, end)], recoloring, new TextRange(new TextPosition(line, start), new TextPosition(line, end)));
         }
 
         if (Refusal(reading, text, column, column) is { } refused)
@@ -143,7 +162,7 @@ internal static partial class ColorSpan
             return EditResult.Refused(refused);
         }
 
-        string open = new PaletteClasses().With(kind, name).OpenTag();
+        string open = recoloring.To(default).OpenTag();
         var at = new TextPosition(line, column);
 
         return new EditResult(
@@ -152,14 +171,14 @@ internal static partial class ColorSpan
     }
 
     /// <summary>Recolors the group the caret is in, every line of it, and keeps the caret where it was in the text.</summary>
-    private static EditResult Regroup(Page page, int line, int column, PaletteSpan group, ColorKind kind, string? name)
+    private static EditResult Regroup(Page page, int line, int column, PaletteSpan group, Recoloring recoloring)
     {
         List<TextEdit> edits = [];
         TextPosition caret = new(line, column);
 
         foreach ((int member, PaletteSpan span) in GroupLines(page, line, group))
         {
-            Change change = Recolor(page, member, span.OpenStart, span.CloseEnd, kind, name);
+            Change change = Recolor(page, member, span.OpenStart, span.CloseEnd, recoloring);
 
             if (change.Refusal is { } refused)
             {
@@ -259,7 +278,7 @@ internal static partial class ColorSpan
     /// paragraph, and per line is right everywhere. Blank lines and lines with nothing to color
     /// are passed over.
     /// </summary>
-    private static EditResult OverSelection(Page page, TextRange selection, ColorKind kind, string? name)
+    private static EditResult OverSelection(Page page, TextRange selection, Recoloring recoloring)
     {
         List<Segment> segments = [];
 
@@ -292,20 +311,20 @@ internal static partial class ColorSpan
 
         return segments.Count == 0
             ? EditResult.Refused(NoText)
-            : OverSegments(page, segments, kind, name, selection);
+            : OverSegments(page, segments, recoloring, selection);
     }
 
     /// <summary>
     /// Colors each segment, all or nothing: one refusal anywhere and nothing is written. The
     /// edits go back in one result, which the editor applies as one undo stop.
     /// </summary>
-    private static EditResult OverSegments(Page page, List<Segment> segments, ColorKind kind, string? name, TextRange selection)
+    private static EditResult OverSegments(Page page, List<Segment> segments, Recoloring recoloring, TextRange selection)
     {
         List<LineEdit> done = [];
 
         foreach (Segment segment in segments)
         {
-            Change change = Recolor(page, segment.Line, segment.Start, segment.End, kind, name);
+            Change change = Recolor(page, segment.Line, segment.Start, segment.End, recoloring);
 
             if (change.Refusal is { } refused)
             {
@@ -370,7 +389,7 @@ internal static partial class ColorSpan
     /// Gives the characters in [<paramref name="start"/>, <paramref name="end"/>) of a line this
     /// kind of color, and writes the stretch back as canonical spans.
     /// </summary>
-    private static Change Recolor(Page page, int line, int start, int end, ColorKind kind, string? name)
+    private static Change Recolor(Page page, int line, int start, int end, Recoloring recoloring)
     {
         string text = page.Text(line)!;
         LineReading reading = page.Read(line);
@@ -386,7 +405,7 @@ internal static partial class ColorSpan
         int regionStart = holding.Count == 0 ? start : Math.Min(start, holding.Min(p => p.OpenStart));
         int regionEnd = holding.Count == 0 ? end : Math.Max(end, holding.Max(p => p.CloseEnd));
 
-        Flattened flat = Flatten(text, reading.Palette, regionStart, regionEnd, start, end, kind, name);
+        Flattened flat = Flatten(text, reading.Palette, regionStart, regionEnd, start, end, recoloring);
         (string written, int[] openAt, int[] closeAt, List<(int First, int Last)> runs) = Write(flat);
 
         bool valid = runs.All(run =>
@@ -396,7 +415,7 @@ internal static partial class ColorSpan
 
         if (!valid)
         {
-            return Nested(text, line, reading, holding, start, end, kind, name);
+            return Nested(text, line, reading, holding, start, end, recoloring);
         }
 
         if (string.Equals(written, text[regionStart..regionEnd], StringComparison.Ordinal))
@@ -437,7 +456,7 @@ internal static partial class ColorSpan
     /// around it, carrying every color it should show. A span inside a span is the one shape
     /// the command otherwise never writes, and it is used only where flat runs cannot be.
     /// </summary>
-    private static Change Nested(string text, int line, LineReading reading, List<PaletteSpan> holding, int start, int end, ColorKind kind, string? name)
+    private static Change Nested(string text, int line, LineReading reading, List<PaletteSpan> holding, int start, int end, Recoloring recoloring)
     {
         bool holdsSpans = reading.Palette.Any(p => p.OpenStart >= start && p.CloseEnd <= end);
 
@@ -447,7 +466,7 @@ internal static partial class ColorSpan
         }
 
         PaletteClasses around = Effective(holding.OrderBy(p => p.OpenStart));
-        PaletteClasses wanted = around.With(kind, name);
+        PaletteClasses wanted = recoloring.To(around);
 
         if (wanted == around)
         {
@@ -479,7 +498,7 @@ internal static partial class ColorSpan
     /// <summary>The stretch's words, each with the colors it will wear and the column it came from.</summary>
     private sealed record Flattened(StringBuilder Characters, List<int> Origins, List<PaletteClasses> Classes, PaletteClasses Empty);
 
-    private static Flattened Flatten(string text, IReadOnlyList<PaletteSpan> palette, int regionStart, int regionEnd, int start, int end, ColorKind kind, string? name)
+    private static Flattened Flatten(string text, IReadOnlyList<PaletteSpan> palette, int regionStart, int regionEnd, int start, int end, Recoloring recoloring)
     {
         Dictionary<int, PaletteSpan> opens = [];
         Dictionary<int, PaletteSpan> closes = [];
@@ -506,7 +525,7 @@ internal static partial class ColorSpan
                 // A span with no words still wears colors: it is written back with them, empty.
                 if (opening.OpenEnd == opening.CloseStart)
                 {
-                    empty = Effective(open).With(kind, name);
+                    empty = recoloring.To(Effective(open));
                 }
 
                 continue;
@@ -524,7 +543,7 @@ internal static partial class ColorSpan
 
             if (at >= start && at < end)
             {
-                wearing = wearing.With(kind, name);
+                wearing = recoloring.To(wearing);
             }
 
             characters.Append(text[at]);

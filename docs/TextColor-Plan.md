@@ -403,7 +403,7 @@ Each WP builds and passes its tests on its own. Run `Add-FileHeaders.ps1 -Check`
 
 ### WP-1. The palette file and its tests
 
-**Built 2026-12-04, uncommitted.** The whole suite passes (2,575 tests), as do the header,
+**Built 2026-12-04, committed in cc59627.** The whole suite passes (2,575 tests), as do the header,
 spelling, button and network checks.
 
 - **The file.** Add `Shared/text-colors.json` with the D3 values, embedded as
@@ -445,7 +445,7 @@ spelling, button and network checks.
 
 ### WP-2. The preview stylesheet
 
-**Built 2026-12-04, uncommitted.** The rules follow the bullets below. There is also one rule
+**Built 2026-12-04, committed in cc59627.** The rules follow the bullets below. There is also one rule
 the plan did not list: a `==highlight==` *inside* colored text goes back to the body color,
 because that order of nesting would otherwise give red on the highlight fill as well. The
 stylesheet test was shown to fail when one rule reads the wrong variable. A PDF exported with
@@ -476,7 +476,7 @@ so it is left to the hand check.
 
 ### WP-3. Word export
 
-**Built 2026-12-04, uncommitted.** `InlineHtml.Apply` takes `DocxColors`, and so does
+**Built 2026-12-04, committed in cc59627.** `InlineHtml.Apply` takes `DocxColors`, and so does
 `HtmlBlockText` for spans in a raw HTML block.
 
 - **`RunFormat` remembers where a color came from**, in `PaletteInk` and `PaletteFill`. So a
@@ -512,7 +512,7 @@ so it is left to the hand check.
 
 ### WP-4. The editing command
 
-**Built 2026-12-04, uncommitted.** `ColorSpan` in `PaulTechGuy.MQ.Editing`, with
+**Built 2026-12-04, committed in cc59627.** `ColorSpan` in `PaulTechGuy.MQ.Editing`, with
 `LineContents` for prefixes, skipped lines and table cells, and `InlineMarks.Read` for the
 constructs a span may not cut. `MarkdownRegionScanner.FindProtectedLines` takes
 `includeMathAndHtml`, off by default. `EditResult.Refusal` carries the reason a command wrote
@@ -562,7 +562,7 @@ or `fill:none`, and `md.color.` routes to it. There are no keys or buttons yet; 
 
 ### WP-5. The UI
 
-**Built 2026-12-04, uncommitted; waiting on Paul's look at the toolbar.**
+**Built 2026-12-04, committed in cc59627; Paul's look at the toolbar passed in the hand check.**
 
 - **Toolbar.** The split buttons are in `MainWindow.xaml`. Their swatches, stripes and tooltips
   are built in `MainWindow.TextColors.cs`, and `MqSplitButtonStyle` is in `App.xaml`.
@@ -598,7 +598,7 @@ or `fill:none`, and `md.color.` routes to it. There are no keys or buttons yet; 
 
 ### WP-6. Documents and the hand check
 
-**Built 2026-12-04, uncommitted; Paul's hand check passed 2026-12-04.** Beyond the list
+**Built 2026-12-04, committed in cc59627; Paul's hand check passed 2026-12-04.** Beyond the list
 below: the Welcome document, the README and the homepage describe the feature, and the Welcome
 document and the homepage use a few colors. `build/Update-HomepageThemes.ps1` now also writes
 the shared colors into the homepage's stylesheet, so they are never copied there by hand. The
@@ -806,8 +806,8 @@ logic. It needs:
 - the round trip through `RunEditAsync`, whose in-flight guard drops a second paint if a
   quick double paint starts it before the first returns
 
-FP-1 and FP-2 stand on their own without it. Until FP-3, the toolbar has no brush: the
-painter is in the right-click menu and on the keys.
+FP-1 and FP-2 stand on their own without it: the right-click menu and the keys are the whole
+painter, and the brush is the mouse's way to the same two commands.
 
 ### 8.4 Finding the color shortcuts
 
@@ -844,6 +844,14 @@ cheatsheet.
 ### 8.5 Work packages
 
 **FP-1. The editing side.** About a day.
+
+**Built 2026-12-04.** `ColorSpan` now takes a `Recoloring`, the function from
+one color pair to the next, in place of a kind and a name: `Recoloring.One` for the color
+command and `Recoloring.Both` for a paint. The reading is in `ColorSpan.Painter.cs`. The
+tests are `PainterTests`, 29 of them; the parser for marked documents moved to `MarkedText`
+so both test classes share it. Three rules were each broken in turn to prove the tests catch
+them: replace turned into add, nested spans read by the innermost alone, and a selection read
+at a tag instead of a word.
 - A `DocumentColors(string? Text, string? Fill)` record in `PaulTechGuy.MQ.Domain`.
 - `IMarkdownEditor.ReadColors(EditContext)`, returning
   `ColorReading(DocumentColors? Colors, string? Refusal)`, implementing P3.
@@ -867,6 +875,15 @@ cheatsheet.
   - a paste onto identical colors, which changes nothing
 
 **FP-2. The commands and keys.** About a day.
+
+**Built 2026-12-04; Paul's look in the app passed 2026-12-04.** As planned, with these
+details settled in the building:
+- `RunEditAsync` answers whether edits went in. F1's sentence follows only then.
+- The read-only flag now also refreshes `ApplyColorCommand` and `PasteFormatCommand`, as
+  CLAUDE.md asks of every writer; the color command had been missing it since WP-5.
+- Copy Format puts the keyboard back in the editor after reading, as a refused edit does.
+- The two right-click items show their keys, and the last-used color in each submenu shows
+  Ctrl+Shift+J or G (F2).
 - **In the view model:**
   - `CopyFormatCommand`, with its own path (P4), and `PasteFormatCommand` through
     `RunEditAsync`
@@ -889,6 +906,22 @@ cheatsheet.
 **FP-3. The brush, built with the rest (8.6).** One and a half to two days, most of it webshell state and the
 hand check (8.3). It adds a `ToggleButton` in `MqToolToggleStyle`, checked while armed, after
 the two color split buttons.
+
+**Built 2026-12-04; Paul's hand check passed 2026-12-04.** As planned, with these details
+settled in the building:
+- The page shows the state and reports a release; the view model owns it
+  (`MainViewModel.FormatBrush.cs`), so a tab switch, view switch, read-only tab and new copy put
+  it down without the page knowing why.
+- A click arms by copying the colors at the caret, as Copy Format does, and a click on an armed
+  brush puts it down. Windows reports a double-click on its second press and sends no second
+  click, so the first click arms the brush once and the double-click makes it stay.
+- The pointer while armed is the crosshair. The WinUI WebView2 control shows only the pointers
+  Windows itself has: a drawn brush and `copy`, which Chromium draws for itself on Windows, were
+  both set by the page and never reached the screen.
+- The editor losing focus does NOT put it down, against the plan: a click on the button takes
+  focus first, so a blur disarm would be undone by the click itself. Nothing but the source
+  pane's text can paint, so a brush left armed elsewhere does nothing.
+- Only a left-button release over the text area paints, not the gutter or scrollbar.
 
 **Documents.** These fold into WP-6 rather than a package of their own: the release-note
 paragraph, a checklist section, and a line in the architecture paragraph.

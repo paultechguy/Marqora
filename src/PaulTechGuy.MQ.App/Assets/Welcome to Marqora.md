@@ -109,6 +109,9 @@ inside a phrase that already has one, the whole phrase changes. Unlike a theme, 
 into the file, as `<span class="mq-red">`, so it travels with the document into print, PDF, Word,
 HTML and the clipboard, and reads the same in every theme, light or dark. Other markdown programs
 show the words uncolored, so let the words carry the meaning and the color only point at it.
+The format painter copies a phrase's colors onto other text: `Ctrl+Shift+E` copies and
+`Ctrl+Shift+P` paints, or use its button beside the color buttons, and double-click it to keep
+painting until `Escape`.
 
 **Markdown without the punctuation.** The Format menu and the formatting bar beneath it apply bold,
 italic, links, lists, quotes, headings, tables and code blocks — and everything toggles, so

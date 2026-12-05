@@ -481,6 +481,13 @@ public interface IPreviewHost
     Task SetScrollSyncAsync(bool enabled);
 
     /// <summary>
+    /// Arms or puts down the format brush in the source pane: its pointer over the text, and a
+    /// paint reported when the mouse is let go there (docs/TextColor-Plan.md, 8.3). The view model
+    /// owns the state; the page only shows it and says where the paint goes.
+    /// </summary>
+    Task SetFormatBrushAsync(bool armed);
+
+    /// <summary>
     /// Asks the preview to report the source line at the top of its viewport as it scrolls,
     /// or to stop.
     ///

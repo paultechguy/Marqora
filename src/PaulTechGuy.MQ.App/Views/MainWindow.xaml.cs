@@ -637,6 +637,8 @@ public sealed partial class MainWindow : Window
         // Shift: Ctrl+G alone is Go to Line, which stays where it is.
         Add(VirtualKey.J, ctrlShift, () => RunColor("text:last"));
         Add(VirtualKey.G, ctrlShift, () => RunColor("fill:last"));
+        Add(VirtualKey.E, ctrlShift, () => RunPainter(ViewModel.CopyFormatCommand));
+        Add(VirtualKey.P, ctrlShift, () => RunPainter(ViewModel.PasteFormatCommand));
         Add(VirtualKey.K, ctrlShift, () => RunMarkdown("CodeBlock"));
         Add((VirtualKey)190, ctrlShift, () => RunMarkdown("Blockquote"));
         Add(VirtualKey.Number8, ctrlShift, () => RunMarkdown("BulletList"));
@@ -738,6 +740,18 @@ public sealed partial class MainWindow : Window
             }
 
             ViewModel.ApplyColorCommand.Execute(parameter);
+        }
+
+        // The format painter stands down in a text box as the color keys do, so neither fires
+        // from the outline's filter (docs/TextColor-Plan.md, P5).
+        void RunPainter(System.Windows.Input.ICommand command)
+        {
+            if (IsTextInputFocused())
+            {
+                return;
+            }
+
+            command.Execute(null);
         }
 
         void RunReview(System.Windows.Input.ICommand command)

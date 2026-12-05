@@ -77,6 +77,12 @@ public sealed partial class MainWindow
     // onto nothing but gray. It takes both answers itself: content, and a writable document.
     private readonly List<MenuFlyoutSubItem> _colorMenus = [];
 
+    // Each color's item in the two submenus, by name, so the one the shortcut would apply can
+    // show the shortcut beside it (docs/TextColor-Plan.md, F2). Which one that is changes with
+    // every pick, and the source menu is built once, so it is set each time the menu opens.
+    private readonly Dictionary<string, MenuFlyoutItem> _textColorItems = [];
+    private readonly Dictionary<string, MenuFlyoutItem> _fillColorItems = [];
+
     /// <summary>
     /// The spelling suggestions, built once and relabeled per click.
     ///
@@ -200,6 +206,9 @@ public sealed partial class MainWindow
         {
             colorMenu.IsEnabled = ViewModel.HasContent && writable;
         }
+
+        ShowColorShortcut(_textColorItems, ViewModel.LastTextColor, "Ctrl+Shift+J");
+        ShowColorShortcut(_fillColorItems, ViewModel.LastFillColor, "Ctrl+Shift+G");
 
         if (e.Pane == EditorPane.Source)
         {
@@ -681,6 +690,16 @@ public sealed partial class MainWindow
         menu.Items.Add(ColorMenu("Text Color", ColorKind.Text));
         menu.Items.Add(ColorMenu("Background Color", ColorKind.Fill));
 
+        // The format painter (docs/TextColor-Plan.md, section 8). Copy reads and works on a
+        // read-only document, as Copy does; Paste writes, so it grays there.
+        var copyFormat = new MenuFlyoutItem { Text = "Copy Format", KeyboardAcceleratorTextOverride = "Ctrl+Shift+E" };
+        copyFormat.Click += (_, _) => ViewModel.CopyFormatCommand.Execute(null);
+        menu.Items.Add(NeedsContent(copyFormat));
+
+        var pasteFormat = new MenuFlyoutItem { Text = "Paste Format", KeyboardAcceleratorTextOverride = "Ctrl+Shift+P" };
+        pasteFormat.Click += (_, _) => ViewModel.PasteFormatCommand.Execute(null);
+        menu.Items.Add(Writes(NeedsContent(pasteFormat)));
+
         var format = new MenuFlyoutItem
         {
             Text = "Format Document",
@@ -719,10 +738,13 @@ public sealed partial class MainWindow
         {
             var sub = new MenuFlyoutSubItem { Text = text };
             string prefix = kind == ColorKind.Text ? "text" : "fill";
+            Dictionary<string, MenuFlyoutItem> byName = kind == ColorKind.Text ? _textColorItems : _fillColorItems;
 
             foreach (string name in MainViewModel.ColorNames(kind))
             {
-                sub.Items.Add(ColorItem(char.ToUpperInvariant(name[0]) + name[1..], $"{prefix}:{name}"));
+                MenuFlyoutItem item = ColorItem(char.ToUpperInvariant(name[0]) + name[1..], $"{prefix}:{name}");
+                byName[name] = item;
+                sub.Items.Add(item);
             }
 
             sub.Items.Add(new MenuFlyoutSeparator());
@@ -966,6 +988,15 @@ public sealed partial class MainWindow
     {
         _writingItems.Add(item);
         return item;
+    }
+
+    /// <summary>Puts the shortcut beside the color it would apply, and nowhere else in that submenu.</summary>
+    private static void ShowColorShortcut(Dictionary<string, MenuFlyoutItem> items, string last, string shortcut)
+    {
+        foreach ((string name, MenuFlyoutItem item) in items)
+        {
+            item.KeyboardAcceleratorTextOverride = name == last ? shortcut : string.Empty;
+        }
     }
 
     private void CopyClicked(string? value, string announcement)

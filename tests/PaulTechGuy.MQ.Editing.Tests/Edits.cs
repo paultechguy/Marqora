@@ -51,6 +51,18 @@ internal static class Edits
         return new EditContext(Apply(context, result).Split('\n'), 0, result.Selection ?? context.Selection);
     }
 
+    /// <summary>What the format painter's copy reads at the caret or selection.</summary>
+    public static ColorReading ReadColors(EditContext context) =>
+        Editor.ReadColors(context);
+
+    /// <summary>What the format painter's paste decided, unapplied, for its refusal.</summary>
+    public static EditResult Paint(EditContext context, DocumentColors colors) =>
+        Editor.ApplyColors(colors, context);
+
+    /// <summary>The document after the format painter's paste.</summary>
+    public static string RunPaint(EditContext context, DocumentColors colors) =>
+        Apply(context, Editor.ApplyColors(colors, context));
+
     /// <summary>The document after inserting a snippet.</summary>
     public static string RunSnippet(EditContext context, string body) =>
         Apply(context, Editor.Insert(body, context));
