@@ -1832,7 +1832,7 @@
                     <SplitButton x:Name="TextColorButton"
                                  Style="{StaticResource MqSplitButtonStyle}"
                                  Command="{x:Bind ViewModel.ApplyColorCommand}"
-                                 CommandParameter="text:last"
+                                 CommandParameter="text:again"
                                  ToolTipService.ToolTip="Text color (Ctrl+Shift+J)"
                                  AutomationProperties.Name="Text color">
                         <StackPanel Spacing="1">
@@ -1847,7 +1847,7 @@
                     <SplitButton x:Name="FillColorButton"
                                  Style="{StaticResource MqSplitButtonStyle}"
                                  Command="{x:Bind ViewModel.ApplyColorCommand}"
-                                 CommandParameter="fill:last"
+                                 CommandParameter="fill:again"
                                  ToolTipService.ToolTip="Background color (Ctrl+Shift+G)"
                                  AutomationProperties.Name="Background color">
                         <StackPanel Spacing="1">
@@ -1858,6 +1858,22 @@
                             <Flyout x:Name="FillColorFlyout" Placement="BottomEdgeAlignedLeft" />
                         </SplitButton.Flyout>
                     </SplitButton>
+
+                    <!--
+                        The format painter (docs/TextColor-Plan.md, 8.3): a click copies the colors
+                        at the caret and paints them once where the mouse next selects or clicks; a
+                        double-click keeps painting until Escape. Checked while armed. The
+                        double-click is wired in MainWindow.TextColors.cs.
+                    -->
+                    <ToggleButton x:Name="FormatBrushButton"
+                                  Style="{StaticResource MqToolToggleStyle}"
+                                  IsChecked="{x:Bind ViewModel.IsFormatBrushArmed, Mode=OneWay}"
+                                  Command="{x:Bind ViewModel.ToggleFormatBrushCommand}"
+                                  CommandParameter="once"
+                                  ToolTipService.ToolTip="Format painter: copy these colors, then click or select text to paint them. Double-click to keep painting."
+                                  AutomationProperties.Name="Format painter">
+                        <FontIcon Glyph="&#xE771;" Style="{StaticResource MqIconStyle}" />
+                    </ToggleButton>
 
                     <!--
                         Angle brackets, written rather than drawn, because this is the mark every

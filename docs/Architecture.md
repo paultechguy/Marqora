@@ -797,6 +797,16 @@ yellow out of the box) are what the split buttons' main parts, the stripes under
 and `Ctrl+Shift+J` / `Ctrl+Shift+G` apply. The router sends `md.color.<kind>:<name>`, and `last`
 resolves to the remembered one. None is never remembered.
 
+**The format painter is the same command with both kinds set.** `ColorSpan` takes a
+`Recoloring`, the one function that decides each covered character's new colors:
+`Recoloring.One` changes one kind for the color command, and `Recoloring.Both` sets both, replacing
+what was there, for Paste Format. Copy Format is `IMarkdownEditor.ReadColors`, a read that refuses
+plain text so a copy never arms an eraser; it has its own path in the view model because
+`RunEditAsync` refuses a read-only document, which a copy may read. The brush's armed state lives
+in the view model (`MainViewModel.FormatBrush.cs`) and the page only shows it, through
+`setFormatBrush`, and reports a mouse release over the source pane's text as
+`formatPainter.brush`. The preview has no such hook, so it can never paint.
+
 ### Adding a theme
 
 See `docs/ColorThemes-Authoring.md`: the rules, the generated slot table, a prompt for drafting

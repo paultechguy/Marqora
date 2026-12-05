@@ -1017,9 +1017,15 @@ purple and gray), and **None** on each list takes a color off.
   In Word a heading shows its colored words uncolored, so that the table of contents stays plain
 - Other markdown programs, and GitHub, show the words uncolored, so let the words carry the
   meaning and the color only point at it
-- Color is not offered inside code, front matter, math or an HTML block, where the span would
-  be literal text. A selection that would cut through bold, a link or other markup is refused,
-  with the reason in the status bar
+- **The format painter** copies one phrase's colors onto other text. **Copy Format**
+  (`Ctrl+Shift+E`) takes the colors at the cursor, and **Paste Format** (`Ctrl+Shift+P`) gives the
+  selection, or the word at the cursor, exactly those colors, as often as you like. The format
+  painter button after the two color buttons does the same with the mouse: click it, then click
+  or select text to paint once; double-click it to keep painting until `Escape`. Copying
+  from plain text is refused rather than copying "no color", so a stray press never strips colors
+- Color is not offered inside code, diagrams, front matter, math or an HTML block, where the
+  span would be literal text. A selection that would cut through bold, a link or other markup is
+  refused, with the reason in the status bar
 
 **Other View options**
 

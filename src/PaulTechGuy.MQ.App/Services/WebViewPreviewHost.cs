@@ -595,6 +595,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public Task SetScrollSyncAsync(bool enabled) => SendAsync("setScrollSync", new { enabled });
 
+    public Task SetFormatBrushAsync(bool armed) => SendAsync("setFormatBrush", new { armed });
+
     public Task SetOutlineTrackingAsync(bool enabled) =>
         SendAsync("setOutlineTracking", new { enabled });
 

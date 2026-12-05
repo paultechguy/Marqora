@@ -35,6 +35,15 @@ public sealed partial class MainWindow
         TextColorFlyout.Opened += (_, _) => FocusCurrentSwatch(TextColorFlyout);
         FillColorFlyout.Opened += (_, _) => FocusCurrentSwatch(FillColorFlyout);
 
+        // A double-click keeps the brush painting. Windows raises it on the second press, after the
+        // first click has armed the brush once, and sends no second click. handledEventsToo because
+        // the button marks the pointer events it uses as handled.
+        FormatBrushButton.AddHandler(
+            UIElement.DoubleTappedEvent,
+            new Microsoft.UI.Xaml.Input.DoubleTappedEventHandler((_, _) => ViewModel.ToggleFormatBrushCommand.Execute("sticky")),
+            handledEventsToo: true);
+
+
         ViewModel.PropertyChanged += OnTextColorSettingChanged;
         RootGrid.ActualThemeChanged += (_, _) => PaintColorStripes();
 

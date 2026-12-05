@@ -201,10 +201,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleHeadingNumbersCommand))]
     [NotifyCanExecuteChangedFor(nameof(SetHeadingNumbersCommand))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
+    [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyPropertyChangedFor(nameof(CanUndo))]
     [NotifyPropertyChangedFor(nameof(CanRedo))]
     [NotifyPropertyChangedFor(nameof(IsOutlineVisible))]
@@ -340,6 +344,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAlterText))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyPropertyChangedFor(nameof(CanUndo))]
     [NotifyPropertyChangedFor(nameof(CanRedo))]
     [NotifyPropertyChangedFor(nameof(CanReplace))]
@@ -471,6 +478,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     partial void OnActiveTabChanged(DocumentTabViewModel? oldValue, DocumentTabViewModel? newValue)
     {
+        // The brush was armed over the text of the tab being left (docs/TextColor-Plan.md, 8.3).
+        IsFormatBrushArmed = false;
+
         if (oldValue is not null)
         {
             oldValue.IsActive = false;
@@ -487,8 +497,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsPreviewView))]
     [NotifyPropertyChangedFor(nameof(IsSplitView))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
+    [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     public partial ViewMode ViewMode { get; set; }
 
@@ -947,6 +961,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool CanWriteFromChrome => HasDocument
         && ViewMode is not ViewMode.Preview
         && !ActiveTabIsReadOnly;
+
+    /// <summary>
+    /// <see cref="CanFormat"/> without the read-only term, for the format painter's copy: it
+    /// reads the colors at the caret and writes nothing, so a read-only document is one it can
+    /// copy from, as Copy can (docs/TextColor-Plan.md, P4). It still needs the source pane and a
+    /// caret the user can see.
+    /// </summary>
+    public bool CanCopyFormat => HasDocument
+        && ViewMode is not ViewMode.Preview
+        && !OutlineHasFocus
+        && !FolderPanelHasFocus;
 
     /// <summary>
     /// Whether the Edit menu's caret-scoped commands - Cut, Paste, Select All - can do
@@ -4339,6 +4364,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsPreviewView));
         OnPropertyChanged(nameof(IsSplitView));
         OnPropertyChanged(nameof(CanFormat));
+        OnPropertyChanged(nameof(CanCopyFormat));
 
         if (persist)
         {
@@ -8879,9 +8905,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         string what = kind == ColorKind.Text ? "Text color" : "Background color";
 
-        // "last" is the button's main part and the shortcut; any other name is a pick, and a pick
-        // becomes the color the button applies next. None is not a color, so it is not kept.
-        if (name == LastColorName)
+        // The shortcut says nothing afterward: whoever pressed it knows it. A pick by mouse, or the
+        // button's main part, is followed by the sentence naming the shortcut that repeats it,
+        // which is how anyone who never opens the cheatsheet finds out (8.4, F1).
+        bool teach = name is not null && name != LastColorName;
+
+        // "last" is the shortcut and "again" the button's main part; both apply the color
+        // picked last. Any other name is a pick, and a pick becomes the color applied next. None
+        // is not a color, so it is not kept.
+        if (name is LastColorName or AgainColorName)
         {
             name = kind == ColorKind.Text ? LastTextColor : LastFillColor;
         }
@@ -8890,12 +8922,127 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RememberColor(kind, name);
         }
 
-        await RunEditAsync(context => _editor.ApplyColor(kind, name, context), what, EditContextScope.Document)
+        bool applied = await RunEditAsync(context => _editor.ApplyColor(kind, name, context), what, EditContextScope.Document)
+            .ConfigureAwait(true);
+
+        // Only after edits went in, so the sentence never covers a refusal's reason.
+        if (applied && teach && IsPaletteColor(kind, name))
+        {
+            StatusText = kind == ColorKind.Text
+                ? $"{ColorTitle(name!)} text. Ctrl+Shift+J applies it again."
+                : $"{ColorTitle(name!)} background. Ctrl+Shift+G applies it again.";
+        }
+    }
+
+    /// <summary>The name that stands for "whichever color was picked last", from the shortcut: <c>text:last</c>.</summary>
+    private const string LastColorName = "last";
+
+    /// <summary>The same color as <see cref="LastColorName"/>, from the split button's main part, which teaches the shortcut.</summary>
+    private const string AgainColorName = "again";
+
+    private static string ColorTitle(string name) => char.ToUpperInvariant(name[0]) + name[1..];
+
+    // ---------------------------------------------------------------- format painter
+
+    /// <summary>
+    /// The colors Copy Format took, for Paste Format to paint (docs/TextColor-Plan.md, P6). Held
+    /// for the session, like the clipboard: never saved, never written into a document.
+    /// </summary>
+    private DocumentColors? _copiedFormat;
+
+    /// <summary>
+    /// Copy Format: reads the colors at the caret's phrase, or the selection's first character,
+    /// and holds them. A read, not an edit, so it works on a read-only document and does not go
+    /// through <see cref="RunEditAsync"/>, which refuses one (P4). Where there are no colors to
+    /// copy the reason goes on the status line and what was held before is kept, so a stray press
+    /// on plain text never turns the next paste into an eraser (P3).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCopyFormat))]
+    private async Task CopyFormatAsync()
+    {
+        // A new copy puts the brush down: it was armed with the colors copied before (8.3).
+        IsFormatBrushArmed = false;
+
+        if (await ReadFormatAsync().ConfigureAwait(true) is { } colors)
+        {
+            StatusText = $"Format copied: {DescribeColors(colors)}. Ctrl+Shift+P paints it.";
+        }
+    }
+
+    /// <summary>
+    /// Reads the colors at the caret and holds them, shared by Copy Format and the brush. Answers
+    /// the colors, or null with the reason already on the status line; either way the keyboard
+    /// goes back to the editor, as it does after a refused edit.
+    /// </summary>
+    private async Task<DocumentColors?> ReadFormatAsync()
+    {
+        // Checked here as well as in CanExecute, which an accelerator's Execute does not consult.
+        if (_host is null || !CanCopyFormat || _editInFlight)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (await _host.GetEditContextAsync(EditContextScope.Document).ConfigureAwait(true) is not { } context)
+            {
+                return null;
+            }
+
+            ColorReading reading = _editor.ReadColors(context);
+
+            if (reading.Colors is { } colors)
+            {
+                _copiedFormat = colors;
+            }
+            else if (reading.Refusal is { } refusal)
+            {
+                StatusText = refusal;
+            }
+
+            await _host.FocusEditorAsync().ConfigureAwait(true);
+
+            return reading.Colors;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Copy Format failed.");
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Paste Format: gives the selection, or the caret's phrase or word, exactly the copied
+    /// colors, replacing both kinds (P2). With nothing copied yet it says how to copy one.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanFormat))]
+    private async Task PasteFormatAsync()
+    {
+        if (_copiedFormat is not { } colors)
+        {
+            if (!RefuseActiveIfReadOnly(PasteFormatName))
+            {
+                StatusText = "Copy a format first: Ctrl+Shift+E with the cursor in colored text.";
+            }
+
+            return;
+        }
+
+        await RunEditAsync(context => _editor.ApplyColors(colors, context), PasteFormatName, EditContextScope.Document)
             .ConfigureAwait(true);
     }
 
-    /// <summary>The name that stands for "whichever color was picked last": <c>text:last</c>.</summary>
-    private const string LastColorName = "last";
+    private const string PasteFormatName = "Paste Format";
+
+    /// <summary>"red text on yellow", "red text", or "a yellow background", for the status line.</summary>
+    private static string DescribeColors(DocumentColors colors) => (colors.Text, colors.Fill) switch
+    {
+        ({ } text, { } fill) => $"{text} text on {fill}",
+        ({ } text, null) => $"{text} text",
+        (null, { } fill) => $"a {fill} background",
+        _ => "no colors",
+    };
 
     /// <summary>
     /// The text color the Text Color button and Ctrl+Shift+J apply, which its stripe shows.
@@ -9207,8 +9354,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     ///
     /// Shared between the markdown commands and snippet insertion so the focus handling
     /// and the error handling exist once rather than twice.
+    ///
+    /// Answers whether edits went in, so a caller with something to say afterward - the color
+    /// command's reminder of its shortcut - says it only when there is something to follow, and
+    /// never over a refusal's reason.
     /// </summary>
-    private async Task RunEditAsync(
+    private async Task<bool> RunEditAsync(
         Func<EditContext, EditResult> compute,
         string what,
         EditContextScope scope = EditContextScope.Selection,
@@ -9221,7 +9372,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // whole feature would otherwise create.
         if (RefuseActiveIfReadOnly(what))
         {
-            return;
+            return false;
         }
 
         // Checked here rather than trusting CanExecute: the accelerators call Execute
@@ -9229,7 +9380,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // points — menu, toolbar, window accelerator and the shell's own keybindings.
         if (_host is null || !(gate == EditGate.Caret ? CanFormat : CanWriteFromChrome))
         {
-            return;
+            return false;
         }
 
         // Every authoring command is a round trip, so two of them overlapping would each compute
@@ -9239,7 +9390,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // dropping the overlap here is what makes a held key do one predictable thing.
         if (_editInFlight)
         {
-            return;
+            return false;
         }
 
         _editInFlight = true;
@@ -9248,21 +9399,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             if (await _host.GetEditContextAsync(scope).ConfigureAwait(true) is not { } context)
             {
-                return;
+                return false;
             }
 
             // A caller that did its own waiting first (saving a pasted picture) names the document
             // it was working for; the editor answering for another one means the tab changed.
             if (expectedDocument != Guid.Empty && context.DocumentId != expectedDocument)
             {
-                return;
+                return false;
             }
 
             EditResult result = compute(context);
 
             if (!result.IsEmpty)
             {
-                await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true);
+                return await _host.ApplyEditsAsync(result, context.DocumentId, context.Version).ConfigureAwait(true);
             }
             else
             {
@@ -9277,11 +9428,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 // do nothing must too, or focus stays on the toolbar button that was just
                 // clicked and the next keystroke is lost.
                 await _host.FocusEditorAsync().ConfigureAwait(true);
+
+                return false;
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "{What} failed.", what);
+
+            return false;
         }
         finally
         {
@@ -10043,11 +10198,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
+    [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyPropertyChangedFor(nameof(CanEditText))]
     [NotifyCanExecuteChangedFor(nameof(FormatDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertSnippetCommand))]
     public partial bool OutlineHasFocus { get; set; }
@@ -11054,6 +11213,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 // "md.color.text:red".
                 case not null when command.StartsWith("md.color.", StringComparison.Ordinal):
                     await ApplyColorCommand.ExecuteAsync(command["md.color.".Length..]).ConfigureAwait(true);
+                    break;
+
+                // The format painter's keys. Not under "md.": a copy is a read, not a markdown
+                // edit, and the catch-all below would hand both to ApplyMarkdownCommand.
+                case "formatPainter.copy":
+                    await CopyFormatCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    break;
+
+                case "formatPainter.paste":
+                    await PasteFormatCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    break;
+
+                // The format painter's brush: a paint where the mouse was let go, and the page putting it
+                // down on Escape.
+                case "formatPainter.brush":
+                    await PaintWithFormatBrushAsync().ConfigureAwait(true);
+                    break;
+
+                case "formatPainter.disarm":
+                    IsFormatBrushArmed = false;
                     break;
 
                 // The Format menu's shortcuts, which Monaco owns while the editor has

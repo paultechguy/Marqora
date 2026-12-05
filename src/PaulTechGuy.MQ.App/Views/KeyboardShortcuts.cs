@@ -98,6 +98,8 @@ internal static class KeyboardShortcuts
             new("Strikethrough", "Ctrl+Shift+X"),
             new("Text color, the last one picked", "Ctrl+Shift+J"),
             new("Background color, the last one picked", "Ctrl+Shift+G"),
+            new("Format painter: copy the colors at the cursor", "Ctrl+Shift+E"),
+            new("Format painter: paint them onto the selection", "Ctrl+Shift+P"),
             new("Inline code", "Ctrl+`"),
             new("Link", "Ctrl+K"),
             new("Link to a heading in this document", "Ctrl+R"),

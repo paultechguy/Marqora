@@ -36,6 +36,23 @@ public interface IMarkdownEditor
     EditResult ApplyColor(ColorKind kind, string? name, EditContext context);
 
     /// <summary>
+    /// The format painter's copy: the shared document colors at the caret's colored phrase, or
+    /// at the first character of text in the selection. Plain text, an author's own span, and a
+    /// code, front matter, math or HTML block are refused with the reason, so a copy never
+    /// arms an eraser. Needs <see cref="EditContextScope.Document"/>, for the same reason as
+    /// <see cref="ApplyColor"/>. Reads only; it never edits.
+    /// </summary>
+    ColorReading ReadColors(EditContext context);
+
+    /// <summary>
+    /// The format painter's paste: gives the selection, or the caret's phrase or word, exactly
+    /// these colors, replacing both kinds (docs/TextColor-Plan.md, P2). Everything else is
+    /// <see cref="ApplyColor"/>'s: the group rule, the splitting and merging, and every refusal.
+    /// Colors with neither kind, or a name outside the palette, change nothing.
+    /// </summary>
+    EditResult ApplyColors(DocumentColors colors, EditContext context);
+
+    /// <summary>
     /// What the formatting toolbar should show for this selection.
     ///
     /// Every flag says what <see cref="Apply"/> would do rather than what the text is, and

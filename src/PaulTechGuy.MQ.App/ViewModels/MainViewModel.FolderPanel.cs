@@ -112,12 +112,16 @@ public sealed partial class MainViewModel
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
+    [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyPropertyChangedFor(nameof(CanEditText))]
     [NotifyPropertyChangedFor(nameof(CanAlterText))]
     [NotifyCanExecuteChangedFor(nameof(FormatDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertSnippetCommand))]
     public partial bool FolderPanelHasFocus { get; set; }
