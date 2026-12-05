@@ -12,6 +12,10 @@
 
     The theme files are embedded under a logical name of their own, themes/<id>.json, so the
     file name is the theme's id and adding a theme is adding a file.
+
+    The shared document colors - the text and background colors an author picks - are one file
+    in a folder of their own, shared/text-colors.json, so the catalog never mistakes them for a
+    theme. They are folded into every theme's palettes as it loads (ThemeCatalog).
   -->
 
   <PropertyGroup>
@@ -21,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Themes\*.json" LogicalName="themes/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Shared\*.json" LogicalName="shared/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

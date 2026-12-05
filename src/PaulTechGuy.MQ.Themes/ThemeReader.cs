@@ -17,6 +17,12 @@ namespace PaulTechGuy.MQ.Themes;
 public sealed record ThemeReadResult(ColorTheme? Theme, IReadOnlyList<string> Problems);
 
 /// <summary>
+/// What reading the shared document colors produced: the two palettes, holding whatever was
+/// good, and everything wrong with the file. The tests require the problems to be empty.
+/// </summary>
+public sealed record SharedColorsReadResult(ThemePalette Light, ThemePalette Dark, IReadOnlyList<string> Problems);
+
+/// <summary>
 /// Reads a theme file. Strict about what it reports and lenient about what it builds.
 ///
 /// A file whose JSON does not parse, or that has no id or name, is no theme, and comes back
@@ -90,8 +96,17 @@ public static partial class ThemeReader
                 problems.Add($"{expectedId}: \"diagrams\" may only be \"{StockDiagrams}\", or left out.");
             }
 
-            ThemePalette light = ReadPalette(root, "light", expectedId, stock, problems);
-            ThemePalette dark = ReadPalette(root, "dark", expectedId, stock, problems);
+            Func<ThemeSlot, string?> refusal = slot =>
+                slot.Shared
+                    ? "is a shared document color. It is set once, in text-colors.json, and no theme names it."
+                    : stock && slot.Group == ThemeSlots.DiagramsGroup
+                        ? "is a diagram slot, and this theme keeps stock diagrams."
+                        : null;
+
+            IReadOnlyList<ThemeSlot> required = [.. ThemeSlots.RequiredFor(stock)];
+
+            ThemePalette light = ReadPalette(root, "light", expectedId, refusal, required, problems);
+            ThemePalette dark = ReadPalette(root, "dark", expectedId, refusal, required, problems);
 
             ColorTheme theme = new(expectedId, name, GetString(root, "description") ?? string.Empty, stock, light, dark);
 
@@ -99,7 +114,71 @@ public static partial class ThemeReader
         }
     }
 
-    private static ThemePalette ReadPalette(JsonElement root, string mode, string themeId, bool stock, List<string> problems)
+    /// <summary>The name the shared document colors' file goes by in a problem.</summary>
+    public const string SharedColorsName = "text-colors";
+
+    /// <summary>
+    /// Reads the shared document colors' file: a <c>light</c> and a <c>dark</c> palette naming
+    /// every shared slot and nothing else. As forgiving as <see cref="Read"/>: a bad value or a
+    /// missing slot is reported and the rest is kept, and a file that is not JSON gives two
+    /// empty palettes.
+    /// </summary>
+    public static SharedColorsReadResult ReadShared(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+
+        List<string> problems = [];
+
+        JsonDocument document;
+
+        try
+        {
+            document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true });
+        }
+        catch (JsonException ex)
+        {
+            problems.Add($"{SharedColorsName}: not valid JSON ({ex.Message})");
+            return new SharedColorsReadResult(Empty, Empty, problems);
+        }
+
+        using (document)
+        {
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                problems.Add($"{SharedColorsName}: the file is not a JSON object.");
+                return new SharedColorsReadResult(Empty, Empty, problems);
+            }
+
+            if (!TryGetInt(root, "schema", out int schema) || schema != Schema)
+            {
+                problems.Add($"{SharedColorsName}: \"schema\" should be {Schema}.");
+            }
+
+            Func<ThemeSlot, string?> refusal = slot =>
+                slot.Shared ? null : "is a theme's slot. Each theme names its own; this file holds only the shared colors.";
+
+            IReadOnlyList<ThemeSlot> required = [.. ThemeSlots.SharedSlots];
+
+            ThemePalette light = ReadPalette(root, "light", SharedColorsName, refusal, required, problems);
+            ThemePalette dark = ReadPalette(root, "dark", SharedColorsName, refusal, required, problems);
+
+            return new SharedColorsReadResult(light, dark, problems);
+        }
+    }
+
+    private static readonly ThemePalette Empty = new(new Dictionary<string, string>(StringComparer.Ordinal));
+
+    /// <param name="refusal">Why a known slot may not be named here, or null when it may.</param>
+    /// <param name="required">The slots the palette has to name.</param>
+    private static ThemePalette ReadPalette(
+        JsonElement root,
+        string mode,
+        string themeId,
+        Func<ThemeSlot, string?> refusal,
+        IReadOnlyList<ThemeSlot> required,
+        List<string> problems)
     {
         Dictionary<string, string> colors = new(StringComparer.Ordinal);
 
@@ -119,9 +198,9 @@ public static partial class ThemeReader
                 continue;
             }
 
-            if (stock && slot.Group == ThemeSlots.DiagramsGroup)
+            if (refusal(slot) is { } reason)
             {
-                problems.Add($"{themeId}.{mode}: \"{entry.Name}\" is a diagram slot, and this theme keeps stock diagrams.");
+                problems.Add($"{themeId}.{mode}: \"{entry.Name}\" {reason}");
                 continue;
             }
 
@@ -136,7 +215,7 @@ public static partial class ThemeReader
             colors[entry.Name] = value.ToLowerInvariant();
         }
 
-        foreach (ThemeSlot slot in ThemeSlots.RequiredFor(stock))
+        foreach (ThemeSlot slot in required)
         {
             if (!colors.ContainsKey(slot.Id))
             {

@@ -96,6 +96,8 @@ internal static class KeyboardShortcuts
             new("Bold", "Ctrl+B"),
             new("Italic", "Ctrl+I"),
             new("Strikethrough", "Ctrl+Shift+X"),
+            new("Text color, the last one picked", "Ctrl+Shift+J"),
+            new("Background color, the last one picked", "Ctrl+Shift+G"),
             new("Inline code", "Ctrl+`"),
             new("Link", "Ctrl+K"),
             new("Link to a heading in this document", "Ctrl+R"),

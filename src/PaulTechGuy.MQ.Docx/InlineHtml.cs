@@ -73,7 +73,11 @@ internal static class InlineHtml
     /// What an opening tag does to the run formatting, or null when Word has no equivalent
     /// and the tag should simply be stepped over.
     /// </summary>
-    public static RunFormat? Apply(HtmlTag tag, RunFormat format)
+    /// <param name="colors">
+    /// The theme's colors, for a span carrying one of the shared document colors as a class
+    /// (<c>mq-red</c>, <c>mq-bg-yellow</c>). Without them those classes are not read.
+    /// </param>
+    public static RunFormat? Apply(HtmlTag tag, RunFormat format, DocxColors? colors = null)
     {
         RunFormat result = tag.Name switch
         {
@@ -97,6 +101,13 @@ internal static class InlineHtml
 
             _ => format,
         };
+
+        // The classes before the style, so that a style on the same span wins, as it does in
+        // a browser: an inline declaration outranks a rule from the stylesheet.
+        if (tag.Name == "span" && colors is not null && AttributeOf(tag, "class") is { Length: > 0 } classes)
+        {
+            result = WithPaletteClasses(result, classes, colors);
+        }
 
         if (tag.Style is { Length: > 0 } style)
         {
@@ -166,6 +177,45 @@ internal static class InlineHtml
 
         return result;
     }
+
+    /// <summary>
+    /// The shared document colors a span's classes name, in their light values: the palette
+    /// every output takes. The background first, then the text color, so that on a span with
+    /// both the text color replaces the body color the background sets - the order the
+    /// preview's rules are written in. A class that is not one of the colors is ignored, as a
+    /// browser ignores a class no rule names - and matched as exactly as a browser matches one:
+    /// class names are case-sensitive, so MQ-RED is no more red here than in the preview.
+    /// </summary>
+    private static RunFormat WithPaletteClasses(RunFormat format, string classes, DocxColors colors)
+    {
+        string[] names = classes.Split((char[])[' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        RunFormat result = format;
+
+        foreach (string name in names)
+        {
+            if (name.StartsWith(FillPrefix, StringComparison.Ordinal)
+                && colors.TextFill(name[FillPrefix.Length..]) is { } fill)
+            {
+                result = result.WithPaletteFill(fill);
+            }
+        }
+
+        foreach (string name in names)
+        {
+            if (name.StartsWith(ColorPrefix, StringComparison.Ordinal)
+                && !name.StartsWith(FillPrefix, StringComparison.Ordinal)
+                && colors.TextColor(name[ColorPrefix.Length..]) is { } ink)
+            {
+                result = result.WithPaletteColor(ink);
+            }
+        }
+
+        return result;
+    }
+
+    private const string ColorPrefix = "mq-";
+
+    private const string FillPrefix = "mq-bg-";
 
     private static string? Declaration(string style, string property)
     {

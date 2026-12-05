@@ -27,6 +27,7 @@ public sealed class ThemeCatalog
 
     private const string ResourcePrefix = "themes/";
     private const string ResourceSuffix = ".json";
+    private const string SharedColorsResource = "shared/text-colors.json";
 
     private readonly Dictionary<string, ColorTheme> _byId;
 
@@ -54,7 +55,17 @@ public sealed class ThemeCatalog
     public bool Contains(string? id) => id is not null && _byId.ContainsKey(id);
 
     /// <summary>The catalog of the themes embedded in this assembly.</summary>
-    public static ThemeCatalog Load() => FromSources(EmbeddedSources());
+    public static ThemeCatalog Load() => FromSources(EmbeddedSources(), EmbeddedSharedColors());
+
+    /// <summary>The embedded shared document colors' file, as text.</summary>
+    public static string EmbeddedSharedColors()
+    {
+        using Stream stream = typeof(ThemeCatalog).Assembly.GetManifestResourceStream(SharedColorsResource)
+            ?? throw new InvalidOperationException($"The resource \"{SharedColorsResource}\" is missing.");
+        using StreamReader reader = new(stream);
+
+        return reader.ReadToEnd();
+    }
 
     /// <summary>The embedded theme files, each named by its file name.</summary>
     public static IReadOnlyList<ThemeSource> EmbeddedSources()
@@ -82,12 +93,20 @@ public sealed class ThemeCatalog
     }
 
     /// <summary>
-    /// A catalog of these files. Throws when Default is not among them or cannot be read,
-    /// because there is nothing to fall back to without it.
+    /// A catalog of these files, with the embedded shared document colors. Throws when Default
+    /// is not among them or cannot be read, because there is nothing to fall back to without it.
     /// </summary>
-    public static ThemeCatalog FromSources(IEnumerable<ThemeSource> sources)
+    public static ThemeCatalog FromSources(IEnumerable<ThemeSource> sources) =>
+        FromSources(sources, EmbeddedSharedColors());
+
+    /// <summary>
+    /// A catalog of these files, with these shared document colors folded into every theme.
+    /// Throws when Default is not among them or cannot be read.
+    /// </summary>
+    public static ThemeCatalog FromSources(IEnumerable<ThemeSource> sources, string sharedColorsJson)
     {
         ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(sharedColorsJson);
 
         List<string> problems = [];
         Dictionary<string, ColorTheme> read = new(StringComparer.Ordinal);
@@ -122,7 +141,32 @@ public sealed class ThemeCatalog
             .OrderBy(theme => theme.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(theme => theme.Id, StringComparer.Ordinal));
 
-        return new ThemeCatalog(themes, problems);
+        // Last, and into Default as well: Completed rebuilds a palette from the slots a theme
+        // is required to name, which the shared ones are not, so anything folded in before it
+        // would be dropped - and Default never passes through it at all.
+        SharedColorsReadResult shared = ThemeReader.ReadShared(sharedColorsJson);
+        problems.AddRange(shared.Problems);
+
+        return new ThemeCatalog([.. themes.Select(theme => WithShared(theme, shared))], problems);
+    }
+
+    /// <summary>The theme with the shared document colors added to both palettes.</summary>
+    private static ColorTheme WithShared(ColorTheme theme, SharedColorsReadResult shared) => theme with
+    {
+        Light = Merged(theme.Light, shared.Light),
+        Dark = Merged(theme.Dark, shared.Dark),
+    };
+
+    private static ThemePalette Merged(ThemePalette own, ThemePalette shared)
+    {
+        Dictionary<string, string> colors = new(own.Colors, StringComparer.Ordinal);
+
+        foreach ((string slot, string hex) in shared.Colors)
+        {
+            colors[slot] = hex;
+        }
+
+        return new ThemePalette(colors);
     }
 
     /// <summary>The theme with every gap filled from Default, or stock diagrams where that cannot be done.</summary>

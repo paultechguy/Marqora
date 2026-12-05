@@ -226,6 +226,7 @@ would rather not reach for the mouse.
 | 📖  | **Cheatsheet at your elbow**             | `Ctrl+F1` opens a live markdown reference — real diagrams, real math — in a window you can leave open beside the editor                                                                                                                  |
 | 🌗  | **Light, dark or system**                | Mica, an extended title bar and a theme that tracks Windows as it changes, diagrams included                                                                                                                                             |
 | 🖌️  | **Color themes**                         | Palettes for headings, links, callouts, tables, code and diagrams, applied to the preview, to your exports, or to both, and previewed live from a gallery on the menu bar. Your files are never changed                                    |
+| 🖍️  | **Text and background color**            | Nine text colors and seven backgrounds for the words that have to stand out, from the formatting bar, a right-click, or `Ctrl+Shift+J` and `Ctrl+Shift+G`. The same in every theme, readable in light and dark, and kept in every export   |
 | 🪟  | **One window, well behaved**             | Single-instance by default, so "Open with" adds a tab instead of another copy. Drag files or folders straight onto it                                                                                                                    |
 | 👀  | **Files stay in sync**                   | Every open document is watched; change one outside the app and the tab reloads, or asks first if you have unsaved work                                                                                                                   |
 | ⌨️  | **Keyboard all the way down**            | `Alt` drives the menu bar, every command has a shortcut, and `Help > Keyboard Shortcuts...` lists the lot with a button to copy them                                                                                                     |
@@ -993,6 +994,32 @@ choose another theme under **Preferences > Appearance > For exports**. A diagram
 mermaid theme of its own keeps it.
 
 New themes are one JSON file each; see `docs/ColorThemes-Authoring.md`.
+
+**Text and background color**
+
+A theme colors the parts of markdown. To color the words themselves, select them and use the two
+split buttons on the formatting bar, after Strikethrough, or right-click in the source pane and
+choose **Text Color** or **Background Color**. There are nine text colors (red, orange, green,
+teal, blue, purple, pink, brown and gray) and seven backgrounds (red, orange, yellow, green, blue,
+purple and gray), and **None** on each list takes a color off.
+
+- Each button's main part applies the color its stripe shows, the last one picked.
+  `Ctrl+Shift+J` does the same for text and `Ctrl+Shift+G` for the background. Out of the box
+  they are red and yellow
+- With nothing selected, the color goes on the word at the cursor. Inside a phrase that already
+  has a color, the whole phrase changes, even across lines
+- A color is written into the file as `<span class="mq-red">`, `<span class="mq-bg-yellow">`, or
+  both classes on one span. Marqora keeps one span per phrase: a recolor rewrites it, and
+  coloring part of a phrase splits it
+- The colors are the same in every theme and are tuned to read in light and in dark. Text on a
+  background is always readable, whichever pair you choose
+- They go everywhere the document goes: print, PDF, HTML, a Folio, Word and Copy as Rich Text.
+  In Word a heading shows its colored words uncolored, so that the table of contents stays plain
+- Other markdown programs, and GitHub, show the words uncolored, so let the words carry the
+  meaning and the color only point at it
+- Color is not offered inside code, front matter, math or an HTML block, where the span would
+  be literal text. A selection that would cut through bold, a link or other markup is refused,
+  with the reason in the status bar
 
 **Other View options**
 

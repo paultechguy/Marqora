@@ -43,7 +43,7 @@ invent metrics.
 | Tier | What it is | Style | Metrics |
 |---|---|---|---|
 | **Command** | Commits or dismisses a dialog, window or notice — OK, Cancel, Export, Reload, Find All, Browse files | `MqCommandButtonStyle`, `MqPrimaryCommandButtonStyle` | MinWidth 96, MinHeight 32, framework padding `11,5,11,6`, radius 4, font 14 |
-| **Chrome** | The main window's toolbar and format bar. Quiet until the pointer arrives | `MqToolButtonStyle`, `MqToolToggleStyle`, `MqDropDownStyle` | MinWidth 36, Height 34, padding `10,6`, radius 6 (`MqPillRadius`), font 13 |
+| **Chrome** | The main window's toolbar and format bar. Quiet until the pointer arrives | `MqToolButtonStyle`, `MqToolToggleStyle`, `MqDropDownStyle`, `MqSplitButtonStyle` | MinWidth 36, Height 34, padding `10,6`, radius 6 (`MqPillRadius`), font 13 |
 | **Compact chrome** | The same idea inside a palette window's toolbar | `MqCompactToolButtonStyle`, and its CSS twins in `webshell/diagram.css` and `webshell/app.css` | MinWidth 32, Height 28, padding `10,0`, radius 6, font 13 |
 | **Icon** | Square, glyph only — tab list, search history, pin, remove | `MqIconButtonStyle` | 34 × 34, padding 0, radius 6, glyph 15 (`MqIconStyle`) |
 | **Panel header** | The fold, menu, pin and X in a side panel's one-line header (folder panel, outline) | `MqPanelButtonStyle` | 24 × 24, padding 0, radius 4, glyph 12 (`MqPanelIconStyle`) |
@@ -52,6 +52,13 @@ invent metrics.
 | **Segment** | The source / split / preview switcher | `MqSegmentStyle` | 30 tall, font 12.5 — carries its own `ControlTemplate` on purpose. See §7 |
 
 All of these live in `src/PaulTechGuy.MQ.App/App.xaml`, in one block, beside the metrics they use.
+
+**A split button is Chrome with a second target.** The format bar's Text Color and Background
+Color are `SplitButton`s in `MqSplitButtonStyle`: the Chrome tier's height, padding, radius and
+font, and the same quiet fill. The main part repeats the last choice, which a stripe under the
+glyph shows, and the arrow opens the choices. Use one only when the last choice is what most
+clicks want; when every click needs a choice, it is an `MqDropDownStyle` button. A
+split button never commits a dialog, so it is never accented.
 
 ### Three heights, and each has a job
 

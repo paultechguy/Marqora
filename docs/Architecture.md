@@ -756,6 +756,47 @@ read in that theme. A click keeps the theme; closing any other way puts the chos
 The previewed card wears a ring in its own link color, and the header names it, because a card
 can be half off the edge of the row.
 
+### Colors an author gives their own words
+
+Text and background color are the one place a document *does* carry color: the author writes
+it, as `<span class="mq-red">`, `<span class="mq-bg-yellow">`, or both classes on one span.
+`docs/TextColor-Plan.md` has the decisions, D1 to D8, and the numbers behind them.
+
+**They are theme slots, but shared ones.** The sixteen colors, nine text and seven background,
+are slots in `ThemeSlots.cs` marked `Shared`. Their values live once, in
+`Shared/text-colors.json`, and `ThemeCatalog` folds them into every theme's palette, so the
+preview, print and Word read them through the same `--mq-theme-` variables and `DocxColors` as
+any other slot. A theme file that names one is refused. They are shared because a document's
+words should not change color when the reader changes theme: "the red bits" has to mean the same
+thing on every screen. The tests hold every text color to 4.5:1 on the page, on every background
+and on every shipped theme's quote, table and callout fills, in both modes. They also hold the
+colors apart from each other.
+
+**Inside a background, the text is the body color** (D1). Not the theme's colors: a theme's
+link, italic and heading colors sit near their contrast bar on the plain page already, and no
+set of backgrounds distinct enough to tell apart keeps all of them readable. The body color reads
+on every background. A text color on the same span wins, and reads on every background too. Word
+follows the same rule through `RunFormat`'s `PaletteInk` and `PaletteFill`, and writes the body
+color as `auto`.
+
+**The command is text logic, not markup assembly.** `ColorSpan` in `PaulTechGuy.MQ.Editing`
+flattens a stretch of a line into characters, each carrying its two colors, sets the chosen
+kind on the selected ones, and writes back one span per run of characters that match. That one
+pass recolors in place, splits a phrase and merges neighbors. It nests a span only where flat
+runs would cut through other formatting, and a nested span can add or change a color but never
+take one away, because the outer one shows through. With no selection, the caret's phrase is
+found by a group rule: edges and tags count, the left phrase wins where two touch, the innermost
+wins where they nest, and a run of identical whole-line spans counts as one phrase.
+`InlineMarks.Read` and `LineContents.Of` tell it what a line holds, and
+`MarkdownRegionScanner` rules out code, front matter, math and HTML blocks. A selection that
+crosses a construct it cannot split is refused, with the reason in `EditResult.Refusal`, which
+the view model puts on the status line.
+
+**The UI remembers the last pick.** `AppSettings.LastTextColor` and `LastFillColor` (red and
+yellow out of the box) are what the split buttons' main parts, the stripes under their glyphs,
+and `Ctrl+Shift+J` / `Ctrl+Shift+G` apply. The router sends `md.color.<kind>:<name>`, and `last`
+resolves to the remembered one. None is never remembered.
+
 ### Adding a theme
 
 See `docs/ColorThemes-Authoring.md`: the rules, the generated slot table, a prompt for drafting

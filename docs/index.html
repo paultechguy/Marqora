@@ -146,6 +146,83 @@
   .feature-tile p a{ color: var(--accent); text-underline-offset: 3px; }
 
 
+  /* the colors an author gives a phrase, written by build/Update-HomepageThemes.ps1 */
+  /* text-colors:start */
+  :root{
+    --mq-text-color-red: #be1219;
+    --mq-text-color-orange: #9c4700;
+    --mq-text-color-green: #046f1c;
+    --mq-text-color-teal: #016c5e;
+    --mq-text-color-blue: #025ac3;
+    --mq-text-color-purple: #803dbb;
+    --mq-text-color-pink: #ae2175;
+    --mq-text-color-brown: #714a39;
+    --mq-text-color-gray: #5a6066;
+    --mq-text-fill-red: #ffced1;
+    --mq-text-fill-orange: #ffd8ad;
+    --mq-text-fill-yellow: #ffe97f;
+    --mq-text-fill-green: #b8f6b9;
+    --mq-text-fill-blue: #c3e2fe;
+    --mq-text-fill-purple: #ead1ff;
+    --mq-text-fill-gray: #ededed;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --mq-text-color-red: #ff887c;
+      --mq-text-color-orange: #fe8b05;
+      --mq-text-color-green: #54bf5c;
+      --mq-text-color-teal: #2fbda7;
+      --mq-text-color-blue: #74acfe;
+      --mq-text-color-purple: #c794fe;
+      --mq-text-color-pink: #fe7fc0;
+      --mq-text-color-brown: #cea18d;
+      --mq-text-color-gray: #a4aab1;
+      --mq-text-fill-red: #652526;
+      --mq-text-fill-orange: #5e2c04;
+      --mq-text-fill-yellow: #453a02;
+      --mq-text-fill-green: #134318;
+      --mq-text-fill-blue: #013c62;
+      --mq-text-fill-purple: #4c2d61;
+      --mq-text-fill-gray: #373b40;
+    }
+  }
+  :root[data-theme="dark"]{
+    --mq-text-color-red: #ff887c;
+    --mq-text-color-orange: #fe8b05;
+    --mq-text-color-green: #54bf5c;
+    --mq-text-color-teal: #2fbda7;
+    --mq-text-color-blue: #74acfe;
+    --mq-text-color-purple: #c794fe;
+    --mq-text-color-pink: #fe7fc0;
+    --mq-text-color-brown: #cea18d;
+    --mq-text-color-gray: #a4aab1;
+    --mq-text-fill-red: #652526;
+    --mq-text-fill-orange: #5e2c04;
+    --mq-text-fill-yellow: #453a02;
+    --mq-text-fill-green: #134318;
+    --mq-text-fill-blue: #013c62;
+    --mq-text-fill-purple: #4c2d61;
+    --mq-text-fill-gray: #373b40;
+  }
+  .mq-bg-red{ background-color: var(--mq-text-fill-red); }
+  .mq-bg-orange{ background-color: var(--mq-text-fill-orange); }
+  .mq-bg-yellow{ background-color: var(--mq-text-fill-yellow); }
+  .mq-bg-green{ background-color: var(--mq-text-fill-green); }
+  .mq-bg-blue{ background-color: var(--mq-text-fill-blue); }
+  .mq-bg-purple{ background-color: var(--mq-text-fill-purple); }
+  .mq-bg-gray{ background-color: var(--mq-text-fill-gray); }
+  :is(.mq-bg-red, .mq-bg-orange, .mq-bg-yellow, .mq-bg-green, .mq-bg-blue, .mq-bg-purple, .mq-bg-gray){ color: var(--ink); border-radius: 3px; padding: 0 0.15em; }
+  .mq-red{ color: var(--mq-text-color-red); }
+  .mq-orange{ color: var(--mq-text-color-orange); }
+  .mq-green{ color: var(--mq-text-color-green); }
+  .mq-teal{ color: var(--mq-text-color-teal); }
+  .mq-blue{ color: var(--mq-text-color-blue); }
+  .mq-purple{ color: var(--mq-text-color-purple); }
+  .mq-pink{ color: var(--mq-text-color-pink); }
+  .mq-brown{ color: var(--mq-text-color-brown); }
+  .mq-gray{ color: var(--mq-text-color-gray); }
+  /* text-colors:end */
+
   /* color themes */
   .themes{ margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--line); }
   .themes h3{ font-family: var(--serif-display); font-weight: 600; font-size: clamp(1.25rem, 1.2vw + 0.9rem, 1.6rem); line-height: 1.2; margin: 0 0 10px; max-width: 30ch; }
@@ -317,6 +394,12 @@
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 1.9-.8 1.9-1.7 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-7-9-7z"/><circle cx="7.6" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="7" r="1.1" fill="currentColor" stroke="none"/></svg>
         <h3>Color themes</h3>
         <p>Palettes for headings, links, callouts, tables, code and diagrams: use one for the preview, for your exports, or a different one for each. Point at one on the menu bar to see it live. Your files are never touched.</p>
+      </div>
+
+      <div class="feature-tile">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="17" width="18" height="4" rx="1" fill="currentColor" opacity="0.28" stroke="none"/><path d="M6.5 14.5L12 3l5.5 11.5"/><line x1="8.6" y1="10" x2="15.4" y2="10"/></svg>
+        <h3>Text and background color</h3>
+        <p>Give a word <span class="mq-red">its own color</span> or put <span class="mq-bg-yellow">a background behind it</span>, from the format bar, a right-click, or Ctrl+Shift+J and Ctrl+Shift+G for the last ones picked. <span class="mq-green">Nine text colors</span> and <span class="mq-bg-blue">seven backgrounds</span>, each tuned to read in light and in dark, and carried into print, PDF, Word and everything else that leaves the app.</p>
       </div>
 
       <div class="feature-tile">

@@ -545,6 +545,22 @@
             </Style>
 
             <!--
+                A tool button with a second part: the main part does the last thing again, the
+                arrow offers the rest. The format bar's Text Color and Background Color. The
+                Chrome tier's metrics, so it sits level with the buttons either side of it.
+            -->
+            <Style x:Key="MqSplitButtonStyle" TargetType="SplitButton">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="MinWidth" Value="36" />
+                <Setter Property="Height" Value="{StaticResource MqChromeButtonHeight}" />
+                <Setter Property="CornerRadius" Value="{StaticResource MqPillRadius}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+
+            <!--
                 Segmented view switcher: the three buttons read as one control.
 
                 This carries its own template rather than restyling the stock one, and the

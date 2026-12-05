@@ -453,7 +453,7 @@ internal sealed class InlineRenderer
 
         RunFormat current = _htmlFormat.Count > 0 ? _htmlFormat.Peek() : default;
 
-        _htmlFormat.Push(InlineHtml.Apply(parsed, current) ?? current);
+        _htmlFormat.Push(InlineHtml.Apply(parsed, current, _colors) ?? current);
     }
 
     /// <summary>
@@ -470,7 +470,9 @@ internal sealed class InlineRenderer
         VerticalAlignment = markdown.VerticalAlignment ?? html.VerticalAlignment,
         CharacterStyle = markdown.CharacterStyle ?? html.CharacterStyle,
         Color = html.Color ?? markdown.Color,
+        Ink = html.Color is not null ? html.Ink : markdown.Ink,
         Shading = html.Shading ?? markdown.Shading,
+        PaletteFill = html.Shading is not null ? html.PaletteFill : markdown.PaletteFill,
     };
 
     /// <summary>

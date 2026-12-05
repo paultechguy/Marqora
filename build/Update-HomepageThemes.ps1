@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Rewrites the color theme swatches on the project homepage from the theme files.
+    Rewrites the color theme swatches and the shared document colors on the project homepage.
 
 .DESCRIPTION
     docs/index.html shows every color theme as a small card: the theme's heading color and five of
@@ -8,8 +8,11 @@
     theme files in src/PaulTechGuy.MQ.Themes/Themes/, so the homepage shows the app's real colors
     and a new theme needs no artwork - but only if the cards are regenerated, which is what this is.
 
-    Only the block between the theme-strip markers in the page is written. Everything else on the
-    page is hand-written and is never touched.
+    It also writes the shared document colors, from Shared/text-colors.json, as CSS between the
+    text-colors markers, so the colored words on the page are the colors the app draws.
+
+    Only the blocks between those markers are written. Everything else on the page is
+    hand-written and is never touched.
 
     The order is the app's: Default first, then by name, ignoring case - the same rule
     ThemeCatalog applies, so the homepage and the gallery agree.
@@ -82,28 +85,67 @@ $cards = foreach ($theme in $themes) {
     ) -join "`n"
 }
 
-$block = "`n" + ($cards -join "`n") + "`n        "
+$strip = "`n" + ($cards -join "`n") + "`n        "
+
+# The shared document colors: the ones an author gives a phrase with <span class="mq-red"> or
+# <span class="mq-bg-yellow">. The page uses them for its own colored words, so they are written
+# from the same file the app reads, in both modes, as the app's stylesheet does: a background's
+# text is the page's ink, and a text color written on the same span wins.
+$shared = Get-Content -LiteralPath (Join-Path $repo 'src/PaulTechGuy.MQ.Themes/Shared/text-colors.json') -Raw | ConvertFrom-Json
+
+function Get-Variables($palette, [string]$indent) {
+    ($palette.PSObject.Properties | ForEach-Object { "$indent--mq-$($_.Name): $($_.Value);" }) -join "`n"
+}
+
+$fills = @($shared.light.PSObject.Properties.Name | Where-Object { $_ -like 'text-fill-*' })
+$inks = @($shared.light.PSObject.Properties.Name | Where-Object { $_ -like 'text-color-*' })
+
+$fillClasses = $fills | ForEach-Object { '.mq-bg-' + $_.Substring('text-fill-'.Length) }
+
+$css = @(
+    ''
+    '  :root{'
+    (Get-Variables $shared.light '    ')
+    '  }'
+    '  @media (prefers-color-scheme: dark){'
+    '    :root:not([data-theme="light"]){'
+    (Get-Variables $shared.dark '      ')
+    '    }'
+    '  }'
+    '  :root[data-theme="dark"]{'
+    (Get-Variables $shared.dark '    ')
+    '  }'
+    ($fills | ForEach-Object { "  .mq-bg-$($_.Substring('text-fill-'.Length)){ background-color: var(--mq-$_); }" })
+    "  :is($($fillClasses -join ', ')){ color: var(--ink); border-radius: 3px; padding: 0 0.15em; }"
+    ($inks | ForEach-Object { "  .mq-$($_.Substring('text-color-'.Length)){ color: var(--mq-$_); }" })
+    '  '
+) -join "`n"
 
 $html = [System.IO.File]::ReadAllText($page)
 $text = $html.Replace("`r`n", "`n")
-$from = $text.IndexOf($start, [StringComparison]::Ordinal)
-$to = $text.IndexOf($end, [StringComparison]::Ordinal)
 
-if ($from -lt 0 -or $to -lt $from) {
-    throw "docs/index.html has no '$start' ... '$end' block to write into."
+# Puts $block between the two markers, and nothing else: the rest of the page is hand-written.
+function Set-Block([string]$text, [string]$start, [string]$end, [string]$block) {
+    $from = $text.IndexOf($start, [StringComparison]::Ordinal)
+    $to = $text.IndexOf($end, [StringComparison]::Ordinal)
+
+    if ($from -lt 0 -or $to -lt $from) {
+        throw "docs/index.html has no '$start' ... '$end' block to write into."
+    }
+
+    $text.Substring(0, $from + $start.Length) + $block + $text.Substring($to)
 }
 
-$head = $text.Substring(0, $from + $start.Length)
-$tail = $text.Substring($to)
-$updated = $head + $block + $tail
+$updated = Set-Block $text $start $end $strip
+$updated = Set-Block $updated '/* text-colors:start */' '/* text-colors:end */' $css
 
 if ($updated -ceq $text) {
-    'The homepage swatches match the theme files.'
+    'The homepage swatches and shared colors match the theme files.'
     exit 0
 }
 
 if ($Check) {
-    'The homepage swatches have fallen behind the theme files. Run: pwsh ./build/Update-HomepageThemes.ps1'
+    'The homepage has fallen behind the theme files. Run: pwsh ./build/Update-HomepageThemes.ps1'
     exit 1
 }
 
@@ -112,4 +154,4 @@ if ($html.Contains("`r`n")) { $updated = $updated.Replace("`n", "`r`n") }
 
 [System.IO.File]::WriteAllText($page, $updated, [System.Text.UTF8Encoding]::new($false))
 
-"The homepage now shows $($themes.Count) themes: $(($themes | ForEach-Object { $_.name }) -join ', ')."
+"The homepage now shows $($themes.Count) themes: $(($themes | ForEach-Object { $_.name }) -join ', '), and the $($inks.Count) text colors and $($fills.Count) backgrounds."

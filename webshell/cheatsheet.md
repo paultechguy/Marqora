@@ -22,9 +22,18 @@ Jump to: [Text](#text) · [Headings](#headings) · [Lists](#lists) · [Links](#l
 | `$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$` | $x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$ |
 | `++inserted++` | ++inserted++ |
 | `:rocket:` `:+1:` | :rocket: :+1: |
+| `<span class="mq-red">red text</span>` | <span class="mq-red">red text</span> |
+| `<span class="mq-bg-yellow">on yellow</span>` | <span class="mq-bg-yellow">on yellow</span> |
 
 Two spaces at the end of a line, or a backslash, force a line break without starting a new
 paragraph. A blank line starts a new paragraph.
+
+Color text with **Ctrl+Shift+J** and give it a background with **Ctrl+Shift+G**: each applies
+the last color picked, and the toolbar and the right-click menu have the rest. With the cursor
+in colored text, a color changes the whole colored phrase. Nine text colors and seven
+backgrounds, the same in every color theme, so `mq-bg-yellow` stays yellow where
+`==highlighted==` follows the theme. Outside Marqora the words show uncolored. Don't let color be
+the only thing that carries a meaning: not every reader sees it.
 
 ## Headings
 

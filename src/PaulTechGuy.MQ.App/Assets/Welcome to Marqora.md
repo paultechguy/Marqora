@@ -17,6 +17,7 @@ on its own.
 - [x] Open this document — done
 - [ ] Press `Alt+2` for the split view, then `Alt+3` to come back to the preview
 - [ ] Click the palette button at the right-hand end of the menu bar, next to the zoom buttons, and point at a color theme — this page recolors as you look, and nothing in the file changes
+- [ ] Select a few words in the source pane and press `Ctrl+Shift+J` to turn them <span class="mq-red">red</span>, then `Ctrl+Shift+G` to put <span class="mq-bg-yellow">yellow behind them</span> — `Ctrl+Z` takes each back
 - [ ] Press `Alt+Shift+4` to go to this page's headings beside it, and arrow down them
 - [ ] Press `Ctrl+Shift+O` and choose a folder of your own documents; click one in the panel to open it
 - [ ] Press `Ctrl+F1` for the Markdown cheatsheet, and leave it beside the editor
@@ -98,6 +99,17 @@ tables, code and diagrams. Point at one and this document changes to it straight
 more, click to keep it. Prints and exports follow it too, and your markdown stays exactly as you
 wrote it.
 
+**Color in the words themselves, when one has to stand out.** Select a phrase and pick from the
+two color buttons on the formatting bar, or right-click and choose **Text Color** or
+**Background Color**: <span class="mq-blue">nine text colors</span>,
+<span class="mq-bg-green">seven backgrounds</span>, or
+<span class="mq-purple mq-bg-yellow">one of each</span>. `Ctrl+Shift+J` and `Ctrl+Shift+G`
+apply the last ones you picked. With nothing selected, the color goes on the word at the cursor;
+inside a phrase that already has one, the whole phrase changes. Unlike a theme, this is written
+into the file, as `<span class="mq-red">`, so it travels with the document into print, PDF, Word,
+HTML and the clipboard, and reads the same in every theme, light or dark. Other markdown programs
+show the words uncolored, so let the words carry the meaning and the color only point at it.
+
 **Markdown without the punctuation.** The Format menu and the formatting bar beneath it apply bold,
 italic, links, lists, quotes, headings, tables and code blocks — and everything toggles, so
 the button that switched something on switches it off again. The bar is live: it lights up
@@ -117,12 +129,12 @@ small style slips the formatter would fix.
 so a long document can be scanned for problems without being scrolled through. Click a tick to
 jump to it. The color says what kind of mark it is:
 
-| Tick   | What it means                                       | Switch it off with                      |
-| ------ | --------------------------------------------------- | --------------------------------------- |
-| Red    | A misspelled or repeated word                       | `View > Proofing > Spell Check`         |
-| Amber  | A broken link, a missing image or a dead anchor     | `View > Proofing > Show Problems`       |
-| Gray   | A picture with no alt text — incomplete, not broken | `View > Proofing > Show Problems`       |
-| Violet | A picture that will not appear in the preview       | `View > Proofing > Show Blocked Images` |
+| Tick                                  | What it means                                       | Switch it off with                      |
+| ------------------------------------- | --------------------------------------------------- | --------------------------------------- |
+| <span class="mq-red">Red</span>       | A misspelled or repeated word                       | `View > Proofing > Spell Check`         |
+| <span class="mq-orange">Amber</span>  | A broken link, a missing image or a dead anchor     | `View > Proofing > Show Problems`       |
+| <span class="mq-gray">Gray</span>     | A picture with no alt text — incomplete, not broken | `View > Proofing > Show Problems`       |
+| <span class="mq-purple">Violet</span> | A picture that will not appear in the preview       | `View > Proofing > Show Blocked Images` |
 
 Those four are Marqora's own. The editor adds ticks of its own too — for find matches while
 `Ctrl+F` is open, and for the other places the word at the cursor appears.
@@ -385,6 +397,7 @@ page whenever you want it.
 | Zoom the active pane      | `Ctrl` `+` `-` `0`               | Word wrap                      | `Alt+Z`                         |
 | Heading numbers, this tab | `Alt+5`                          | Number from heading 1 / 2 / 3  | `Alt+Shift+1` to `3`            |
 | Start / end commenting    | `Ctrl+Shift+R`                   | Comment on the selection       | `Ctrl+Shift+M`                  |
+| Text color, last picked   | `Ctrl+Shift+J`                   | Background, last picked        | `Ctrl+Shift+G`                  |
 
 Those are the keys; the syntax is one more. `Ctrl+F1` opens the Markdown cheatsheet — every
 construct on this page and a few that are not, each one's markup sitting beside its result, with

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "description": "The colors an author can give their own text and its background, the same in every theme. Each text color reads at 4.5:1 or better on the page, on every background here, and on every shipped theme's quote, table and callout fills; body text reads on every background. docs/TextColor-Plan.md has how they were chosen.",
+  "light": {
+    "text-color-red": "#be1219",
+    "text-color-orange": "#9c4700",
+    "text-color-green": "#046f1c",
+    "text-color-teal": "#016c5e",
+    "text-color-blue": "#025ac3",
+    "text-color-purple": "#803dbb",
+    "text-color-pink": "#ae2175",
+    "text-color-brown": "#714a39",
+    "text-color-gray": "#5a6066",
+    "text-fill-red": "#ffced1",
+    "text-fill-orange": "#ffd8ad",
+    "text-fill-yellow": "#ffe97f",
+    "text-fill-green": "#b8f6b9",
+    "text-fill-blue": "#c3e2fe",
+    "text-fill-purple": "#ead1ff",
+    "text-fill-gray": "#ededed"
+  },
+  "dark": {
+    "text-color-red": "#ff887c",
+    "text-color-orange": "#fe8b05",
+    "text-color-green": "#54bf5c",
+    "text-color-teal": "#2fbda7",
+    "text-color-blue": "#74acfe",
+    "text-color-purple": "#c794fe",
+    "text-color-pink": "#fe7fc0",
+    "text-color-brown": "#cea18d",
+    "text-color-gray": "#a4aab1",
+    "text-fill-red": "#652526",
+    "text-fill-orange": "#5e2c04",
+    "text-fill-yellow": "#453a02",
+    "text-fill-green": "#134318",
+    "text-fill-blue": "#013c62",
+    "text-fill-purple": "#4c2d61",
+    "text-fill-gray": "#373b40"
+  }
+}

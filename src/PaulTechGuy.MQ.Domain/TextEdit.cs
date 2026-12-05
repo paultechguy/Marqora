@@ -18,5 +18,14 @@ public sealed record EditResult(IReadOnlyList<TextEdit> Edits, TextRange? Select
     /// <summary>A command that decided there was nothing to do.</summary>
     public static EditResult None { get; } = new([], null);
 
+    /// <summary>
+    /// Why the command wrote nothing, when that needs saying: a command that does nothing has to
+    /// tell the user why, or it looks broken. Null for a command that simply had nothing to do.
+    /// </summary>
+    public string? Refusal { get; init; }
+
     public bool IsEmpty => Edits.Count == 0;
+
+    /// <summary>A command that wrote nothing, and the reason, for the status line.</summary>
+    public static EditResult Refused(string reason) => new([], null) { Refusal = reason };
 }

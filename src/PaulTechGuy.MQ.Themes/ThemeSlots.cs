@@ -48,6 +48,29 @@ public static class ThemeSlots
     /// </summary>
     public const string DiagramsGroup = "Diagrams";
 
+    /// <summary>
+    /// The colors an author gives their own text and the background behind it, written as
+    /// <c>&lt;span class="mq-red"&gt;</c> and <c>&lt;span class="mq-bg-yellow"&gt;</c>. Shared:
+    /// no theme names these. Their values come from <c>Shared/text-colors.json</c> and are folded
+    /// into every theme as the catalog loads, because a color picked for a word is the author's,
+    /// not the theme's - red stays red whichever theme is on.
+    /// </summary>
+    public const string SharedGroup = "Shared document colors";
+
+    /// <summary>The text colors, in swatch order. Each is <c>mq-&lt;name&gt;</c> in a document.</summary>
+    public static IReadOnlyList<string> TextColorNames { get; } =
+        ["red", "orange", "green", "teal", "blue", "purple", "pink", "brown", "gray"];
+
+    /// <summary>The background colors, in swatch order. Each is <c>mq-bg-&lt;name&gt;</c> in a document.</summary>
+    public static IReadOnlyList<string> TextFillNames { get; } =
+        ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
+
+    /// <summary>The slot holding a text color, such as <c>text-color-red</c>.</summary>
+    public static string TextColor(string name) => $"text-color-{name}";
+
+    /// <summary>The slot holding a background color, such as <c>text-fill-yellow</c>.</summary>
+    public static string TextFill(string name) => $"text-fill-{name}";
+
     private static readonly ContrastRule OnPage = new(Page, Contrast.Text);
     private static readonly ContrastRule LargeOnPage = new(Page, Contrast.LargeText);
     private static readonly ContrastRule OnCode = new("code-block-fill", Contrast.Text);
@@ -121,6 +144,19 @@ public static class ThemeSlots
         new("diagram-line", DiagramsGroup, "Diagram lines and arrows."),
         new("diagram-note", DiagramsGroup, "Diagram note fill."),
         new("diagram-note-text", DiagramsGroup, "Text in a diagram note.", new ContrastRule("diagram-note", Contrast.Text)),
+
+        .. TextColorNames.Select(name => new ThemeSlot(
+            TextColor(name),
+            SharedGroup,
+            $"Shared, not set by a theme: text an author colored {name} (mq-{name}).",
+            OnPage,
+            Shared: true)),
+        .. TextFillNames.Select(name => new ThemeSlot(
+            TextFill(name),
+            SharedGroup,
+            $"Shared, not set by a theme: behind text an author gave a {name} background (mq-bg-{name}).",
+            new ContrastRule(BodyText, Contrast.Text),
+            Shared: true)),
     ];
 
     private static readonly Dictionary<string, ThemeSlot> ById =
@@ -132,9 +168,15 @@ public static class ThemeSlots
     /// <summary>The slot with this id, or null.</summary>
     public static ThemeSlot? Find(string id) => ById.GetValueOrDefault(id);
 
-    /// <summary>The slots a theme must name: all of them, less the diagrams for a stock-diagram theme.</summary>
+    /// <summary>
+    /// The slots a theme must name: all but the shared ones, less the diagrams for a
+    /// stock-diagram theme.
+    /// </summary>
     public static IEnumerable<ThemeSlot> RequiredFor(bool stockDiagrams) =>
-        stockDiagrams ? All.Where(slot => slot.Group != DiagramsGroup) : All;
+        All.Where(slot => !slot.Shared && !(stockDiagrams && slot.Group == DiagramsGroup));
+
+    /// <summary>The shared slots, which <c>Shared/text-colors.json</c> names and no theme does.</summary>
+    public static IEnumerable<ThemeSlot> SharedSlots => All.Where(slot => slot.Shared);
 
     private static ThemeSlot[] Callout(string kind, string name)
     {

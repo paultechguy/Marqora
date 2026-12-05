@@ -43,6 +43,22 @@ internal readonly record struct RunFormat
     public string? Shading { get; init; }
 
     /// <summary>
+    /// Where <see cref="Color"/> came from when it is one of the shared document colors - a
+    /// <c>mq-red</c> class, or the body color a <c>mq-bg-*</c> background sets - rather than an
+    /// author's own <c>style</c>. It decides what the color gives way to, as it does in the
+    /// preview: a text color yields to a link, inline code and a highlight; the body color under
+    /// a background yields to code and a highlight but not to a link, whose theme color would
+    /// not read on every background.
+    /// </summary>
+    public PaletteInk Ink { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Shading"/> is a shared background color. One yields to inline code and
+    /// a highlight, whose own fills the preview draws over it.
+    /// </summary>
+    public bool PaletteFill { get; init; }
+
+    /// <summary>
     /// The color theme's bold or italic color, kept apart from <see cref="Color"/> because it
     /// is weaker: it is written only when nothing else colors the run. A link keeps its link
     /// color and inline code its code color, as they do in the preview, where a bold word in a
@@ -101,9 +117,23 @@ internal readonly record struct RunFormat
 
     public RunFormat WithHyperlink() => this with { Hyperlink = true };
 
-    public RunFormat WithColor(string rgb) => this with { Color = rgb };
+    public RunFormat WithColor(string rgb) => this with { Color = rgb, Ink = PaletteInk.None };
 
-    public RunFormat WithShading(string rgb) => this with { Shading = rgb };
+    public RunFormat WithShading(string rgb) => this with { Shading = rgb, PaletteFill = false };
+
+    /// <summary>A shared text color, from a <c>mq-&lt;name&gt;</c> class.</summary>
+    public RunFormat WithPaletteColor(string rgb) => this with { Color = rgb, Ink = PaletteInk.Text };
+
+    /// <summary>
+    /// A shared background, from a <c>mq-bg-&lt;name&gt;</c> class, and the body color on it:
+    /// Word's automatic color, which is what body text is written in. A text class on the same
+    /// span is applied after this and wins, as it does in the preview.
+    /// </summary>
+    public RunFormat WithPaletteFill(string rgb) =>
+        this with { Shading = rgb, PaletteFill = true, Color = AutomaticColor, Ink = PaletteInk.Body };
+
+    /// <summary>Word's automatic text color: the body color, which a run otherwise gets by saying nothing.</summary>
+    public const string AutomaticColor = "auto";
 
     public RunFormat WithEmphasisInk(string rgb) => this with { EmphasisInk = rgb };
 
@@ -153,7 +183,16 @@ internal readonly record struct RunFormat
 
         // Color before size, and both after the toggles: w:rPr runs rStyle, b, i, strike,
         // color, sz, u, shd, vertAlign, and Word repairs a file that says otherwise.
-        if (Color is { Length: > 0 } ink)
+        // A shared color steps aside where the preview's would: a text color for a link, a code
+        // span or a highlight, the body color under a background for a code span or a highlight.
+        bool inkYields = Ink switch
+        {
+            PaletteInk.Text => Hyperlink || CharacterStyle is not null,
+            PaletteInk.Body => CharacterStyle is not null,
+            _ => false,
+        };
+
+        if (Color is { Length: > 0 } ink && !inkYields)
         {
             properties.AppendChild(new Color { Val = ink });
         }
@@ -175,7 +214,7 @@ internal readonly record struct RunFormat
             properties.AppendChild(new Underline { Val = UnderlineValues.Single });
         }
 
-        if (Shading is { Length: > 0 } fill)
+        if (Shading is { Length: > 0 } fill && !(PaletteFill && CharacterStyle is not null))
         {
             properties.AppendChild(new Shading
             {
@@ -214,4 +253,17 @@ internal readonly record struct RunFormat
 
         return run;
     }
+}
+
+/// <summary>Where a run's color came from, when it is one of the shared document colors.</summary>
+internal enum PaletteInk
+{
+    /// <summary>Not a shared color: an author's own style, a theme color, or no color.</summary>
+    None,
+
+    /// <summary>A text color from a <c>mq-&lt;name&gt;</c> class.</summary>
+    Text,
+
+    /// <summary>The body color a <c>mq-bg-&lt;name&gt;</c> background sets on its text.</summary>
+    Body,
 }

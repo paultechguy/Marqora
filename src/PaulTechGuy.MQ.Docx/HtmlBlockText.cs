@@ -46,7 +46,7 @@ internal static partial class HtmlBlockText
     /// it opens - the line the preview shows with its disclosure triangle, and the only
     /// thing that says the paragraphs under it were a collapsible section at all.
     /// </summary>
-    public static IReadOnlyList<HtmlParagraph> Paragraphs(HtmlBlock block)
+    public static IReadOnlyList<HtmlParagraph> Paragraphs(HtmlBlock block, DocxColors? colors = null)
     {
         ArgumentNullException.ThrowIfNull(block);
 
@@ -68,7 +68,7 @@ internal static partial class HtmlBlockText
         [
             .. html.Split("\n\n")
                 .Select(chunk => new HtmlParagraph(
-                    Runs(chunk, formats, ref quoteNesting),
+                    Runs(chunk, formats, ref quoteNesting, colors),
                     chunk.Contains("<summary", StringComparison.OrdinalIgnoreCase)))
                 .Where(paragraph => paragraph.Runs.Count > 0),
         ];
@@ -84,7 +84,7 @@ internal static partial class HtmlBlockText
     /// every tag did before - a <c>&lt;div&gt;</c> or a <c>&lt;td&gt;</c> separates the words
     /// either side of it - except a link, which wraps words without separating them.
     /// </summary>
-    private static List<HtmlRun> Runs(string chunk, Stack<RunFormat> formats, ref int quoteNesting)
+    private static List<HtmlRun> Runs(string chunk, Stack<RunFormat> formats, ref int quoteNesting, DocxColors? colors)
     {
         var pieces = new List<HtmlRun>();
         var at = 0;
@@ -135,7 +135,7 @@ internal static partial class HtmlBlockText
             }
             else if (!known.IsSelfClosing)
             {
-                formats.Push(InlineHtml.Apply(known, Current(formats)) ?? Current(formats));
+                formats.Push(InlineHtml.Apply(known, Current(formats), colors) ?? Current(formats));
             }
         }
 

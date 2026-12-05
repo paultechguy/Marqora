@@ -10,8 +10,12 @@ namespace PaulTechGuy.MQ.Themes;
 /// The id is what a theme file names and what the stylesheet reads, as
 /// <c>--mq-theme-&lt;id&gt;</c>. The meaning is written for the person, or the AI, filling in
 /// a new theme: it is what the authoring document's slot table is generated from.
+///
+/// A <see cref="Shared"/> slot is one no theme names: its two values come from
+/// <c>Shared/text-colors.json</c> and are the same in every theme. These are the colors an
+/// author gives their own text, and a word marked red has to stay red whichever theme is on.
 /// </summary>
-public sealed record ThemeSlot(string Id, string Group, string Meaning, ContrastRule? Contrast = null);
+public sealed record ThemeSlot(string Id, string Group, string Meaning, ContrastRule? Contrast = null, bool Shared = false);
 
 /// <summary>
 /// What a slot is read against, and how far it has to stand out.

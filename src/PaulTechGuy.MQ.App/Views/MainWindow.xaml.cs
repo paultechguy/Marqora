@@ -107,6 +107,7 @@ public sealed partial class MainWindow : Window
 
         ConfigureChrome();
         BuildColorThemeChoices();
+        InitializeTextColors();
         RegisterAccelerators();
 #if DEBUG
         AddDiagramSvgsItem();
@@ -631,6 +632,11 @@ public sealed partial class MainWindow : Window
         Add(VirtualKey.K, ctrl, () => RunMarkdown("Link"));
         Add((VirtualKey)192, ctrl, () => RunMarkdown("InlineCode"));
         Add(VirtualKey.X, ctrlShift, () => RunMarkdown("Strikethrough"));
+
+        // The last text and background color again; the swatches pick another. G is free with
+        // Shift: Ctrl+G alone is Go to Line, which stays where it is.
+        Add(VirtualKey.J, ctrlShift, () => RunColor("text:last"));
+        Add(VirtualKey.G, ctrlShift, () => RunColor("fill:last"));
         Add(VirtualKey.K, ctrlShift, () => RunMarkdown("CodeBlock"));
         Add((VirtualKey)190, ctrlShift, () => RunMarkdown("Blockquote"));
         Add(VirtualKey.Number8, ctrlShift, () => RunMarkdown("BulletList"));
@@ -722,6 +728,16 @@ public sealed partial class MainWindow : Window
             }
 
             ViewModel.ApplyMarkdownCommand.Execute(command);
+        }
+
+        void RunColor(string parameter)
+        {
+            if (IsTextInputFocused())
+            {
+                return;
+            }
+
+            ViewModel.ApplyColorCommand.Execute(parameter);
         }
 
         void RunReview(System.Windows.Input.ICommand command)

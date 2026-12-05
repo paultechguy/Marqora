@@ -83,7 +83,23 @@ public sealed partial class ThemeSlotsTests
     public void A_stock_diagram_theme_is_required_to_name_everything_but_the_diagrams()
     {
         ThemeSlots.RequiredFor(stockDiagrams: true).ShouldNotContain(s => s.Group == ThemeSlots.DiagramsGroup);
-        ThemeSlots.RequiredFor(stockDiagrams: false).Count().ShouldBe(ThemeSlots.All.Count);
+        ThemeSlots.RequiredFor(stockDiagrams: false).Count().ShouldBe(ThemeSlots.All.Count(s => !s.Shared));
+    }
+
+    /// <summary>
+    /// The shared document colors are named by text-colors.json alone, never by a theme, and
+    /// they are exactly the shared group: one slot per text color and per background.
+    /// </summary>
+    [Fact]
+    public void No_theme_is_required_to_name_a_shared_color()
+    {
+        ThemeSlots.RequiredFor(stockDiagrams: false).ShouldNotContain(s => s.Shared);
+        ThemeSlots.RequiredFor(stockDiagrams: true).ShouldNotContain(s => s.Shared);
+
+        ThemeSlots.SharedSlots.ShouldAllBe(s => s.Group == ThemeSlots.SharedGroup);
+        ThemeSlots.All.Where(s => s.Group == ThemeSlots.SharedGroup).ShouldAllBe(s => s.Shared);
+        ThemeSlots.SharedSlots.Select(s => s.Id).ShouldBe(
+            [.. ThemeSlots.TextColorNames.Select(ThemeSlots.TextColor), .. ThemeSlots.TextFillNames.Select(ThemeSlots.TextFill)]);
     }
 
     [Fact]
