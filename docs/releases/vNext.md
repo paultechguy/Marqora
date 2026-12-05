@@ -44,3 +44,10 @@ now also asks "Terminate batch job (Y/N)?" after marqora-cli stops.
 **A list item after a sub-list no longer stands apart.** In the preview, print, PDF and HTML
 export, the item that followed a nested list had a paragraph-sized gap above it, as if a blank
 line had been written there. It now sits at the same spacing as the rest of the list.
+
+**Task lists keep their boxes in Copy as Rich Text.** Pasted into Word, a task item lost its box
+and became an ordinary bullet, and in a list mixing tasks and plain items the plain items sat a
+step further in than the tasks. The copy now carries each box as ☐ or ☒, as the Word export
+does, with no bullet beside it, and the items of a list holding tasks line up with the
+paragraphs and tables around them, as they do in the preview. A list with no tasks still pastes
+as an ordinary Word list.

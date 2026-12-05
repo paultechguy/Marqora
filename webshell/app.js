@@ -5862,11 +5862,15 @@
     document.body.appendChild(stage);
 
     try {
+      taskBoxesAsText(stage);
+
       var elements = stage.querySelectorAll('*');
 
       for (var i = 0; i < elements.length; i++) {
         applyInlineStyle(elements[i]);
       }
+
+      taskListsAsParagraphs(stage);
 
       return stage.innerHTML;
     } catch (err) {
@@ -5882,6 +5886,123 @@
 
       applyColorTheme();
     }
+  }
+
+  /*
+    A task item's box, for the clipboard, as the character the Word export writes.
+
+    The preview's box is an <input type="checkbox">, and pasted HTML has no checkbox: Word drops
+    the element, so a task arrived as an ordinary bullet with nothing to say it was a task. The
+    Word export never had the problem, because it writes the box as a character - see TaskGlyph
+    in InlineRenderer.cs - and this is the same character in the same font, ticked or not, so a
+    paste and an export of one list agree.
+  */
+  function taskBoxesAsText(stage) {
+    var boxes = stage.querySelectorAll('.task-list-item input[type="checkbox"]');
+
+    for (var i = 0; i < boxes.length; i++) {
+      var glyph = document.createElement('span');
+      glyph.style.fontFamily = "'Segoe UI Symbol'";
+      glyph.textContent = boxes[i].checked || boxes[i].hasAttribute('checked') ? '☒' : '☐';
+
+      boxes[i].parentNode.replaceChild(glyph, boxes[i]);
+      glyph.parentNode.insertBefore(document.createTextNode(' '), glyph.nextSibling);
+    }
+  }
+
+  /*
+    A list holding tasks, written for the clipboard as paragraphs rather than as a list.
+
+    Word cannot put a box on one item of a list and a bullet on the next: a list's marker is
+    defined per level, not per item, and pasted HTML has no way to say "no bullet here" that
+    Word honors - list-style-type: none on the item was tried and ignored. The Word export meets
+    the same wall and answers it by writing a task item as an ordinary paragraph with its box
+    hung where a bullet would be (ApplyListFormatting in BlockRenderer.cs).
+
+    The copy goes one step further and writes the plain items the same way, with a bullet
+    character, so the two kinds sit on one edge: flush with the table and the paragraphs around
+    them at the top level, as in the preview, and 1.6em further in for each level of nesting.
+    A hanging indent keeps a wrapped line under the text rather than under the marker. A list
+    with no tasks in it is not touched and pastes as a real Word list.
+
+    Runs after the styles are inlined, so what is moved already carries its own colors and
+    fonts. Only the list's outermost task lists are taken; nested ones are reached from there.
+  */
+  var TASK_INDENT_EM = 1.6;
+
+  function taskListsAsParagraphs(stage) {
+    var lists = stage.querySelectorAll('ul.contains-task-list');
+
+    for (var i = 0; i < lists.length; i++) {
+      var list = lists[i];
+
+      if (!list.parentNode || (list.parentElement && list.parentElement.closest('ul.contains-task-list'))) {
+        continue;
+      }
+
+      var blocks = taskListBlocks(list, 0);
+      var parent = list.parentNode;
+
+      for (var j = 0; j < blocks.length; j++) {
+        parent.insertBefore(blocks[j], list);
+      }
+
+      if (blocks.length) {
+        blocks[blocks.length - 1].style.marginBottom = list.style.marginBottom || '0';
+      }
+
+      parent.removeChild(list);
+    }
+  }
+
+  function taskListBlocks(list, level) {
+    var blocks = [];
+    var items = list.children;
+
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+
+      if (item.tagName !== 'LI') { continue; }
+
+      var lead = document.createElement('p');
+      lead.style.marginTop = '0';
+      lead.style.marginBottom = item.style.marginBottom || '0';
+      lead.style.marginLeft = ((level + 1) * TASK_INDENT_EM) + 'em';
+      lead.style.textIndent = '-' + TASK_INDENT_EM + 'em';
+
+      // A task's box is already there, as text, from taskBoxesAsText.
+      if (!item.classList.contains('task-list-item')) {
+        lead.appendChild(document.createTextNode('\u2022 '));
+      }
+
+      blocks.push(lead);
+
+      var nodes = Array.prototype.slice.call(item.childNodes);
+
+      for (var k = 0; k < nodes.length; k++) {
+        var node = nodes[k];
+        var block = node.nodeType === 1 && /^(P|UL|OL|PRE|BLOCKQUOTE|DIV|TABLE|H[1-6])$/.test(node.tagName);
+
+        if (!block) {
+          lead.appendChild(node);
+        } else if (node.tagName === 'P' && lead === blocks[blocks.length - 1] && !hasItemText(lead)) {
+          // A loose list puts an item's first text in a paragraph of its own; it is the lead.
+          while (node.firstChild) { lead.appendChild(node.firstChild); }
+        } else if (node.tagName === 'UL' && node.classList.contains('contains-task-list')) {
+          blocks.push.apply(blocks, taskListBlocks(node, level + 1));
+        } else {
+          node.style.marginLeft = ((level + 1) * TASK_INDENT_EM) + 'em';
+          blocks.push(node);
+        }
+      }
+    }
+
+    return blocks;
+  }
+
+  // Whether the lead paragraph holds anything beyond the marker it was given.
+  function hasItemText(lead) {
+    return lead.textContent.replace(/[•☐☒]/g, '').trim().length > 0;
   }
 
   /*
