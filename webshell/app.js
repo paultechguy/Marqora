@@ -4564,6 +4564,8 @@
     { ctrl: true, code: 'KeyK', run: 'md.link' },
     { ctrl: true, code: 'Backquote', run: 'md.inlineCode' },
     { ctrl: true, shift: true, code: 'KeyX', run: 'md.strikethrough' },
+    { ctrl: true, shift: true, code: 'KeyJ', run: 'md.color.text:last' },
+    { ctrl: true, shift: true, code: 'KeyG', run: 'md.color.fill:last' },
     { ctrl: true, shift: true, code: 'KeyK', run: 'md.codeBlock' },
     { ctrl: true, shift: true, code: 'Period', run: 'md.blockquote' },
     { ctrl: true, shift: true, code: 'Digit8', run: 'md.bulletList' },

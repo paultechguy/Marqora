@@ -56,6 +56,13 @@ public sealed class MarkdownEditor : IMarkdownEditor
         };
     }
 
+    public EditResult ApplyColor(ColorKind kind, string? name, EditContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.Lines.Count == 0 ? EditResult.None : ColorSpan.Apply(context, kind, name);
+    }
+
     public MarkdownMarkState Describe(EditContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -81,6 +81,17 @@ internal sealed class DocxColors(ColorTheme theme)
     /// <summary>A syntax slot by its id, for <see cref="HighlightPalette"/>.</summary>
     public string Syntax(string slot) => Rgb(slot);
 
+    /// <summary>
+    /// A shared text color by its name (<c>red</c> for <c>mq-red</c>), or null for a name that
+    /// is not one. Shared means the same in every theme: these are the author's colors.
+    /// </summary>
+    public string? TextColor(string name) =>
+        ThemeSlots.TextColorNames.Contains(name) ? Rgb(ThemeSlots.TextColor(name)) : null;
+
+    /// <summary>A shared background color by its name (<c>yellow</c> for <c>mq-bg-yellow</c>), or null.</summary>
+    public string? TextFill(string name) =>
+        ThemeSlots.TextFillNames.Contains(name) ? Rgb(ThemeSlots.TextFill(name)) : null;
+
     private string Rgb(string slot) => _palette[slot].TrimStart('#').ToUpperInvariant();
 
     private static string? Painted(string rgb) =>

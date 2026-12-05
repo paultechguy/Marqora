@@ -31,6 +31,26 @@ internal static class Edits
     public static string Run(EditContext context, MarkdownEditCommand command) =>
         Apply(context, Editor.Apply(command, context));
 
+    /// <summary>The document after a color command.</summary>
+    public static string RunColor(EditContext context, ColorKind kind, string? name) =>
+        Apply(context, Editor.ApplyColor(kind, name, context));
+
+    /// <summary>What a color command decided, unapplied, for its refusal and where it leaves the caret.</summary>
+    public static EditResult Color(EditContext context, ColorKind kind, string? name) =>
+        Editor.ApplyColor(kind, name, context);
+
+    /// <summary>The text a color command left selected.</summary>
+    public static string SelectedAfterColor(EditContext context, ColorKind kind, string? name) =>
+        Selected(context, Editor.ApplyColor(kind, name, context));
+
+    /// <summary>The document and selection a color command produced, to carry on from.</summary>
+    public static EditContext ThenColor(EditContext context, ColorKind kind, string? name)
+    {
+        EditResult result = Editor.ApplyColor(kind, name, context);
+
+        return new EditContext(Apply(context, result).Split('\n'), 0, result.Selection ?? context.Selection);
+    }
+
     /// <summary>The document after inserting a snippet.</summary>
     public static string RunSnippet(EditContext context, string body) =>
         Apply(context, Editor.Insert(body, context));

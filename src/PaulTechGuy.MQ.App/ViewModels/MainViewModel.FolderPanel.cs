@@ -117,6 +117,7 @@ public sealed partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(FormatDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertSnippetCommand))]
     public partial bool FolderPanelHasFocus { get; set; }

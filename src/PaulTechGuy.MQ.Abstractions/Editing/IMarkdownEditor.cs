@@ -23,6 +23,19 @@ public interface IMarkdownEditor
     EditResult Apply(MarkdownEditCommand command, EditContext context);
 
     /// <summary>
+    /// Sets one kind of shared document color on the selection, or on the colored phrase the
+    /// caret is in: <c>&lt;span class="mq-red"&gt;</c> for a text color, <c>mq-bg-yellow</c> for a
+    /// background. A null <paramref name="name"/> takes that kind off.
+    ///
+    /// Its own method rather than a <see cref="MarkdownEditCommand"/> per color, because the
+    /// color travels with it and the palette can grow. Needs <see cref="EditContextScope.Document"/>:
+    /// whether a line is inside a code fence, or a colored note runs on to the lines around it,
+    /// is only known from the top of the file. A place the color cannot go comes back as
+    /// <see cref="EditResult.Refused"/>, with the reason.
+    /// </summary>
+    EditResult ApplyColor(ColorKind kind, string? name, EditContext context);
+
+    /// <summary>
     /// What the formatting toolbar should show for this selection.
     ///
     /// Every flag says what <see cref="Apply"/> would do rather than what the text is, and

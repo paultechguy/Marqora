@@ -200,6 +200,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(FormatDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleHeadingNumbersCommand))]
     [NotifyCanExecuteChangedFor(nameof(SetHeadingNumbersCommand))]
@@ -487,6 +488,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsSplitView))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     public partial ViewMode ViewMode { get; set; }
 
@@ -1064,6 +1066,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ColorThemeId = _colorThemes.Find(current.ColorTheme).Id;
         ExportColorThemeChoice = _colorThemes.Contains(current.ExportColorTheme) ? current.ExportColorTheme : null;
         ScrollSyncEnabled = current.ScrollSyncEnabled;
+
+        // A name the palette no longer has, or one typed into the settings file, falls back.
+        LastTextColor = IsPaletteColor(ColorKind.Text, current.LastTextColor) ? current.LastTextColor : AppSettings.DefaultTextColor;
+        LastFillColor = IsPaletteColor(ColorKind.Fill, current.LastFillColor) ? current.LastFillColor : AppSettings.DefaultFillColor;
         WordWrapEnabled = current.WordWrapEnabled;
         LineNumbersEnabled = current.ShowLineNumbers;
         ShowWhitespaceEnabled = current.ShowWhitespace;
@@ -8853,6 +8859,108 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Sets a text or background color on the selection, or on the colored phrase the caret is
+    /// in. The parameter is the kind and the name together - <c>text:red</c>, <c>fill:yellow</c>,
+    /// <c>fill:none</c> - so one command serves every swatch, the right-click menu and the
+    /// shortcuts (docs/TextColor-Plan.md, D8).
+    ///
+    /// The whole document is read, not a window of lines: whether the caret is in a code fence,
+    /// and how far a colored note runs, are only known from the top of the file.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanFormat))]
+    private async Task ApplyColorAsync(string? parameter)
+    {
+        if (!TryParseColor(parameter, out ColorKind kind, out string? name))
+        {
+            _logger.LogDebug("Ignoring unknown color command {Command}.", parameter);
+
+            return;
+        }
+
+        string what = kind == ColorKind.Text ? "Text color" : "Background color";
+
+        // "last" is the button's main part and the shortcut; any other name is a pick, and a pick
+        // becomes the color the button applies next. None is not a color, so it is not kept.
+        if (name == LastColorName)
+        {
+            name = kind == ColorKind.Text ? LastTextColor : LastFillColor;
+        }
+        else if (name is not null && IsPaletteColor(kind, name))
+        {
+            RememberColor(kind, name);
+        }
+
+        await RunEditAsync(context => _editor.ApplyColor(kind, name, context), what, EditContextScope.Document)
+            .ConfigureAwait(true);
+    }
+
+    /// <summary>The name that stands for "whichever color was picked last": <c>text:last</c>.</summary>
+    private const string LastColorName = "last";
+
+    /// <summary>
+    /// The text color the Text Color button and Ctrl+Shift+J apply, which its stripe shows.
+    /// Kept in settings, never in a document (docs/TextColor-Plan.md, D5).
+    /// </summary>
+    [ObservableProperty]
+    public partial string LastTextColor { get; set; } = AppSettings.DefaultTextColor;
+
+    /// <summary>The background color the Background Color button and Ctrl+Shift+G apply.</summary>
+    [ObservableProperty]
+    public partial string LastFillColor { get; set; } = AppSettings.DefaultFillColor;
+
+    /// <summary>The swatches, in the order the flyout and the right-click menu show them.</summary>
+    public static IReadOnlyList<string> ColorNames(ColorKind kind) =>
+        kind == ColorKind.Text ? ThemeSlots.TextColorNames : ThemeSlots.TextFillNames;
+
+    private static bool IsPaletteColor(ColorKind kind, string? name) =>
+        name is not null && ColorNames(kind).Contains(name, StringComparer.Ordinal);
+
+    private void RememberColor(ColorKind kind, string name)
+    {
+        if (kind == ColorKind.Text && name != LastTextColor)
+        {
+            LastTextColor = name;
+            _settings.Update(s => s with { LastTextColor = name });
+        }
+        else if (kind == ColorKind.Fill && name != LastFillColor)
+        {
+            LastFillColor = name;
+            _settings.Update(s => s with { LastFillColor = name });
+        }
+    }
+
+    /// <summary>
+    /// Reads <c>text:red</c> or <c>fill:none</c>. The name is not checked against the palette here;
+    /// the editor ignores one it does not know, so the palette is listed in one place.
+    /// </summary>
+    private static bool TryParseColor(string? parameter, out ColorKind kind, out string? name)
+    {
+        kind = default;
+        name = null;
+
+        if (parameter?.Split(':') is not [string kindText, string nameText] || nameText.Length == 0)
+        {
+            return false;
+        }
+
+        switch (kindText)
+        {
+            case "text":
+                kind = ColorKind.Text;
+                break;
+            case "fill":
+                kind = ColorKind.Fill;
+                break;
+            default:
+                return false;
+        }
+
+        name = nameText == "none" ? null : nameText;
+
+        return true;
+    }
+
+    /// <summary>
     /// Whether the caret or the selection reaches into a numbered list, as Renumber List itself
     /// reads one: an item line, a paragraph or nested list under an item, or a selection that
     /// starts outside a list and covers one. Format > Renumber List grays on it and the source
@@ -9158,6 +9266,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             else
             {
+                // A command that refused says why: a click that does nothing silently looks
+                // like a broken button.
+                if (result.Refusal is { } refusal)
+                {
+                    StatusText = refusal;
+                }
+
                 // Applying edits hands focus back to the editor. A command that decided to
                 // do nothing must too, or focus stays on the toolbar button that was just
                 // clicked and the next keystroke is lost.
@@ -9932,6 +10047,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(FormatDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertSnippetCommand))]
     public partial bool OutlineHasFocus { get; set; }
@@ -10932,6 +11048,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 case "copyRichText" when CopyAsRichTextCommand.CanExecute(null):
                     await CopyAsRichTextCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    break;
+
+                // The color shortcuts and swatches, which carry their color with them:
+                // "md.color.text:red".
+                case not null when command.StartsWith("md.color.", StringComparison.Ordinal):
+                    await ApplyColorCommand.ExecuteAsync(command["md.color.".Length..]).ConfigureAwait(true);
                     break;
 
                 // The Format menu's shortcuts, which Monaco owns while the editor has

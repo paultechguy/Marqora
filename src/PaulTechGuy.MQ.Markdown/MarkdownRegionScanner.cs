@@ -36,7 +36,15 @@ public static class MarkdownRegionScanner
     /// read as code and goes unchecked. That errs towards silence, which is the right direction
     /// for a spell checker: a missed squiggle is cheaper than a false one.
     /// </param>
-    public static bool[] FindProtectedLines(IReadOnlyList<string> lines, bool includeIndentedCode = false)
+    /// <param name="includeMathAndHtml">
+    /// Also protect <c>$$</c> math blocks and raw HTML blocks. Off by default, which is what every
+    /// caller saw before the color command needed it: markup written into either would show as
+    /// text, or break the block, rather than color anything.
+    /// </param>
+    public static bool[] FindProtectedLines(
+        IReadOnlyList<string> lines,
+        bool includeIndentedCode = false,
+        bool includeMathAndHtml = false)
     {
         ArgumentNullException.ThrowIfNull(lines);
 
@@ -44,6 +52,11 @@ public static class MarkdownRegionScanner
         string? fence = null;
         bool inFrontMatter = false;
         bool inIndentedCode = false;
+        bool inMath = false;
+
+        // What ends the HTML block the scan is in: null for none, empty for a blank line, or
+        // the text whose line closes it.
+        string? htmlEnd = null;
 
         // True at the top of the file, so a document opening with an indented line reads as a
         // code block, exactly as it renders.
@@ -72,6 +85,15 @@ public static class MarkdownRegionScanner
                 continue;
             }
 
+            if (fence is null && includeMathAndHtml && ScanMathAndHtml(lines[i], trimmed, previousWasBlank, ref inMath, ref htmlEnd))
+            {
+                result[i] = true;
+                inIndentedCode = false;
+                previousWasBlank = trimmed.Length == 0;
+
+                continue;
+            }
+
             if (fence is null)
             {
                 if (TryReadFence(trimmed, out string? opened))
@@ -87,6 +109,11 @@ public static class MarkdownRegionScanner
                 if (includeIndentedCode)
                 {
                     ScanIndentedCode(lines[i], trimmed, result, i, ref inIndentedCode, ref previousWasBlank);
+                }
+                else
+                {
+                    // Read only by the HTML-block rule here; the indented-code scan keeps its own.
+                    previousWasBlank = trimmed.Length == 0;
                 }
 
                 continue;
@@ -108,6 +135,156 @@ public static class MarkdownRegionScanner
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Carries the math-block and HTML-block state across one line, and says whether the line
+    /// belongs to either.
+    ///
+    /// A math block runs from a line starting <c>$$</c> to the next line holding <c>$$</c>, and a
+    /// line that opens and closes it is a block of its own. An HTML block is read as CommonMark
+    /// reads one: <c>script</c>, <c>pre</c>, <c>style</c> and <c>textarea</c> run to their closing
+    /// tag, a comment to <c>--&gt;</c>, a block-level tag such as <c>div</c> or <c>table</c> to the
+    /// next blank line, and any other tag alone on its line, after a blank line, to the next
+    /// blank line too. Indentation of four or more is code, not HTML, so it is not read here.
+    /// </summary>
+    private static bool ScanMathAndHtml(string line, string trimmed, bool previousWasBlank, ref bool inMath, ref string? htmlEnd)
+    {
+        if (inMath)
+        {
+            inMath = !trimmed.Contains("$$", StringComparison.Ordinal);
+
+            return true;
+        }
+
+        if (htmlEnd is not null)
+        {
+            bool ends = htmlEnd.Length == 0
+                ? trimmed.Length == 0
+                : line.Contains(htmlEnd, StringComparison.OrdinalIgnoreCase);
+
+            if (ends)
+            {
+                // A blank line is not part of the block it ends.
+                bool blankEnd = htmlEnd.Length == 0;
+                htmlEnd = null;
+
+                return !blankEnd;
+            }
+
+            return true;
+        }
+
+        if (trimmed.Length > 0 && IsIndented(line))
+        {
+            return false;
+        }
+
+        if (trimmed.StartsWith("$$", StringComparison.Ordinal))
+        {
+            inMath = !(trimmed.Length >= 4 && trimmed[2..].Contains("$$", StringComparison.Ordinal));
+
+            return true;
+        }
+
+        if (HtmlBlockEnd(trimmed, previousWasBlank) is not { } end)
+        {
+            return false;
+        }
+
+        // A block whose end is on its own first line is that line alone.
+        bool closedHere = end.Length > 0 && trimmed.IndexOf(end, 1, StringComparison.OrdinalIgnoreCase) > 0;
+        htmlEnd = closedHere ? null : end;
+
+        return true;
+    }
+
+    private static readonly string[] RawTextTags = ["script", "pre", "style", "textarea"];
+
+    private static readonly HashSet<string> BlockTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center",
+        "col", "colgroup", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset",
+        "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5",
+        "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link", "main", "menu",
+        "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+        "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
+    };
+
+    /// <summary>What closes the HTML block a line opens - empty for a blank line - or null when it opens none.</summary>
+    private static string? HtmlBlockEnd(string trimmed, bool previousWasBlank)
+    {
+        if (trimmed.Length < 2 || trimmed[0] != '<')
+        {
+            return null;
+        }
+
+        if (trimmed.StartsWith("<!--", StringComparison.Ordinal))
+        {
+            return "-->";
+        }
+
+        if (trimmed.StartsWith("<?", StringComparison.Ordinal))
+        {
+            return "?>";
+        }
+
+        if (trimmed.StartsWith("<![CDATA[", StringComparison.Ordinal))
+        {
+            return "]]>";
+        }
+
+        if (trimmed.Length > 2 && trimmed[1] == '!' && char.IsAsciiLetter(trimmed[2]))
+        {
+            return ">";
+        }
+
+        bool closing = trimmed[1] == '/';
+        int nameStart = closing ? 2 : 1;
+        int nameEnd = nameStart;
+
+        while (nameEnd < trimmed.Length && (char.IsAsciiLetterOrDigit(trimmed[nameEnd]) || trimmed[nameEnd] == '-'))
+        {
+            nameEnd++;
+        }
+
+        if (nameEnd == nameStart || !char.IsAsciiLetter(trimmed[nameStart]))
+        {
+            return null;
+        }
+
+        string name = trimmed[nameStart..nameEnd];
+        char after = nameEnd < trimmed.Length ? trimmed[nameEnd] : ' ';
+
+        if (!closing && RawTextTags.Contains(name, StringComparer.OrdinalIgnoreCase) && (after is ' ' or '\t' or '>'))
+        {
+            return $"</{name}>";
+        }
+
+        if (BlockTags.Contains(name)
+            && (after is ' ' or '\t' or '>' || trimmed.AsSpan(nameEnd).StartsWith("/>")))
+        {
+            return string.Empty;
+        }
+
+        // Any other tag starts a block only when it is the whole line, and it cannot interrupt
+        // a paragraph - so a line of prose that happens to open with <span> stays prose.
+        return previousWasBlank && IsWholeTag(trimmed, nameEnd, closing) ? string.Empty : null;
+    }
+
+    /// <summary>Whether the rest of a line, from the end of a tag's name, is that tag and nothing more.</summary>
+    private static bool IsWholeTag(string trimmed, int nameEnd, bool closing)
+    {
+        int close = trimmed.IndexOf('>', nameEnd);
+
+        if (close < 0 || trimmed[(close + 1)..].Trim().Length > 0)
+        {
+            return false;
+        }
+
+        string inside = trimmed[nameEnd..close];
+
+        return closing ? inside.Trim().Length == 0 : inside.Length == 0 || char.IsWhiteSpace(inside[0]) || inside == "/";
     }
 
     /// <summary>

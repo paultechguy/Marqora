@@ -136,4 +136,67 @@ public sealed class MarkdownRegionScannerTests
 
     private static bool[] Protected(string[] lines, bool indented = false) =>
         MarkdownRegionScanner.FindProtectedLines(lines, indented);
+
+    // --------------------------------------------------------- math and HTML blocks
+
+    // The color command asks for these as well (docs/TextColor-Plan.md, D6). Every case has
+    // its partner with the flag off, which is what the four older callers still see.
+
+    [Fact]
+    public void A_math_block_is_protected_only_when_asked_for()
+    {
+        string[] lines = ["before", "$$", "x + y", "$$", "after"];
+
+        Blocks(lines).ShouldBe([false, true, true, true, false]);
+        Protected(lines).ShouldBe([false, false, false, false, false]);
+    }
+
+    [Fact]
+    public void A_math_block_on_one_line_is_that_line_alone()
+    {
+        Blocks(["$$x + y$$", "after"]).ShouldBe([true, false]);
+    }
+
+    [Fact]
+    public void A_block_level_tag_protects_its_block_to_the_next_blank_line()
+    {
+        string[] lines = ["<div>", "inside", "</div>", "", "after"];
+
+        Blocks(lines).ShouldBe([true, true, true, false, false]);
+        Protected(lines).ShouldBe([false, false, false, false, false]);
+    }
+
+    [Fact]
+    public void A_comment_and_a_pre_run_to_their_own_ends_across_blank_lines()
+    {
+        Blocks(["<!--", "", "hidden", "-->", "after"]).ShouldBe([true, true, true, true, false]);
+        Blocks(["<pre>", "", "kept", "</pre>", "after"]).ShouldBe([true, true, true, true, false]);
+    }
+
+    [Fact]
+    public void A_line_of_prose_that_opens_with_an_inline_tag_is_not_an_html_block()
+    {
+        Blocks(["", "<span class=\"mq-red\">colored</span> words", "more"]).ShouldBe([false, false, false]);
+    }
+
+    [Fact]
+    public void An_inline_tag_alone_on_its_line_after_a_blank_line_is_an_html_block()
+    {
+        Blocks(["", "<span>", "inside", "</span>", "", "after"]).ShouldBe([false, true, true, true, false, false]);
+    }
+
+    [Fact]
+    public void An_inline_tag_alone_on_a_line_cannot_interrupt_a_paragraph()
+    {
+        Blocks(["prose", "<span>", "more prose"]).ShouldBe([false, false, false]);
+    }
+
+    [Fact]
+    public void Dollars_inside_a_fence_do_not_open_a_math_block()
+    {
+        Blocks(["```", "$$", "```", "after"]).ShouldBe([true, true, true, false]);
+    }
+
+    private static bool[] Blocks(string[] lines) =>
+        MarkdownRegionScanner.FindProtectedLines(lines, includeMathAndHtml: true);
 }

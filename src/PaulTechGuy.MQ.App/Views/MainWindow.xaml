@@ -1824,6 +1824,42 @@
                     </ToggleButton>
 
                     <!--
+                        Text and background color (docs/TextColor-Plan.md, D7). The main part
+                        applies the last color picked, which the stripe under the glyph shows;
+                        the arrow opens the swatches, built in MainWindow.TextColors.cs from the
+                        catalog so no color is written here.
+                    -->
+                    <SplitButton x:Name="TextColorButton"
+                                 Style="{StaticResource MqSplitButtonStyle}"
+                                 Command="{x:Bind ViewModel.ApplyColorCommand}"
+                                 CommandParameter="text:last"
+                                 ToolTipService.ToolTip="Text color (Ctrl+Shift+J)"
+                                 AutomationProperties.Name="Text color">
+                        <StackPanel Spacing="1">
+                            <FontIcon Glyph="&#xE8D3;" Style="{StaticResource MqIconStyle}" />
+                            <Rectangle x:Name="TextColorStripe" Width="16" Height="3" RadiusX="1" RadiusY="1" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <Flyout x:Name="TextColorFlyout" Placement="BottomEdgeAlignedLeft" />
+                        </SplitButton.Flyout>
+                    </SplitButton>
+
+                    <SplitButton x:Name="FillColorButton"
+                                 Style="{StaticResource MqSplitButtonStyle}"
+                                 Command="{x:Bind ViewModel.ApplyColorCommand}"
+                                 CommandParameter="fill:last"
+                                 ToolTipService.ToolTip="Background color (Ctrl+Shift+G)"
+                                 AutomationProperties.Name="Background color">
+                        <StackPanel Spacing="1">
+                            <FontIcon Glyph="&#xE7E6;" Style="{StaticResource MqIconStyle}" />
+                            <Rectangle x:Name="FillColorStripe" Width="16" Height="3" RadiusX="1" RadiusY="1" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <Flyout x:Name="FillColorFlyout" Placement="BottomEdgeAlignedLeft" />
+                        </SplitButton.Flyout>
+                    </SplitButton>
+
+                    <!--
                         Angle brackets, written rather than drawn, because this is the mark every
                         other editor puts on its inline-code button - GitHub, Slack, Notion - so a
                         reader arrives already knowing it. It reads as a short run of code, which

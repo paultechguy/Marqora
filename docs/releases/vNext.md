@@ -9,6 +9,27 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## Text and background color
+
+Words can now have a color of their own, and a background behind them, for the parts of a
+document that have to stand out. Select a phrase and pick from the two new split buttons on the
+formatting bar, after Strikethrough, or right-click in the source pane and choose **Text Color**
+or **Background Color**. There are nine text colors and seven backgrounds, and **None** takes a
+color off.
+
+- **`Ctrl+Shift+J` and `Ctrl+Shift+G`** apply the last text color and background you picked, as
+  a click on each button's main part does. Out of the box they are red and yellow, and the
+  stripe under each button shows which one is next.
+- **No selection needed.** The color goes on the word at the cursor, and inside a phrase that
+  already has one, the whole phrase changes, even across lines. Coloring part of a phrase splits
+  it, and `Ctrl+Z` undoes any of it in one step.
+- **The same in every color theme**, and tuned to read in light and dark mode, including any
+  text color on any background.
+- **They go wherever the document goes**: print, PDF, HTML, Folio, Word and Copy as Rich Text.
+- **Written into the file** as `<span class="mq-red">` and `<span class="mq-bg-yellow">`. Other
+  markdown programs show the words uncolored, so let the words carry the meaning and the color
+  only point at it.
+
 ## Fixes
 
 **Putting marqora-cli on your PATH no longer affects other programs.** The installer used to add

@@ -100,11 +100,15 @@ public sealed class AuthoringDocumentTests
         {
             json.Append(CultureInfo.InvariantCulture, $"  \"{mode}\": {{\n");
 
-            for (int i = 0; i < ThemeSlots.All.Count; i++)
-            {
-                string comma = i < ThemeSlots.All.Count - 1 ? "," : string.Empty;
+            // The shared document colors are left out: a theme does not name them, and the
+            // reader refuses one that does.
+            ThemeSlot[] named = [.. ThemeSlots.All.Where(slot => !slot.Shared)];
 
-                json.Append(CultureInfo.InvariantCulture, $"    \"{ThemeSlots.All[i].Id}\": \"#rrggbb\"{comma}\n");
+            for (int i = 0; i < named.Length; i++)
+            {
+                string comma = i < named.Length - 1 ? "," : string.Empty;
+
+                json.Append(CultureInfo.InvariantCulture, $"    \"{named[i].Id}\": \"#rrggbb\"{comma}\n");
             }
 
             json.Append(mode == "light" ? "  },\n" : "  }\n");

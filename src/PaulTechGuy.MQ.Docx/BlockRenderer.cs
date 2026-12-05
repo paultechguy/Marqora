@@ -325,7 +325,7 @@ internal sealed class BlockRenderer
             _report.Note(block.Line, ExportReport.EmbeddedHtmlLeftOut, ExportReport.Shorten(embedded));
         }
 
-        IReadOnlyList<HtmlParagraph> paragraphs = HtmlBlockText.Paragraphs(block);
+        IReadOnlyList<HtmlParagraph> paragraphs = HtmlBlockText.Paragraphs(block, _colors);
 
         if (paragraphs.Count == 0)
         {

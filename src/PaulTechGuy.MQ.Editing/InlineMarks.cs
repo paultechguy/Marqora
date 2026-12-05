@@ -34,7 +34,7 @@ internal readonly record struct InlineMark(string Marker, int OpenStart, int Clo
 /// inside opens or closes nothing, and a code span swallows whatever is between its
 /// backticks.
 /// </summary>
-internal static class InlineMarks
+internal static partial class InlineMarks
 {
     /// <summary>
     /// Every complete pair on the line, in the order the closing markers were reached —

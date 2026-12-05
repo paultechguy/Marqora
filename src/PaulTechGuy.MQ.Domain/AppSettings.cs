@@ -427,6 +427,19 @@ public sealed record AppSettings
     public string? LastWelcomeVersion { get; set; }
 
     /// <summary>
+    /// The text color the toolbar's Text Color button and Ctrl+Shift+J apply: the last one
+    /// picked. Red until one is (docs/TextColor-Plan.md, D5). Never stored in a document.
+    /// </summary>
+    public string LastTextColor { get; set; } = DefaultTextColor;
+
+    /// <summary>The background color the Background Color button and Ctrl+Shift+G apply. Yellow until one is picked.</summary>
+    public string LastFillColor { get; set; } = DefaultFillColor;
+
+    public const string DefaultTextColor = "red";
+
+    public const string DefaultFillColor = "yellow";
+
+    /// <summary>
     /// Which formatter rules are switched on. Nullable for the same reason as
     /// <see cref="OpenDocuments"/>; read it through <see cref="Formatting"/>.
     /// </summary>

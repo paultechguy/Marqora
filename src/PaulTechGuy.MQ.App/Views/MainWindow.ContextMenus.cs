@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.App.Services;
+using PaulTechGuy.MQ.App.ViewModels;
 using PaulTechGuy.MQ.Domain;
 using Windows.Foundation;
 
@@ -70,6 +71,11 @@ public sealed partial class MainWindow
     // away there anyway; graying says so before the click rather than after it. An item can be
     // in both lists, and then it needs both answers.
     private readonly List<MenuFlyoutItem> _writingItems = [];
+
+    // The Text Color and Background Color submenus. A submenu is not a MenuFlyoutItem, so it
+    // cannot join the two lists above, and graying only its items leaves a lit row that opens
+    // onto nothing but gray. It takes both answers itself: content, and a writable document.
+    private readonly List<MenuFlyoutSubItem> _colorMenus = [];
 
     /// <summary>
     /// The spelling suggestions, built once and relabeled per click.
@@ -188,6 +194,11 @@ public sealed partial class MainWindow
         foreach (MenuFlyoutItem item in _contentItems)
         {
             item.IsEnabled = ViewModel.HasContent && (writable || !_writingItems.Contains(item));
+        }
+
+        foreach (MenuFlyoutSubItem colorMenu in _colorMenus)
+        {
+            colorMenu.IsEnabled = ViewModel.HasContent && writable;
         }
 
         if (e.Pane == EditorPane.Source)
@@ -665,6 +676,11 @@ public sealed partial class MainWindow
         _insertReferenceItem.Click += (_, _) => OpenInsertReference();
         menu.Items.Add(_insertReferenceItem);
 
+        // Text and background color, a color per item and None last (docs/TextColor-Plan.md,
+        // WP-5). The way to pick a color other than the last one from the keyboard: Shift+F10.
+        menu.Items.Add(ColorMenu("Text Color", ColorKind.Text));
+        menu.Items.Add(ColorMenu("Background Color", ColorKind.Fill));
+
         var format = new MenuFlyoutItem
         {
             Text = "Format Document",
@@ -698,6 +714,32 @@ public sealed partial class MainWindow
 
         _sourceMenu = menu;
         return menu;
+
+        MenuFlyoutSubItem ColorMenu(string text, ColorKind kind)
+        {
+            var sub = new MenuFlyoutSubItem { Text = text };
+            string prefix = kind == ColorKind.Text ? "text" : "fill";
+
+            foreach (string name in MainViewModel.ColorNames(kind))
+            {
+                sub.Items.Add(ColorItem(char.ToUpperInvariant(name[0]) + name[1..], $"{prefix}:{name}"));
+            }
+
+            sub.Items.Add(new MenuFlyoutSeparator());
+            sub.Items.Add(ColorItem("None", $"{prefix}:none"));
+
+            _colorMenus.Add(sub);
+            return sub;
+        }
+
+        MenuFlyoutItem ColorItem(string text, string parameter)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+
+            item.Click += (_, _) => ViewModel.ApplyColorCommand.Execute(parameter);
+
+            return Writes(NeedsContent(item));
+        }
 
         RadioMenuFlyoutItem LayoutItem(string text, DiagramDirection direction)
         {

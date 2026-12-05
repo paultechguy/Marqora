@@ -101,6 +101,53 @@ public sealed class ThemeReaderTests
         Read(Variant("probe", t => t["diagrams"] = "stock"))
             .Problems.ShouldContain(p => p.Contains("keeps stock diagrams", StringComparison.Ordinal));
 
+    /// <summary>
+    /// A theme may not restate a shared document color: red has to be the same red in every
+    /// theme, so the value lives in text-colors.json alone.
+    /// </summary>
+    [Fact]
+    public void A_theme_naming_a_shared_color_is_reported_and_the_color_is_not_taken()
+    {
+        ThemeReadResult result = Read(Variant("probe", t => t["light"]!["text-color-red"] = "#ff0000"));
+
+        result.Problems.ShouldHaveSingleItem().ShouldContain("\"text-color-red\" is a shared document color");
+        result.Theme!.Light.TryGet("text-color-red", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_shared_colors_file_naming_a_theme_slot_is_reported()
+    {
+        JsonObject file = JsonNode.Parse(ThemeCatalog.EmbeddedSharedColors())!.AsObject();
+        file["dark"]!["link"] = "#123456";
+
+        SharedColorsReadResult result = ThemeReader.ReadShared(file.ToJsonString());
+
+        result.Problems.ShouldHaveSingleItem().ShouldContain("text-colors.dark: \"link\" is a theme's slot");
+        result.Dark.TryGet("link", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_shared_colors_file_missing_a_color_is_reported_and_keeps_the_rest()
+    {
+        JsonObject file = JsonNode.Parse(ThemeCatalog.EmbeddedSharedColors())!.AsObject();
+        file["light"]!.AsObject().Remove("text-fill-yellow");
+
+        SharedColorsReadResult result = ThemeReader.ReadShared(file.ToJsonString());
+
+        result.Problems.ShouldHaveSingleItem().ShouldContain("\"text-fill-yellow\" is missing");
+        result.Light.TryGet("text-color-red", out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_shared_colors_file_that_is_not_json_gives_empty_palettes()
+    {
+        SharedColorsReadResult result = ThemeReader.ReadShared("{ \"light\": ");
+
+        result.Problems.ShouldHaveSingleItem().ShouldContain("not valid JSON");
+        result.Light.Colors.ShouldBeEmpty();
+        result.Dark.Colors.ShouldBeEmpty();
+    }
+
     [Fact]
     public void Diagrams_may_only_be_stock() =>
         Read(Variant("probe", t => t["diagrams"] = "themed"))
@@ -119,6 +166,36 @@ public sealed class ThemeReaderTests
         catalog.Find("no-such-theme").Id.ShouldBe(ThemeCatalog.DefaultId);
         catalog.Find(null).Id.ShouldBe(ThemeCatalog.DefaultId);
         catalog.Contains("no-such-theme").ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// The shared colors reach every theme, Default included and a theme Default had to fill a
+    /// gap in as well - the fill rebuilds a palette, which is the step that would drop them.
+    /// </summary>
+    [Fact]
+    public void Every_theme_carries_the_shared_colors_Default_and_a_gap_filled_one_alike()
+    {
+        ThemeCatalog catalog = Catalog(new ThemeSource("probe", Variant("probe", t => t["light"]!.AsObject().Remove("link"))));
+
+        foreach (ColorTheme theme in new[] { catalog.Default, catalog.Find("probe") })
+        {
+            foreach (ThemeSlot slot in ThemeSlots.SharedSlots)
+            {
+                theme.Light.TryGet(slot.Id, out _).ShouldBeTrue($"{theme.Id} light {slot.Id}");
+                theme.Dark.TryGet(slot.Id, out _).ShouldBeTrue($"{theme.Id} dark {slot.Id}");
+            }
+        }
+    }
+
+    [Fact]
+    public void A_problem_in_the_shared_colors_is_logged_by_the_catalog()
+    {
+        ThemeCatalog catalog = ThemeCatalog.FromSources(
+            [new ThemeSource(ThemeCatalog.DefaultId, DefaultJson())],
+            "{ \"schema\": 1, \"light\": {}, \"dark\": {} }");
+
+        catalog.Problems.ShouldContain(p => p.Contains("\"text-color-red\" is missing", StringComparison.Ordinal));
+        catalog.Default.Light.TryGet("heading-1", out _).ShouldBeTrue();
     }
 
     [Fact]

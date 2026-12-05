@@ -194,7 +194,8 @@ public sealed class ShippedThemeTests
     /// Default, frozen. It is today's preview flattened to opaque hex, with the nine colors that
     /// fell short of AA darkened on purpose, and a stray edit to it changes every unthemed
     /// document Marqora shows. Changing it deliberately means updating the hash below - the
-    /// failure message carries the new one.
+    /// failure message carries the new one. The shared document colors are left out: they are
+    /// not Default's, and SharedColorsTests holds them to their own file.
     /// </summary>
     [Fact]
     public void Default_has_not_changed_by_accident()
@@ -204,7 +205,7 @@ public sealed class ShippedThemeTests
 
         foreach (PaletteMode mode in new[] { PaletteMode.Light, PaletteMode.Dark })
         {
-            foreach (ThemeSlot slot in ThemeSlots.All)
+            foreach (ThemeSlot slot in ThemeSlots.All.Where(s => !s.Shared))
             {
                 if (theme.PaletteFor(mode).TryGet(slot.Id, out string hex))
                 {

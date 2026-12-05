@@ -1148,6 +1148,83 @@ a.mq-blocked-media {
 .mq-preview mark { background: var(--mq-theme-mark-fill); color: inherit; border-radius: 3px; padding: 0 0.15em; }
 
 /*
+  The colors an author gave their own text and the background behind it:
+  <span class="mq-red"> and <span class="mq-bg-yellow">, or both classes on one span. The
+  values are the shared document colors (Shared/text-colors.json), the same in every theme, and
+  each is a --mq-theme- variable like any theme color, so dark mode, print and every export get
+  the right palette without a rule of their own. docs/TextColor-Plan.md has the whole account.
+
+  One rule per color, so the tests can find each one and its variable (SharedColorsTests). The
+  backgrounds come first and the text colors after: on a span carrying both, the two rules are
+  equally specific and the text color, written later, wins over the body color set below.
+*/
+.mq-preview .mq-bg-red { background-color: var(--mq-theme-text-fill-red); }
+.mq-preview .mq-bg-orange { background-color: var(--mq-theme-text-fill-orange); }
+.mq-preview .mq-bg-yellow { background-color: var(--mq-theme-text-fill-yellow); }
+.mq-preview .mq-bg-green { background-color: var(--mq-theme-text-fill-green); }
+.mq-preview .mq-bg-blue { background-color: var(--mq-theme-text-fill-blue); }
+.mq-preview .mq-bg-purple { background-color: var(--mq-theme-text-fill-purple); }
+.mq-preview .mq-bg-gray { background-color: var(--mq-theme-text-fill-gray); }
+
+/*
+  A background is drawn like a ==highlight==, and the text on it is the body color.
+
+  Not the theme's colors: a theme's link, italic and heading colors sit close to their contrast
+  bar on the plain page already, and no set of backgrounds distinct enough to tell apart leaves
+  all of them readable. The body color reads on every background in both modes, which the tests
+  hold it to; a text color added to the same span wins, and reads on every background too.
+*/
+.mq-preview :is(.mq-bg-red, .mq-bg-orange, .mq-bg-yellow, .mq-bg-green, .mq-bg-blue, .mq-bg-purple, .mq-bg-gray) {
+  color: var(--mq-text);
+  border-radius: 3px;
+  padding: 0 0.15em;
+}
+
+.mq-preview .mq-red { color: var(--mq-theme-text-color-red); }
+.mq-preview .mq-orange { color: var(--mq-theme-text-color-orange); }
+.mq-preview .mq-green { color: var(--mq-theme-text-color-green); }
+.mq-preview .mq-teal { color: var(--mq-theme-text-color-teal); }
+.mq-preview .mq-blue { color: var(--mq-theme-text-color-blue); }
+.mq-preview .mq-purple { color: var(--mq-theme-text-color-purple); }
+.mq-preview .mq-pink { color: var(--mq-theme-text-color-pink); }
+.mq-preview .mq-brown { color: var(--mq-theme-text-color-brown); }
+.mq-preview .mq-gray { color: var(--mq-theme-text-color-gray); }
+
+/*
+  Bold and italic inside a colored span take its color, as they do inside raw HTML that brings
+  its own (the [style] rule further up). Inline code does not: its text is read on its own fill,
+  and that pair is the theme's, already tested.
+*/
+.mq-preview :is(.mq-red, .mq-orange, .mq-green, .mq-teal, .mq-blue, .mq-purple, .mq-pink, .mq-brown, .mq-gray,
+  .mq-bg-red, .mq-bg-orange, .mq-bg-yellow, .mq-bg-green, .mq-bg-blue, .mq-bg-purple, .mq-bg-gray) :is(strong, em) {
+  color: inherit;
+}
+
+/*
+  On a background, a link and a footnote number take the body color too, for the reason above;
+  the link keeps its underline, so it still reads as one. In a text-colored span a link keeps the
+  link color: one that changed color would stop looking like a link. The a.footnote-ref in the
+  list is there for its weight - it lifts this rule over the one that colors footnote numbers.
+*/
+.mq-preview :is(.mq-bg-red, .mq-bg-orange, .mq-bg-yellow, .mq-bg-green, .mq-bg-blue, .mq-bg-purple, .mq-bg-gray) :is(a, a.footnote-ref) {
+  color: inherit;
+}
+
+/*
+  A text color and a ==highlight== do not meet. On some themes' dark highlights a text color
+  would read at about 2.5:1, so either way round the highlighted words keep the body color: a
+  text color inside a highlight is dropped, and a highlight inside colored text goes back to the
+  body color. A palette background is the way to color a highlighted phrase.
+*/
+.mq-preview mark :is(.mq-red, .mq-orange, .mq-green, .mq-teal, .mq-blue, .mq-purple, .mq-pink, .mq-brown, .mq-gray) {
+  color: inherit;
+}
+
+.mq-preview :is(.mq-red, .mq-orange, .mq-green, .mq-teal, .mq-blue, .mq-purple, .mq-pink, .mq-brown, .mq-gray) mark {
+  color: var(--mq-text);
+}
+
+/*
   A reviewer's comment on a passage, while a review is on (see applyCommentMarks in app.js).
 
   Teal rather than the ==mark== yellow above, so a highlight the author wrote and one a reviewer

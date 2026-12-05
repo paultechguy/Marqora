@@ -62,6 +62,15 @@ through mermaid's `base` theme. Default alone says `"diagrams": "stock"` instead
 mermaid's own light and dark themes and leaves the diagram slots out. A diagram that names a
 mermaid theme of its own is always left as written.
 
+**Shared document colors are not yours to set.** The colors an author gives their own text
+(`<span class="mq-red">`) and its background (`<span class="mq-bg-yellow">`) are the same in
+every theme, so a word marked red stays red whichever theme is on. They live in one file,
+`src/PaulTechGuy.MQ.Themes/Shared/text-colors.json`, and the catalog adds them to every theme
+as it loads. A theme file does not name them, and one that does is reported. They do touch your
+theme in one place: every shared text color is tested at 4.5:1 against your quote, table and
+callout fills, in both modes. A fill pale enough for body text almost always clears it; if a
+new theme fails there, it is the fill that moves, not the shared color.
+
 **Beware pure black and white, and gray where a color belongs.** A text slot that comes out
 `#000000` or `#ffffff` passes every contrast check while throwing away the theme's hue, and
 so does a gray where a color should be. Both are almost always a sign that something pushed
@@ -145,6 +154,22 @@ changing the slot list.
 | `diagram-line` | Diagrams | Diagram lines and arrows. | — | — |
 | `diagram-note` | Diagrams | Diagram note fill. | — | — |
 | `diagram-note-text` | Diagrams | Text in a diagram note. | `diagram-note` | 4.5:1 |
+| `text-color-red` | Shared document colors | Shared, not set by a theme: text an author colored red (mq-red). | the page | 4.5:1 |
+| `text-color-orange` | Shared document colors | Shared, not set by a theme: text an author colored orange (mq-orange). | the page | 4.5:1 |
+| `text-color-green` | Shared document colors | Shared, not set by a theme: text an author colored green (mq-green). | the page | 4.5:1 |
+| `text-color-teal` | Shared document colors | Shared, not set by a theme: text an author colored teal (mq-teal). | the page | 4.5:1 |
+| `text-color-blue` | Shared document colors | Shared, not set by a theme: text an author colored blue (mq-blue). | the page | 4.5:1 |
+| `text-color-purple` | Shared document colors | Shared, not set by a theme: text an author colored purple (mq-purple). | the page | 4.5:1 |
+| `text-color-pink` | Shared document colors | Shared, not set by a theme: text an author colored pink (mq-pink). | the page | 4.5:1 |
+| `text-color-brown` | Shared document colors | Shared, not set by a theme: text an author colored brown (mq-brown). | the page | 4.5:1 |
+| `text-color-gray` | Shared document colors | Shared, not set by a theme: text an author colored gray (mq-gray). | the page | 4.5:1 |
+| `text-fill-red` | Shared document colors | Shared, not set by a theme: behind text an author gave a red background (mq-bg-red). | body text, on this fill | 4.5:1 |
+| `text-fill-orange` | Shared document colors | Shared, not set by a theme: behind text an author gave a orange background (mq-bg-orange). | body text, on this fill | 4.5:1 |
+| `text-fill-yellow` | Shared document colors | Shared, not set by a theme: behind text an author gave a yellow background (mq-bg-yellow). | body text, on this fill | 4.5:1 |
+| `text-fill-green` | Shared document colors | Shared, not set by a theme: behind text an author gave a green background (mq-bg-green). | body text, on this fill | 4.5:1 |
+| `text-fill-blue` | Shared document colors | Shared, not set by a theme: behind text an author gave a blue background (mq-bg-blue). | body text, on this fill | 4.5:1 |
+| `text-fill-purple` | Shared document colors | Shared, not set by a theme: behind text an author gave a purple background (mq-bg-purple). | body text, on this fill | 4.5:1 |
+| `text-fill-gray` | Shared document colors | Shared, not set by a theme: behind text an author gave a gray background (mq-bg-gray). | body text, on this fill | 4.5:1 |
 <!-- slot-table:end -->
 
 ## Drafting a theme with an AI
