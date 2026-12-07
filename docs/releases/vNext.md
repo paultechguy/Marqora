@@ -9,4 +9,13 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## Name the document on its title page and header
+
+Export to Word, Export to PDF and Print now have a **Document name** box. Whatever it says is
+what the title page, the running header and the file's Title property carry, so a printout no
+longer has to be headed "notes.md". It starts with the front matter's `title:` when there is
+one, and otherwise the file name without its extension. Change it for one export and the next
+starts fresh. Export stays grayed out while the box is empty, longer than 80 characters, or
+holding something that would not print, such as a tab, a hidden character or an emoji.
+
 ## Fixes

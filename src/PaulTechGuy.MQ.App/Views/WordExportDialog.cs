@@ -30,7 +30,7 @@ internal sealed class WordExportDialog : ContentDialog
     private readonly ComboBox _margin;
     private readonly LayoutFields _layout;
 
-    public WordExportDialog(string documentName, DocxExportSetup current, ExportLayout layout)
+    public WordExportDialog(string documentName, string suggestedTitle, DocxExportSetup current, ExportLayout layout)
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(layout);
@@ -47,7 +47,11 @@ internal sealed class WordExportDialog : ContentDialog
         // says one inch on two sides at least as readily as it says two inches at the sides.
         _margin = DialogFields.Combo(PageMargins.Labels, (int)current.Margin);
 
-        _layout = new LayoutFields(layout);
+        _layout = new LayoutFields(layout, suggestedTitle);
+
+        // Export stays gray while the Document name box holds nothing usable.
+        IsPrimaryButtonEnabled = _layout.IsValid;
+        _layout.ValidityChanged += (_, _) => IsPrimaryButtonEnabled = _layout.IsValid;
 
         Content = BuildContent(documentName);
     }
@@ -60,7 +64,8 @@ internal sealed class WordExportDialog : ContentDialog
             Orientation = (PageOrientation)Math.Max(0, _orientation.SelectedIndex),
             Margin = (PageMargin)Math.Max(0, _margin.SelectedIndex),
         },
-        _layout.Layout);
+        _layout.Layout,
+        _layout.ChosenTitle);
 
     /// <summary>
     /// Two columns (<see cref="DialogFields.TwoColumns"/>), the same shape as Print and Export
@@ -83,13 +88,15 @@ internal sealed class WordExportDialog : ContentDialog
 
         StackPanel content = DialogFields.Column();
 
+        content.Children.Add(_layout.NameField);
         content.Children.Add(DialogFields.Group(_layout.Boxes));
 
         content.Children.Add(new TextBlock
         {
             Text = "Word builds the contents when you open the file and it offers to update "
-                + "fields. The title page is read from the front matter. These three "
-                + "choices are shared with Export to PDF.",
+                + "fields. The title page and header carry the document name; the rest of "
+                + "the title page is read from the front matter. The three boxes "
+                + "are shared with Export to PDF.",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Opacity = 0.7,

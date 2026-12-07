@@ -24,10 +24,12 @@ public interface IPrintDialogService
     /// a machine with no printer installed: the dialog says so and offers only Cancel.
     ///
     /// For a document, so the dialog shows the cover, contents and header boxes both export
-    /// dialogs show, opened on <paramref name="layout"/> and answered with the job.
+    /// dialogs show, opened on <paramref name="layout"/>, and the same Document name box,
+    /// opened on <paramref name="suggestedTitle"/>. Answered with the job.
     /// </summary>
     Task<ExportChoice<PrintJob>?> PickPrinterAsync(
         PdfPageSetup defaults,
         ExportLayout layout,
+        string suggestedTitle,
         CancellationToken cancellationToken = default);
 }

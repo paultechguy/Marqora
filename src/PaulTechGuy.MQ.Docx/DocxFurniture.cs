@@ -112,9 +112,9 @@ internal static class DocxFurniture
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(front);
 
-        // The title always has an answer - the document's own name, when the front matter
-        // offers nothing.
-        body.AppendChild(Line(StyleIds.Title, front.Title ?? title, before: usableHeightTwips / 3));
+        // The title is the name the caller settled on - the front matter's, the file's, or what
+        // the user typed in the export dialog. It always has an answer.
+        body.AppendChild(Line(StyleIds.Title, title, before: usableHeightTwips / 3));
 
         if (front.Subject is { Length: > 0 } subject)
         {

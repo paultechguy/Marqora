@@ -167,7 +167,7 @@ public sealed class DocxExporter : IDocxExporter
             FrontMatter front = FrontMatter.Read(document);
 
             (string? headerId, string? footerId) =
-                DocxFurniture.WriteHeaderAndFooter(main, front.Title ?? title, setup, layout);
+                DocxFurniture.WriteHeaderAndFooter(main, title, setup, layout);
 
             // Three sections where there is content for three. Each break is the section's
             // properties riding in the paragraph mark that closes it; the last section's ride
@@ -215,9 +215,10 @@ public sealed class DocxExporter : IDocxExporter
                 footerId,
                 NumberFormatValues.Decimal));
 
-            // What Explorer, SharePoint and Word's own Info pane show about the file. The
-            // front matter is the author telling us; the display name is the fallback.
-            file.PackageProperties.Title = front.Title ?? title;
+            // What Explorer, SharePoint and Word's own Info pane show about the file. The title is
+            // the name the caller settled on: the front matter's, the file's, or what the user
+            // typed in the export dialog's Document name box.
+            file.PackageProperties.Title = title;
             file.PackageProperties.Creator = front.Author ?? "Marqora";
             file.PackageProperties.Subject = front.Subject;
             file.PackageProperties.Keywords = front.Keywords;

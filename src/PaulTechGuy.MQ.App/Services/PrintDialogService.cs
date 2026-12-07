@@ -22,6 +22,7 @@ public sealed class PrintDialogService(WindowContext window, ILogger<PrintDialog
     public async Task<ExportChoice<PrintJob>?> PickPrinterAsync(
         PdfPageSetup defaults,
         ExportLayout layout,
+        string suggestedTitle,
         CancellationToken cancellationToken = default)
     {
         if (window.Root is null)
@@ -32,7 +33,7 @@ public sealed class PrintDialogService(WindowContext window, ILogger<PrintDialog
 
         try
         {
-            ExportChoice<PrintJob>? choice = await PrintDialog.ShowAsync(window.Root, defaults, layout);
+            ExportChoice<PrintJob>? choice = await PrintDialog.ShowAsync(window.Root, defaults, layout, suggestedTitle);
 
             logger.LogInformation(
                 "Print dialog returned {Result}.",

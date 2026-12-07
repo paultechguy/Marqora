@@ -8478,7 +8478,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (await _exportDialogs
-                .RequestDocxSetupAsync(document.DisplayName, _settings.Current.DocxDefaults, _settings.Current.LayoutDefaults)
+                .RequestDocxSetupAsync(document.DisplayName, SuggestedTitleOf(document), _settings.Current.DocxDefaults, _settings.Current.LayoutDefaults)
                 .ConfigureAwait(true) is not { } choice)
         {
             return;
@@ -8507,7 +8507,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             StatusText = "Exporting Word document...";
 
             string markdown = document.Text;
-            string title = document.DisplayName;
+            // The name from the dialog's Document name box: the title page, header and Title
+            // property carry it, whatever the front matter says.
+            string title = choice.DocumentTitle;
 
             // Drawn by a browser of its own rather than the preview, so what the preview is
             // doing - re-rendering, showing another tab - has no part in the file (CLI-ARC-07).
@@ -8542,7 +8544,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _exportReports.Show(
                 new ExportIssueReport
                 {
-                    DocumentName = title,
+                    DocumentName = document.DisplayName,
                     ExportedText = new Dictionary<Guid, string> { [document.Id] = markdown },
                     OutputPath = path,
                     Outcome = "Word document exported",
@@ -8582,7 +8584,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (await _exportDialogs
-                .RequestPdfSetupAsync(document.DisplayName, _settings.Current.PdfDefaults, _settings.Current.LayoutDefaults)
+                .RequestPdfSetupAsync(document.DisplayName, SuggestedTitleOf(document), _settings.Current.PdfDefaults, _settings.Current.LayoutDefaults)
                 .ConfigureAwait(true) is not { } choice)
         {
             return;
@@ -8615,7 +8617,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ExportOutcome outcome = await _pdfJob
                 .RunAsync(
                     _documentRenderer,
-                    new PdfExportRequest(RenderRequestFor(document), path, PrintTitleOf(document), setup, FurnitureFor(document)))
+                    new PdfExportRequest(RenderRequestFor(document), path, choice.DocumentTitle, setup, FurnitureFor(document, choice.DocumentTitle)))
                 .ConfigureAwait(true);
 
             AnnounceExport(path);
@@ -8638,7 +8640,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _exportReports.Show(
                     new ExportIssueReport
                     {
-                        DocumentName = PrintTitleOf(document),
+                        DocumentName = choice.DocumentTitle,
                         ExportedText = new Dictionary<Guid, string> { [document.Id] = markdown },
                         OutputPath = path,
                         Outcome = "PDF exported",
@@ -8689,7 +8691,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PdfPageSetup setup = _settings.Current.PdfDefaults;
 
         if (await _printDialogs
-                .PickPrinterAsync(setup, _settings.Current.LayoutDefaults)
+                .PickPrinterAsync(setup, _settings.Current.LayoutDefaults, SuggestedTitleOf(document))
                 .ConfigureAwait(true) is not { } choice)
         {
             return;
@@ -8710,7 +8712,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             StatusText = $"Printing to {job.PrinterName}...";
 
             PrintEngine engine = await _host
-                .PrintAsync(job, PrintTitleOf(document), FurnitureFor(document))
+                .PrintAsync(job, choice.DocumentTitle, FurnitureFor(document, choice.DocumentTitle))
                 .ConfigureAwait(true);
 
             StatusText = $"Sent to {job.PrinterName}";
@@ -8740,16 +8742,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? Path.GetFileNameWithoutExtension(path) + extension
             : "Untitled" + extension;
 
-    /// <summary>What a PDF or a print job calls itself; marqora-cli asks the same place.</summary>
-    private static string PrintTitleOf(MarkdownDocument document) =>
-        PaperFurnitureFor.Title(document.Text, document.DisplayName);
+    /// <summary>
+    /// What the Document name box in Export to Word, Export to PDF and Print starts with: the
+    /// front matter's title, or the file name without its extension. What the user leaves in
+    /// the box is what the file or print job calls itself.
+    /// </summary>
+    private static string SuggestedTitleOf(MarkdownDocument document) =>
+        PaperFurnitureFor.SuggestedTitle(document.Text, document.DisplayName);
 
     /// <summary>
     /// The paper furniture for a document: the shared <see cref="ExportLayout"/>, as last saved,
-    /// resolved against this document and its own numbering.
+    /// resolved against this document and its own numbering, with the cover carrying
+    /// <paramref name="title"/> - the name from the dialog's Document name box.
     /// </summary>
-    private PaperFurniture FurnitureFor(MarkdownDocument document) =>
-        PaperFurnitureFor.Document(document.Text, document.DisplayName, _settings.Current.LayoutDefaults, NumberingFor(document.Id));
+    private PaperFurniture FurnitureFor(MarkdownDocument document, string title) =>
+        PaperFurnitureFor.Document(document.Text, title, _settings.Current.LayoutDefaults, NumberingFor(document.Id));
 
     /// <summary>
     /// Puts an export on the status line, and stops there. What was written is deliberately

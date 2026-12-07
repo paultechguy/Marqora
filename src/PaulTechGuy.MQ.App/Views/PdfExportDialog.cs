@@ -34,14 +34,15 @@ internal sealed class PdfExportDialog : ContentDialog
 
     /// <param name="layout">
     /// The shared layout boxes to show, or null for a page that has none to offer - a diagram
-    /// popped out on its own has no cover, contents or running header.
+    /// popped out on its own has no cover, contents or running header, and so no Document name
+    /// box either.
     /// </param>
-    public PdfExportDialog(string documentName, PdfPageSetup current, ExportLayout? layout)
+    public PdfExportDialog(string documentName, string suggestedTitle, PdfPageSetup current, ExportLayout? layout)
     {
         ArgumentNullException.ThrowIfNull(current);
 
         _current = current;
-        _layout = layout is null ? null : new LayoutFields(layout);
+        _layout = layout is null ? null : new LayoutFields(layout, suggestedTitle);
 
         Title = "Export to PDF";
         PrimaryButtonText = "Export";
@@ -62,12 +63,19 @@ internal sealed class PdfExportDialog : ContentDialog
         };
 
         Content = BuildContent(documentName);
+
+        // Export stays gray while the Document name box holds nothing usable.
+        if (_layout is { } fields)
+        {
+            IsPrimaryButtonEnabled = fields.IsValid;
+            fields.ValidityChanged += (_, _) => IsPrimaryButtonEnabled = fields.IsValid;
+        }
     }
 
     /// <summary>What the user chose. Only meaningful when the dialog returned Primary.</summary>
-    public ExportChoice<PdfPageSetup> Choice => new(
-        Setup,
-        _layout?.Layout ?? throw new InvalidOperationException("This dialog was opened without the layout boxes."));
+    public ExportChoice<PdfPageSetup> Choice => _layout is { } fields
+        ? new(Setup, fields.Layout, fields.ChosenTitle)
+        : throw new InvalidOperationException("This dialog was opened without the layout boxes.");
 
     /// <summary>The page setup the user chose.</summary>
     public PdfPageSetup Setup => _current with
@@ -99,6 +107,11 @@ internal sealed class PdfExportDialog : ContentDialog
 
         StackPanel content = DialogFields.Column();
 
+        if (_layout is not null)
+        {
+            content.Children.Add(_layout.NameField);
+        }
+
         // The shading box with the layout boxes, one group: all four say what goes on the page.
         content.Children.Add(DialogFields.Group([_backgrounds, .. _layout?.Boxes ?? []]));
 
@@ -108,7 +121,8 @@ internal sealed class PdfExportDialog : ContentDialog
                 + "print without their gray or colored fill, and the text prints as before."
                 + (_layout is null
                     ? string.Empty
-                    : " The header, contents and title page are shared with Export to Word."),
+                    : " The title page and header carry the document name. The header, contents "
+                        + "and title page boxes are shared with Export to Word."),
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Opacity = 0.7,

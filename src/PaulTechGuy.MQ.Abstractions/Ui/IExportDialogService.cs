@@ -6,10 +6,12 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Abstractions.Ui;
 
 /// <summary>
-/// What an export dialog was answered with: the export's own page setup, and the cover,
-/// contents and header boxes both exports share.
+/// What an export dialog was answered with: the export's own page setup, the cover,
+/// contents and header boxes both exports share, and the name the cover and header carry -
+/// what the user left in the Document name box, already trimmed and checked by
+/// <see cref="DocumentTitle"/>. It is not saved: each export starts again from the document.
 /// </summary>
-public sealed record ExportChoice<TSetup>(TSetup Setup, ExportLayout Layout);
+public sealed record ExportChoice<TSetup>(TSetup Setup, ExportLayout Layout, string DocumentTitle);
 
 /// <summary>
 /// Asks the user how an exported document should be laid out.
@@ -29,8 +31,10 @@ public interface IExportDialogService
     /// one record of it rather than two that can disagree.
     /// </param>
     /// <param name="layout">The shared layout saved in preferences, for the same reason.</param>
+    /// <param name="suggestedTitle">What the Document name box starts with; see <see cref="ExportChoice{TSetup}"/>.</param>
     Task<ExportChoice<PdfPageSetup>?> RequestPdfSetupAsync(
         string documentName,
+        string suggestedTitle,
         PdfPageSetup current,
         ExportLayout layout,
         CancellationToken cancellationToken = default);
@@ -44,8 +48,10 @@ public interface IExportDialogService
     /// record of it.
     /// </param>
     /// <param name="layout">The shared layout saved in preferences - the same one the PDF dialog opens on.</param>
+    /// <param name="suggestedTitle">What the Document name box starts with, as for the PDF dialog.</param>
     Task<ExportChoice<DocxExportSetup>?> RequestDocxSetupAsync(
         string documentName,
+        string suggestedTitle,
         DocxExportSetup current,
         ExportLayout layout,
         CancellationToken cancellationToken = default);

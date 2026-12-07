@@ -15,6 +15,7 @@ public sealed class ExportDialogService(WindowContext window, ILogger<ExportDial
 {
     public async Task<ExportChoice<DocxExportSetup>?> RequestDocxSetupAsync(
         string documentName,
+        string suggestedTitle,
         DocxExportSetup current,
         ExportLayout layout,
         CancellationToken cancellationToken = default)
@@ -27,7 +28,7 @@ public sealed class ExportDialogService(WindowContext window, ILogger<ExportDial
 
         try
         {
-            var dialog = new WordExportDialog(documentName, current, layout).AnchorTo(window.Root);
+            var dialog = new WordExportDialog(documentName, suggestedTitle, current, layout).AnchorTo(window.Root);
 
             return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog.Choice : null;
         }
@@ -40,6 +41,7 @@ public sealed class ExportDialogService(WindowContext window, ILogger<ExportDial
 
     public async Task<ExportChoice<PdfPageSetup>?> RequestPdfSetupAsync(
         string documentName,
+        string suggestedTitle,
         PdfPageSetup current,
         ExportLayout layout,
         CancellationToken cancellationToken = default)
@@ -52,7 +54,7 @@ public sealed class ExportDialogService(WindowContext window, ILogger<ExportDial
 
         try
         {
-            var dialog = new PdfExportDialog(documentName, current, layout).AnchorTo(window.Root);
+            var dialog = new PdfExportDialog(documentName, suggestedTitle, current, layout).AnchorTo(window.Root);
 
             return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog.Choice : null;
         }
