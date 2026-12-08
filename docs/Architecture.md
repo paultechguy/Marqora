@@ -317,7 +317,7 @@ screen still had its last lines below the fold when the source ran out. Carrying
 cushion across in proportion fixed nothing that showed, because the cushion is small: the
 preview's scroll bar stopped well short of its bottom, and that looked like a bug.
 
-So over each pane's last screenful of scroll, `endPull` slides the reading line's placement
+So over each pane's last screenful of scroll, `endPull` slides the other pane's placement
 toward the other pane's bottom, reaching it when this pane reaches its own. Both scroll bars
 finish together, whichever pane is wheeled, and at the bottom the preview shows its last lines
 with its padding below. It is spread over a screenful rather than spent in the cushion, so the
@@ -325,11 +325,13 @@ preview never leaps through its padding on the wheel's last notch, and it is wei
 the source scrolls - wheeling the cushion below a document that fits its pane must not drag the
 other pane along, because there the caret is the anchor and it has not moved.
 
-It moves the reading line and never the caret. An earlier design eased the whole preview toward
-its end over the editor's last screenful; with a source much taller than its preview that
-screenful covered the last fifty lines of the document, and the easing pulled the block being
-edited off the top of the preview. With the caret on screen it still decides, and there the two
-scroll bars may stop at different places.
+It pulls the caret's placement as well as the reading line's: pulling the reading line alone left
+the usual case, a caret on screen after clicking into the text, lined up on the caret, with the
+preview's last lines still out of sight. But while the caret has a say, pullToBottom stops
+where the caret's line would go above the top of the pane, less a tenth of it. An earlier design
+eased the whole preview toward its end with no such limit; with a source much taller than its
+preview over the last screenful, that pulled the block being edited off the top of the preview.
+Near the end of a document the caret is near the bottom of the pane, so the limit seldom binds.
 
 `scrollBeyondLastLine` is off, and the cushion is `padding.bottom` instead. Monaco's own version
 of the option is a whole viewport of blank: the last line can be scrolled to the top of the

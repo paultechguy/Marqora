@@ -1172,9 +1172,8 @@
     return height > 0 ? clamp(scrollTop / height, 0, READING_FRACTION) : 0;
   }
 
-  // How much say the caret has, from its line's height as a fraction of its pane.
   /*
-    How far the reading line has handed over to the other pane's bottom, 0 to 1, from where
+    How far a pane's placement has handed over to the other pane's bottom, 0 to 1, from where
     this pane is in its last screenful of scroll.
 
     The end's version of what readingFraction does at the start. Lined up a third of the way
@@ -1182,8 +1181,8 @@
     lines below the fold when the source ran out. And the two panes keep very different blanks
     below the last line - a five-line cushion in the source against 60vh of padding in the
     preview - so even with the end of the document in both, the preview's scroll bar stopped
-    well short of the bottom, which looked like a bug. So over the last screenful, the reading
-    line's placement slides toward the other pane's bottom, reaching it exactly when this pane
+    well short of the bottom, which looked like a bug. So over the last screenful, the other
+    pane's placement slides toward its bottom, reaching it exactly when this pane
     reaches its own: both scroll bars finish together, whichever pane is scrolled.
 
     Spread over a screenful rather than spent in the source's cushion alone, so the preview
@@ -1200,6 +1199,34 @@
     return span > 0 ? weight * clamp(1 - (max - scrollTop) / span, 0, 1) : 0;
   }
 
+  /*
+    Moves a pane's placement toward its bottom by endPull's share, so the two scroll bars
+    finish together.
+
+    The caret is pulled as well as the reading line. Pulling only the reading line left the
+    case where the caret was on screen - the usual one, after clicking into the text - lined
+    up on the caret alone, and a preview that ran taller than its source below the caret still
+    had its last lines out of sight with the source at its bottom.
+
+    The one limit: while the caret has a say, the pull stops where the caret's line would go
+    above the top of the pane, less a margin. An earlier design eased the whole preview toward
+    its end and, with a source much taller than its preview over the last screenful, pulled the
+    block being edited off the top. Near the end of a document the caret is near the bottom of
+    the pane, so the limit seldom binds, and when it does the caret is what the reader is
+    looking at.
+  */
+  var CARET_KEEP_IN_VIEW = 0.1;
+
+  function pullToBottom(target, max, pull, caretTop, caretSay, height) {
+    var pulled = target + (max - target) * pull;
+
+    if (caretSay > 0 && pulled > target) {
+      pulled = Math.max(target, Math.min(pulled, caretTop - CARET_KEEP_IN_VIEW * height));
+    }
+
+    return pulled;
+  }
+
   // How much the source scrolls, as a fraction of its pane: endPull's weight.
   function sourceScrollWeight() {
     var editor = state.editor;
@@ -1208,6 +1235,7 @@
     return height > 0 ? clamp(editorEndScrollTop() / height, 0, 1) : 1;
   }
 
+  // How much say the caret has, from its line's height as a fraction of its pane.
   function caretWeight(fraction) {
     if (fraction < 0) { return clamp(1 + fraction / CARET_HANDOFF, 0, 1); }
     if (fraction > 1) { return clamp(1 - (fraction - 1) / CARET_HANDOFF, 0, 1); }
@@ -1264,10 +1292,9 @@
     right answer for each, because a line does not change when a pane does, and neither does a
     fraction of the pane.
 
-    At the end of the document the reading line hands over to the preview's bottom (endPull),
-    so the two scroll bars finish together. The caret is not pulled: the preview's 60vh of
-    bottom padding lets its last block rise to wherever the caret is, so the two stay level
-    while typing at the end, and there the scroll bars may not agree.
+    At the end of the document the placement hands over to the preview's bottom (endPull), so
+    the two scroll bars finish together, with the caret on screen or not. See pullToBottom for
+    the one limit, which keeps the caret's line in view.
   */
   function placePreviewFromSource(placement) {
     if (placement === null) { scrollPreviewToLine(0); return; }
@@ -1278,9 +1305,11 @@
     var height = els.previewPane.clientHeight;
     var atCaret = interpolate(map, placement.caretLine, 'line', 'top') - placement.caretFraction * height;
     var atReading = interpolate(map, placement.readingLine, 'line', 'top') - placement.readingFraction * height;
-    atReading += (previewMaxScrollTop() - atReading) * placement.endPull;
+    var target = atReading + (atCaret - atReading) * placement.weight;
 
-    setPreviewScrollTop(atReading + (atCaret - atReading) * placement.weight);
+    setPreviewScrollTop(pullToBottom(
+      target, previewMaxScrollTop(), placement.endPull,
+      interpolate(map, placement.caretLine, 'line', 'top'), placement.weight, height));
   }
 
   function syncEditorToPreview() {
@@ -1335,8 +1364,9 @@
 
     // The mirror of placePreviewFromSource: the preview's last screenful walks the source to
     // its own bottom, so the two finish together from this side too.
-    atReading += (editorMaxScrollTop() - atReading) * placement.endPull;
-    var target = atReading + (atCaret - atReading) * placement.weight;
+    var target = pullToBottom(
+      atReading + (atCaret - atReading) * placement.weight, editorMaxScrollTop(), placement.endPull,
+      editorOffsetOf(placement.caretLine), placement.weight, height);
 
     // Where the editor was sent, clamped as Monaco will clamp it, so its scroll handler can
     // tell the echo from a wheel. See missedSourceScroll.
@@ -5047,7 +5077,16 @@
       // for the whole app rather than three, and one place that decides how they look.
       // See wirePaneContextMenus below.
       contextmenu: false,
-      scrollbar: { verticalScrollbarSize: 12, horizontalScrollbarSize: 12, useShadows: false }
+      // The vertical thumb always shows, as the preview's does: Monaco's default fades it
+      // out when the pointer leaves, and the two panes side by side then looked as if one of
+      // them had lost its place. The horizontal bar keeps the default; it only appears with
+      // word wrap off.
+      scrollbar: {
+        vertical: 'visible',
+        verticalScrollbarSize: 12,
+        horizontalScrollbarSize: 12,
+        useShadows: false
+      }
     });
 
 
