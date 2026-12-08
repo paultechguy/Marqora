@@ -20,6 +20,10 @@ holding something that would not print, such as a tab, a hidden character or an 
 
 ## Fixes
 
+**Emoji stay out of the contents page.** A PDF or printout's table of contents now lists a
+heading without its emoji, so "🚀 Launch plan" is listed as "Launch plan". The heading itself
+keeps it.
+
 **Callouts and quotes in Word no longer have a white stripe beside the bar.** In an exported Word
 file, a callout's colored bar and its tinted panel now meet, as they do in the preview and the
 PDF. Before, a narrow white strip showed between them. Quotes had the same strip in every color

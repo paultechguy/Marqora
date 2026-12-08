@@ -241,6 +241,8 @@
     contents is built the note has moved into the heading, at its call, so the heading's text
     was the note's as well: "A call inside a headingA note called from inside a heading."
     The call itself goes too - a contents line carries no note number, as Word's does not.
+    So does any emoji: a heading's emoji decorates the heading, and a column of them down the
+    contents page reads as clutter. The heading itself keeps it.
   */
   function headingText(heading) {
     var copy = heading.cloneNode(true);
@@ -249,7 +251,19 @@
       note.remove();
     });
 
-    return copy.textContent.replace(/\s+/g, ' ').trim();
+    return withoutEmoji(copy.textContent).replace(/\s+/g, ' ').trim();
+  }
+
+  /*
+    Every emoji, with whatever builds it: a skin tone, the variation selector that asks for the
+    color form, the joiners of a family or a profession, a flag's tag letters, a keycap's digit.
+    A character that is only an emoji when asked (a heart, a check mark) goes only when it is
+    asked, with U+FE0F; so (c), (R) and TM, which Unicode also counts as pictographs, stay.
+  */
+  var EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)(?:\p{Emoji_Modifier}|\uFE0F|[\u{E0020}-\u{E007F}]|\u200D(?:\p{Emoji_Presentation}|\p{Extended_Pictographic})\uFE0F?)*|[0-9#*]\uFE0F?\u20E3/gu;
+
+  function withoutEmoji(text) {
+    return text.replace(EMOJI, '');
   }
 
   /*
