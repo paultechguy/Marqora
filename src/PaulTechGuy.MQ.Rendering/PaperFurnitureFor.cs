@@ -23,20 +23,45 @@ public static class PaperFurnitureFor
             : displayName;
 
     /// <summary>
+    /// What the Document name box in Export to Word, Export to PDF and Print starts with: the
+    /// front matter's title, or the file's name without its extension - "notes", not
+    /// "notes.md", which is what a title page or a header should say. The user can change it
+    /// there; what they settle on is what <see cref="Document"/> and the exporters are given.
+    /// </summary>
+    public static string SuggestedTitle(string text, string displayName)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+
+        if (FrontMatter.Read(text).Title is { Length: > 0 } title)
+        {
+            return title.Trim();
+        }
+
+        return Path.GetFileNameWithoutExtension(displayName) is { Length: > 0 } stem
+            ? stem
+            : displayName;
+    }
+
+    /// <summary>
     /// The shared <see cref="ExportLayout"/> resolved against one document, so a PDF and a .docx
     /// of it carry the same furniture (docs/Export-Alignment-Plan.md, §6.4).
     ///
     /// The cover reads the same front matter and the same date rule as Word's cover; the
     /// contents lists the same heading levels, from this document's own numbering.
     /// </summary>
-    public static PaperFurniture Document(string text, string displayName, ExportLayout layout, HeadingNumbering numbering)
+    /// <param name="title">
+    /// The name the cover carries, already settled: <see cref="Title"/>'s answer, or what the
+    /// user typed in the Document name box. It wins over the front matter's title, which is
+    /// only ever where that answer started.
+    /// </param>
+    public static PaperFurniture Document(string text, string title, ExportLayout layout, HeadingNumbering numbering)
     {
         ArgumentNullException.ThrowIfNull(layout);
 
         FrontMatter front = FrontMatter.Read(text);
 
         PaperCover? cover = layout.IncludeCoverPage
-            ? new PaperCover(front.Title ?? displayName, front.Subject, front.CoverDate(), front.Version, front.Author)
+            ? new PaperCover(title, front.Subject, front.CoverDate(), front.Version, front.Author)
             : null;
 
         PaperContents? contents = null;

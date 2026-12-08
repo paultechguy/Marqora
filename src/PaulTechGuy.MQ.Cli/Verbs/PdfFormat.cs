@@ -129,7 +129,7 @@ internal sealed class PdfFormat : ExportFormat
                 outputPath,
                 PaperFurnitureFor.Title(text, input.Name),
                 settings.Settings.PdfDefaults,
-                PaperFurnitureFor.Document(text, input.Name, settings.Settings.LayoutDefaults, input.Request.Numbering)),
+                PaperFurnitureFor.Document(text, PaperFurnitureFor.Title(text, input.Name), settings.Settings.LayoutDefaults, input.Request.Numbering)),
             cancellationToken).ConfigureAwait(true);
 
         // The app says this on its status line, because the file has none of what the paged

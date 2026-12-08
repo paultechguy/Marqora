@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Rendering;
 using PaulTechGuy.MQ.Themes;
 
 namespace PaulTechGuy.MQ.Docx.Tests;
@@ -76,7 +77,8 @@ internal sealed class ExportedDocument : IDisposable
 
         IReadOnlyList<ExportIssue> issues = await exporter.WriteAsync(
             path,
-            "Test document",
+            // Settled the way the app and marqora-cli settle it before calling the exporter.
+            PaperFurnitureFor.Title(markdown, "Test document"),
             markdown,
             setup ?? DocxExportSetup.Default,
             layout ?? ExportLayout.Default,

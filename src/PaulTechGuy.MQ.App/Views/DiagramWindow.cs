@@ -673,7 +673,7 @@ public sealed partial class DiagramWindow : Window
                 return;
             }
 
-            var dialog = new PdfExportDialog(_title, _settings.Current.PdfDefaults, layout: null)
+            var dialog = new PdfExportDialog(_title, suggestedTitle: string.Empty, _settings.Current.PdfDefaults, layout: null)
                 .AnchorTo(Content as FrameworkElement);
 
             if (await dialog.ShowAsync() != ContentDialogResult.Primary)

@@ -26,8 +26,9 @@ public interface IDocxExporter
 {
     /// <param name="outputPath">Where to write the file.</param>
     /// <param name="title">
-    /// The document's display name. Becomes the Word document title, the header text when
-    /// headers are on, and the cover page heading when there is no front-matter title.
+    /// The document's name, already settled by the caller: the front matter's title, the file's
+    /// name, or what the user typed. Becomes the Word document title, the header text when
+    /// headers are on, and the cover page heading. The front matter does not override it.
     /// </param>
     /// <param name="markdown">The document's source text, parsed here rather than passed in
     /// already parsed: the parser belongs to the renderer, not to this contract.</param>

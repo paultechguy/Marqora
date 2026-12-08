@@ -7,6 +7,7 @@ using PaulTechGuy.MQ.Cli.Settings;
 using PaulTechGuy.MQ.Docx;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Exporting;
+using PaulTechGuy.MQ.Rendering;
 
 namespace PaulTechGuy.MQ.Cli.Verbs;
 
@@ -48,7 +49,7 @@ internal sealed class WordFormat : ExportFormat
             new WordExportRequest(
                 input.Request,
                 outputPath,
-                input.Name,
+                PaperFurnitureFor.Title(input.Request.Markdown, input.Name),
                 settings.DocxDefaults,
                 settings.LayoutDefaults,
                 DocumentImages.FromDocument(input.Request.DocumentPath),

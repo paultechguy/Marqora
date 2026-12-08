@@ -49,7 +49,7 @@ internal sealed class PrintDialog : ContentDialog
 
     private readonly PdfPageSetup _defaults;
 
-    /// <summary>The cover, contents and header boxes, for a document; null for a page that has none.</summary>
+    /// <summary>The cover, contents and header boxes and the Document name box, for a document; null for a page that has none.</summary>
     private readonly LayoutFields? _layout;
     private readonly IReadOnlyList<string> _printers;
 
@@ -74,10 +74,13 @@ internal sealed class PrintDialog : ContentDialog
     /// </summary>
     private PrinterCapabilities _capabilities;
 
-    private PrintDialog(PdfPageSetup defaults, ExportLayout? layout)
+    /// <summary>Whether the Pages box reads as a range; an empty box means every page, and reads.</summary>
+    private bool _pagesValid = true;
+
+    private PrintDialog(PdfPageSetup defaults, ExportLayout? layout, string suggestedTitle)
     {
         _defaults = defaults;
-        _layout = layout is null ? null : new LayoutFields(layout);
+        _layout = layout is null ? null : new LayoutFields(layout, suggestedTitle);
         _printers = Win32Printers.Names();
 
         Title = "Print";
@@ -147,7 +150,12 @@ internal sealed class PrintDialog : ContentDialog
         Content = BuildContent();
 
         ApplyCapabilities();
-        IsPrimaryButtonEnabled = _printers.Count > 0;
+        UpdatePrintButton();
+
+        if (_layout is not null)
+        {
+            _layout.ValidityChanged += (_, _) => UpdatePrintButton();
+        }
     }
 
     /// <summary>
@@ -196,32 +204,32 @@ internal sealed class PrintDialog : ContentDialog
     {
         ArgumentNullException.ThrowIfNull(defaults);
 
-        return await ShowCoreAsync(anchor, defaults, layout: null) is { } dialog ? dialog.Job : null;
+        return await ShowCoreAsync(anchor, defaults, layout: null, suggestedTitle: string.Empty) is { } dialog ? dialog.Job : null;
     }
 
     /// <summary>
     /// Shows the dialog for a document, with the cover, contents and header boxes both export
-    /// dialogs show. Returns null when the user cancels, as above.
+    /// dialogs show, and the Document name box. Returns null when the user cancels, as above.
     /// </summary>
-    public static async Task<ExportChoice<PrintJob>?> ShowAsync(FrameworkElement? anchor, PdfPageSetup defaults, ExportLayout layout)
+    public static async Task<ExportChoice<PrintJob>?> ShowAsync(FrameworkElement? anchor, PdfPageSetup defaults, ExportLayout layout, string suggestedTitle)
     {
         ArgumentNullException.ThrowIfNull(defaults);
         ArgumentNullException.ThrowIfNull(layout);
 
-        return await ShowCoreAsync(anchor, defaults, layout) is { _layout: { } fields } dialog
-            ? new ExportChoice<PrintJob>(dialog.Job, fields.Layout)
+        return await ShowCoreAsync(anchor, defaults, layout, suggestedTitle) is { _layout: { } fields } dialog
+            ? new ExportChoice<PrintJob>(dialog.Job, fields.Layout, fields.ChosenTitle)
             : null;
     }
 
     /// <summary>The dialog once it was answered with Print, or null.</summary>
-    private static async Task<PrintDialog?> ShowCoreAsync(FrameworkElement? anchor, PdfPageSetup defaults, ExportLayout? layout)
+    private static async Task<PrintDialog?> ShowCoreAsync(FrameworkElement? anchor, PdfPageSetup defaults, ExportLayout? layout, string suggestedTitle)
     {
         if (anchor is null)
         {
             return null;
         }
 
-        var dialog = new PrintDialog(defaults, layout).AnchorTo(anchor);
+        var dialog = new PrintDialog(defaults, layout, suggestedTitle).AnchorTo(anchor);
 
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog : null;
     }
@@ -262,6 +270,12 @@ internal sealed class PrintDialog : ContentDialog
         paper.Children.Add(DialogFields.Labeled("Paper size", _paper));
         paper.Children.Add(DialogFields.Labeled("Orientation", _orientation));
         paper.Children.Add(Pair(_colorField, _duplexField));
+
+        // The name the title page and header carry, just above the boxes that put them there.
+        if (_layout is not null)
+        {
+            paper.Children.Add(_layout.NameField);
+        }
 
         // The shading box with the three layout boxes, one group: all four say what goes on
         // the page. Shading is the same setting Export to PDF and Preferences show - here,
@@ -425,7 +439,8 @@ internal sealed class PrintDialog : ContentDialog
         if (string.IsNullOrWhiteSpace(typed))
         {
             _pagesError.Visibility = Visibility.Collapsed;
-            IsPrimaryButtonEnabled = _printers.Count > 0;
+            _pagesValid = true;
+            UpdatePrintButton();
             return;
         }
 
@@ -436,8 +451,18 @@ internal sealed class PrintDialog : ContentDialog
 
         // Refused here rather than at print time. The print call rejects a range it cannot
         // read by failing the job, which arrives long after the box has gone.
-        IsPrimaryButtonEnabled = valid && _printers.Count > 0;
+        _pagesValid = valid;
+        UpdatePrintButton();
     }
+
+    /// <summary>
+    /// Print is offered only when there is a printer, the page range reads, and - for a
+    /// document - the Document name box holds a name the title page and header can carry.
+    /// One place for all three, so fixing one field cannot re-enable the button while another
+    /// is still wrong.
+    /// </summary>
+    private void UpdatePrintButton() =>
+        IsPrimaryButtonEnabled = _printers.Count > 0 && _pagesValid && (_layout?.IsValid ?? true);
 
     /// <summary>
     /// How many copies, as a number the printer will take.
