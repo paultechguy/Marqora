@@ -28,3 +28,8 @@ keeps it.
 file, a callout's colored bar and its tinted panel now meet, as they do in the preview and the
 PDF. Before, a narrow white strip showed between them. Quotes had the same strip in every color
 theme that tints them, which is all but Default.
+
+**Scrolling the source to the end brings the preview to the end.** In split view, scrolling the
+source to the bottom of a document could leave the preview's last lines out of sight, and you
+had to scroll the preview by itself to reach them. Now both scroll bars reach the bottom
+together, whichever pane you scroll.

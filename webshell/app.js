@@ -164,16 +164,6 @@
     lineMap: [],
     lineMapDirty: true,
 
-    /*
-      Bottom of the last rendered block, in preview scroller coordinates.
-
-      Not the scroller height. .mq-preview carries 60vh of bottom padding, and that is blank
-      space below the document rather than part of it, so treating the scroller maximum as the
-      end of a read would leave the last paragraph at the top of an otherwise empty pane.
-      Measured in buildLineMap, because everything that moves it - a re-render, a font
-      arriving, a splitter drag, a window resize - already invalidates the map.
-    */
-    previewContentBottom: 0,
     suppressEditorEvents: false,
     lastHtml: null,
     wordWrap: true,
@@ -884,13 +874,6 @@
       lastTop = top;
     }
 
-    /*
-      Measured here rather than on demand: it costs a layout read, and everything that can
-      move it has already been through this function by the time anything asks.
-    */
-    var padding = parseFloat(getComputedStyle(els.preview).paddingBottom) || 0;
-
-    state.previewContentBottom = Math.max(0, els.preview.offsetTop + els.preview.offsetHeight - padding);
     state.lineMap = map;
     state.lineMapDirty = false;
     return map;
@@ -992,45 +975,6 @@
     var pane = els.previewPane;
 
     return Math.max(0, pane.scrollHeight - pane.clientHeight);
-  }
-
-  function previewEndScrollTop() {
-    var max = previewMaxScrollTop();
-
-    // Before the first render there is no measurement; the scroller's own end is the only
-    // answer available and is never worse than refusing to move.
-    if (!(state.previewContentBottom > 0)) { return max; }
-
-    return clamp(state.previewContentBottom - els.previewPane.clientHeight, 0, max);
-  }
-
-  /*
-    Carries one pane's overscroll across to the other, as a fraction of it.
-
-    Past the end of the document both panes still have blank to offer, and nothing like the same
-    amount of it - a five-line cushion in the editor against 60vh of padding in the preview - so
-    there is no line and no pixel to map between them, only the proportion of the way through.
-    Enough to keep the wheel doing something rather than have the preview stand still while the
-    source is still moving.
-
-    The shorter of the two blanks is what gets spent, so this can never amplify: a nudge into a
-    small cushion at one end must not fling the other pane through a large one. Whatever is left
-    over on the longer side is blank, and still reachable by scrolling that pane directly.
-
-    Starts from wherever the anchor put the far side rather than from its own end, so the join
-    is continuous. Weighted by how much scroll the source has, so that wheeling the blank below
-    a document that never scrolled in the first place does not drag the other pane along -
-    there the caret is the anchor, and it has not moved.
-
-    Null when the position is not past the end, or when there is nothing to carry it into.
-  */
-  function carryOverscroll(scrollTop, fromEnd, fromMax, toStart, toMax, weight) {
-    var from = fromMax - fromEnd;
-    var to = Math.min(from, toMax - toStart);
-
-    if (scrollTop <= fromEnd || from <= 0 || to <= 0 || weight <= 0) { return null; }
-
-    return toStart + to * weight * clamp((scrollTop - fromEnd) / from, 0, 1);
   }
 
   function setPreviewScrollTop(target) {
@@ -1227,6 +1171,41 @@
   }
 
   // How much say the caret has, from its line's height as a fraction of its pane.
+  /*
+    How far the reading line has handed over to the other pane's bottom, 0 to 1, from where
+    this pane is in its last screenful of scroll.
+
+    The end's version of what readingFraction does at the start. Lined up a third of the way
+    down, a preview that runs taller than its source over the last screen still had its last
+    lines below the fold when the source ran out. And the two panes keep very different blanks
+    below the last line - a five-line cushion in the source against 60vh of padding in the
+    preview - so even with the end of the document in both, the preview's scroll bar stopped
+    well short of the bottom, which looked like a bug. So over the last screenful, the reading
+    line's placement slides toward the other pane's bottom, reaching it exactly when this pane
+    reaches its own: both scroll bars finish together, whichever pane is scrolled.
+
+    Spread over a screenful rather than spent in the source's cushion alone, so the preview
+    never leaps through its padding on the last notch of the wheel. The screenful is the pane's
+    height, or the whole scroll when there is less, so a document barely taller than its pane
+    starts at the top in both and ends at the bottom in both.
+
+    Weighted by how much the source scrolls, so that wheeling the cushion below a source that
+    fits its pane does not drag the other pane through its whole length: there the caret is
+    the anchor, and it has not moved.
+  */
+  function endPull(scrollTop, max, height, weight) {
+    var span = Math.min(height, max);
+    return span > 0 ? weight * clamp(1 - (max - scrollTop) / span, 0, 1) : 0;
+  }
+
+  // How much the source scrolls, as a fraction of its pane: endPull's weight.
+  function sourceScrollWeight() {
+    var editor = state.editor;
+    var height = editor ? editor.getLayoutInfo().height : 0;
+
+    return height > 0 ? clamp(editorEndScrollTop() / height, 0, 1) : 1;
+  }
+
   function caretWeight(fraction) {
     if (fraction < 0) { return clamp(1 + fraction / CARET_HANDOFF, 0, 1); }
     if (fraction > 1) { return clamp(1 - (fraction - 1) / CARET_HANDOFF, 0, 1); }
@@ -1259,7 +1238,6 @@
 
     var height = editor.getLayoutInfo().height;
     var scrollTop = editor.getScrollTop();
-    var editorEnd = editorEndScrollTop();
     var caret = caretLine();
     var caretFraction = height > 0 ? (editor.getTopForLineNumber(caret + 1) - scrollTop) / height : 0;
     var reading = readingFraction(scrollTop, height);
@@ -1269,14 +1247,8 @@
       caretFraction: caretFraction,
       readingLine: editorLineAt(scrollTop + reading * height),
       readingFraction: reading,
-      weight: caretWeight(caretFraction),
-
-      // How much scroll the editor has, for carryOverscroll: a document that never scrolled
-      // has none to carry.
-      scrollWeight: height > 0 ? clamp(editorEnd / height, 0, 1) : 1,
-      scrollTop: scrollTop,
-      end: editorEnd,
-      max: editorMaxScrollTop()
+      endPull: endPull(scrollTop, editorMaxScrollTop(), height, sourceScrollWeight()),
+      weight: caretWeight(caretFraction)
     };
   }
 
@@ -1290,9 +1262,10 @@
     right answer for each, because a line does not change when a pane does, and neither does a
     fraction of the pane.
 
-    Nothing special happens at the end of the document. The preview's 60vh of bottom padding
-    lets its last block rise to wherever the caret is, so the two stay level until the source
-    runs out, and only then does carryOverscroll take over.
+    At the end of the document the reading line hands over to the preview's bottom (endPull),
+    so the two scroll bars finish together. The caret is not pulled: the preview's 60vh of
+    bottom padding lets its last block rise to wherever the caret is, so the two stay level
+    while typing at the end, and there the scroll bars may not agree.
   */
   function placePreviewFromSource(placement) {
     if (placement === null) { scrollPreviewToLine(0); return; }
@@ -1303,12 +1276,9 @@
     var height = els.previewPane.clientHeight;
     var atCaret = interpolate(map, placement.caretLine, 'line', 'top') - placement.caretFraction * height;
     var atReading = interpolate(map, placement.readingLine, 'line', 'top') - placement.readingFraction * height;
-    var target = atReading + (atCaret - atReading) * placement.weight;
+    atReading += (previewMaxScrollTop() - atReading) * placement.endPull;
 
-    var carried = carryOverscroll(
-      placement.scrollTop, placement.end, placement.max, target, previewMaxScrollTop(), placement.scrollWeight);
-
-    setPreviewScrollTop(carried === null ? target : carried);
+    setPreviewScrollTop(atReading + (atCaret - atReading) * placement.weight);
   }
 
   function syncEditorToPreview() {
@@ -1346,10 +1316,8 @@
       caretFraction: caretFraction,
       readingLine: interpolate(map, scrollTop + reading * height, 'top', 'line'),
       readingFraction: reading,
-      weight: caretWeight(caretFraction),
-      scrollTop: scrollTop,
-      end: previewEndScrollTop(),
-      max: previewMaxScrollTop()
+      endPull: endPull(scrollTop, previewMaxScrollTop(), height, sourceScrollWeight()),
+      weight: caretWeight(caretFraction)
     };
   }
 
@@ -1362,19 +1330,15 @@
     var height = editor.getLayoutInfo().height;
     var atCaret = editorOffsetOf(placement.caretLine) - placement.caretFraction * height;
     var atReading = editorOffsetOf(placement.readingLine) - placement.readingFraction * height;
+
+    // The mirror of placePreviewFromSource: the preview's last screenful walks the source to
+    // its own bottom, so the two finish together from this side too.
+    atReading += (editorMaxScrollTop() - atReading) * placement.endPull;
     var target = atReading + (atCaret - atReading) * placement.weight;
-
-    var editorEnd = editorEndScrollTop();
-    var weight = height > 0 ? clamp(editorEnd / height, 0, 1) : 1;
-
-    // The mirror of the overscroll carry, so wheeling the preview down through its own
-    // padding walks the editor through its cushion rather than parking it.
-    var carried = carryOverscroll(
-      placement.scrollTop, placement.end, placement.max, target, editorMaxScrollTop(), weight);
 
     // Where the editor was sent, clamped as Monaco will clamp it, so its scroll handler can
     // tell the echo from a wheel. See missedSourceScroll.
-    placedEditorScrollTop = clamp(carried === null ? target : carried, 0, editorMaxScrollTop());
+    placedEditorScrollTop = clamp(target, 0, editorMaxScrollTop());
     editor.setScrollTop(placedEditorScrollTop);
   }
 
@@ -4989,8 +4953,8 @@
         is what every editor without this option does, and by then the whole tail of the
         document is on screen anyway.
 
-        SOURCE_TRAILING_PADDING_PX is also the editor's whole overscroll now, which is what
-        carryOverscroll spends against the preview's 60vh. See editorMaxScrollTop.
+        SOURCE_TRAILING_PADDING_PX is also the editor's whole overscroll now, and its bottom is
+        where endPull brings the preview to its own. See editorMaxScrollTop.
       */
       scrollBeyondLastLine: false,
       smoothScrolling: true,

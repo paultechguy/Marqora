@@ -307,25 +307,29 @@ nothing back.
 
 ### The end of the document
 
-Nothing special. The preview's 60vh of bottom padding lets its last block rise to wherever the
-caret is, so arrowing down to the last line leaves the last block level with it, and the panes
-stay aligned until the source actually runs out.
+The caret needs nothing special. The preview's 60vh of bottom padding lets its last block rise to
+wherever the caret is, so arrowing down to the last line leaves the last block level with it.
 
-An earlier design eased the preview toward its own end over the editor's last screenful. With a
-source much taller than its preview that screenful covered the last fifty lines of the document,
-and the easing pulled the block being edited off the top of the preview.
+The reading line does. Both panes go on scrolling after the document has run out, and by
+different amounts: a five-line cushion in the editor against 60vh of padding in the preview.
+Lined up by the reading line alone, a preview that ran taller than its source over the last
+screen still had its last lines below the fold when the source ran out. Carrying the editor's
+cushion across in proportion fixed nothing that showed, because the cushion is small: the
+preview's scroll bar stopped well short of its bottom, and that looked like a bug.
 
-### Past the end
+So over each pane's last screenful of scroll, `endPull` slides the reading line's placement
+toward the other pane's bottom, reaching it when this pane reaches its own. Both scroll bars
+finish together, whichever pane is wheeled, and at the bottom the preview shows its last lines
+with its padding below. It is spread over a screenful rather than spent in the cushion, so the
+preview never leaps through its padding on the wheel's last notch, and it is weighted by how far
+the source scrolls - wheeling the cushion below a document that fits its pane must not drag the
+other pane along, because there the caret is the anchor and it has not moved.
 
-Both panes go on scrolling after the document has run out, and by different amounts: a five-line
-cushion in the editor against 60vh of padding in the preview. There is no line and no pixel to
-map between two blank regions of different sizes, so `carryOverscroll` maps the proportion of
-the way through instead, picking up from wherever the anchor put the other pane so the join is
-continuous.
-It spends the shorter of the two blanks, so a nudge into a small cushion can never fling the
-other pane through a large one, and it is weighted - wheeling the blank below a document that
-never scrolled in the first place must not drag the other pane along, because there the caret is
-the anchor and it has not moved.
+It moves the reading line and never the caret. An earlier design eased the whole preview toward
+its end over the editor's last screenful; with a source much taller than its preview that
+screenful covered the last fifty lines of the document, and the easing pulled the block being
+edited off the top of the preview. With the caret on screen it still decides, and there the two
+scroll bars may stop at different places.
 
 `scrollBeyondLastLine` is off, and the cushion is `padding.bottom` instead. Monaco's own version
 of the option is a whole viewport of blank: the last line can be scrolled to the top of the
@@ -397,9 +401,9 @@ Which pane is read is what the mode answers.
 Going *into* preview view, the source is what the reader was steering with, so the preview lands
 where split view's own rule would have put it at the full width. Not an approximation of that
 rule - the same expression, evaluated against the new layout: the caret or the reading line at
-the fraction of the pane it had, blended across the handover band, carrying any overscroll. That
-is what makes the switch invisible in the case that matters, where the two panes were already
-showing the same thing and one of them is now the only one.
+the fraction of the pane it had, blended across the handover band, pulled toward the bottom in
+the last screenful. That is what makes the switch invisible in the case that matters, where the
+two panes were already showing the same thing and one of them is now the only one.
 
 Coming *out* of preview view, the reading was done in the preview, so the source is the side that
 gives way and scrolls to meet it, and the preview keeps the place it had. The alternative is what
@@ -473,7 +477,7 @@ the placement:
 - **The wheel, stopped part-way through a paragraph.** A fractional offset the reflow has to
   scale.
 - **Ctrl+End in either pane.** The end of the document, where the last block has to rise to the
-  caret and the overscroll carry is in play.
+  caret and the end pull is in play.
 - **A Find All result.** The editor is centered on a match, and in split view the preview has
   followed it.
 
