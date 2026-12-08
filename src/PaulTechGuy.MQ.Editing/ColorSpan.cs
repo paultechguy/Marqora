@@ -49,12 +49,12 @@ internal readonly record struct PaletteSpan(int OpenStart, int OpenEnd, int Clos
 /// <summary>
 /// Text and background colors in the source: the color command (docs/TextColor-Plan.md, D6).
 ///
-/// The rule is to leave markdown that renders, every time. So a line is read into what a span
-/// may cover - the text after its prefix, or one table cell - and what it may not cut through:
-/// emphasis, links, code, math, tags. Where a color cannot go, the command says why and writes
-/// nothing.
+/// The rule is to leave markdown that renders, every time. So a passage - the lines of one
+/// paragraph, or one line - is read into what a span may cover - the text after each line's
+/// prefix, or one table cell - and what it may not cut through: emphasis, links, code, math,
+/// tags. Where a color cannot go, the command says why and writes nothing.
 ///
-/// Every apply works the same way underneath. The stretch of line it touches is read into its
+/// Every apply works the same way underneath. The stretch of passage it touches is read into its
 /// characters, each carrying the colors the palette spans around it give it. The selection's
 /// characters take the new color, and the stretch is written back as one canonical span per
 /// run of characters that share their colors. That one step is a recolor in place, a split
@@ -130,15 +130,18 @@ internal static partial class ColorSpan
             return EditResult.Refused(InProtectedBlock);
         }
 
-        LineReading reading = page.Read(line);
-        int column = Math.Clamp(caret.Column, 0, text.Length);
+        Passage passage = page.PassageAt(line)!;
+        LineReading reading = passage.Reading;
+        int column = passage.ToColumn(new TextPosition(line, Math.Clamp(caret.Column, 0, text.Length)));
 
         if (GroupSpan(reading.Palette, column) is { } group)
         {
-            return Regroup(page, line, column, group, recoloring);
+            return Regroup(page, passage, column, group, recoloring);
         }
 
-        if (reading.Content.Parts.Count == 0)
+        IReadOnlyList<Stretch> parts = passage.PartsOn(line);
+
+        if (parts.Count == 0)
         {
             return EditResult.Refused(NoText);
         }
@@ -148,37 +151,38 @@ internal static partial class ColorSpan
             return EditResult.Refused(recoloring.NothingToRemove);
         }
 
-        Stretch part = Nearest(reading.Content.Parts, column);
+        Stretch part = Nearest(parts, column);
         column = Math.Clamp(column, part.Start, part.End);
-        (int start, int end) = WordAt(text, column, part);
+        (int start, int end) = WordAt(passage.Text, column, part);
 
         if (start < end)
         {
-            return OverSegments(page, [new Segment(line, start, end)], recoloring, new TextRange(new TextPosition(line, start), new TextPosition(line, end)));
+            return OverSegments([new Segment(passage, start, end)], recoloring, new TextRange(passage.ToPosition(start), passage.ToPosition(end)));
         }
 
-        if (Refusal(reading, text, column, column) is { } refused)
+        if (Refusal(reading, passage.Text, column, column) is { } refused)
         {
             return EditResult.Refused(refused);
         }
 
         string open = recoloring.To(default).OpenTag();
-        var at = new TextPosition(line, column);
+        TextPosition at = passage.ToPosition(column);
 
         return new EditResult(
             [new TextEdit(TextRange.At(at), open + PaletteClasses.CloseTag)],
-            TextRange.At(new TextPosition(line, column + open.Length)));
+            TextRange.At(at with { Column = at.Column + open.Length }));
     }
 
-    /// <summary>Recolors the group the caret is in, every line of it, and keeps the caret where it was in the text.</summary>
-    private static EditResult Regroup(Page page, int line, int column, PaletteSpan group, Recoloring recoloring)
+    /// <summary>Recolors the group the caret is in, every passage of it, and keeps the caret where it was in the text.</summary>
+    private static EditResult Regroup(Page page, Passage passage, int column, PaletteSpan group, Recoloring recoloring)
     {
         List<TextEdit> edits = [];
-        TextPosition caret = new(line, column);
+        Chain chain = ChainOf(passage, group);
+        TextPosition caret = passage.ToPosition(column);
 
-        foreach ((int member, PaletteSpan span) in GroupLines(page, line, group))
+        foreach ((Passage member, Chain span) in GroupPassages(page, passage, chain))
         {
-            Change change = Recolor(page, member, span.OpenStart, span.CloseEnd, recoloring);
+            Change change = Recolor(member, span.Start, span.End, recoloring);
 
             if (change.Refusal is { } refused)
             {
@@ -192,13 +196,13 @@ internal static partial class ColorSpan
 
             edits.Add(edit.Edit);
 
-            if (member == line)
+            if (member == passage)
             {
                 // A caret on the markup itself lands on the nearest edge of the words.
-                int inText = Math.Clamp(column, span.OpenEnd, span.CloseStart);
-                bool atEnd = inText == span.CloseStart && inText != span.OpenEnd;
+                int inText = Math.Clamp(column, chain.First.OpenEnd, chain.Last.CloseStart);
+                bool atEnd = inText == chain.Last.CloseStart && inText != chain.First.OpenEnd;
 
-                caret = new TextPosition(line, edit.Map(inText, atEnd));
+                caret = edit.Map(inText, atEnd);
             }
         }
 
@@ -222,46 +226,90 @@ internal static partial class ColorSpan
         return candidates.Count == 0 ? null : candidates.MaxBy(p => p.OpenStart);
     }
 
-    /// <summary>
-    /// The lines a group covers. A span that is its line's whole text runs on through the lines
-    /// above and below that are the same: whole-line spans of the same colors, with no blank
-    /// line between. That is what one multi-line apply writes, so a colored note is recolored as
-    /// the one block the reader sees.
-    /// </summary>
-    private static List<(int Line, PaletteSpan Span)> GroupLines(Page page, int line, PaletteSpan group)
+    /// <summary>A phrase: one palette span, or several of the same colors meeting across line breaks.</summary>
+    private readonly record struct Chain(PaletteSpan First, PaletteSpan Last)
     {
-        List<(int Line, PaletteSpan Span)> lines = [(line, group)];
+        public int Start => First.OpenStart;
 
-        if (WholeLineSpan(page, line) != group)
-        {
-            return lines;
-        }
+        public int End => Last.CloseEnd;
 
-        for (int above = line - 1; WholeLineSpan(page, above) is { } span && span.Classes == group.Classes; above--)
-        {
-            lines.Insert(0, (above, span));
-        }
-
-        for (int below = line + 1; WholeLineSpan(page, below) is { } span && span.Classes == group.Classes; below++)
-        {
-            lines.Add((below, span));
-        }
-
-        return lines;
+        public PaletteClasses Classes => First.Classes;
     }
 
-    private static PaletteSpan? WholeLineSpan(Page page, int line)
+    /// <summary>
+    /// The span and any of the same colors it meets across a line break: one ending its line,
+    /// the next starting the line below. That is what a document colored one span per line has
+    /// (Q3), and it is one phrase to the reader, so it is recolored as one and written back as
+    /// one span.
+    /// </summary>
+    private static Chain ChainOf(Passage passage, PaletteSpan span)
     {
-        if (page.Text(line) is null || page.IsProtected(line) || page.Read(line) is not { Content.Whole: { } whole } reading)
+        IReadOnlyList<PaletteSpan> palette = passage.Reading.Palette;
+        PaletteSpan first = span;
+        PaletteSpan last = span;
+
+        while (passage.Gaps.FirstOrDefault(g => g.End == first.OpenStart) is { IsEmpty: false } gap
+            && palette.FirstOrDefault(p => p.CloseEnd == gap.Start && p.Classes == span.Classes) is { CloseEnd: > 0 } before)
+        {
+            first = before;
+        }
+
+        while (passage.Gaps.FirstOrDefault(g => g.Start == last.CloseEnd) is { IsEmpty: false } gap
+            && palette.FirstOrDefault(p => p.OpenStart == gap.End && p.Classes == span.Classes) is { CloseEnd: > 0 } after)
+        {
+            last = after;
+        }
+
+        return new Chain(first, last);
+    }
+
+    /// <summary>
+    /// The passages a group covers (Q4). A phrase that is its passage's whole text runs on
+    /// through the passages above and below that are the same: wholly colored in the same
+    /// colors, with no blank line between. A list item is a passage, and a multi-line apply over
+    /// a list writes a span per item, so a colored list is recolored as the one block the
+    /// reader sees.
+    /// </summary>
+    private static List<(Passage Passage, Chain Chain)> GroupPassages(Page page, Passage passage, Chain chain)
+    {
+        List<(Passage Passage, Chain Chain)> members = [(passage, chain)];
+
+        if (WholeChain(passage) != chain)
+        {
+            return members;
+        }
+
+        for (Passage? above = page.PassageAt(passage.FirstLine - 1);
+            above is not null && WholeChain(above) is { } span && span.Classes == chain.Classes;
+            above = page.PassageAt(above.FirstLine - 1))
+        {
+            members.Insert(0, (above, span));
+        }
+
+        for (Passage? below = page.PassageAt(passage.LastLine + 1);
+            below is not null && WholeChain(below) is { } span && span.Classes == chain.Classes;
+            below = page.PassageAt(below.LastLine + 1))
+        {
+            members.Add((below, span));
+        }
+
+        return members;
+    }
+
+    private static Chain? WholeChain(Passage passage)
+    {
+        if (passage.Whole is not { } whole)
         {
             return null;
         }
 
-        foreach (PaletteSpan span in reading.Palette)
+        foreach (PaletteSpan span in passage.Reading.Palette.Where(p => p.OpenStart == whole.Start))
         {
-            if (span.OpenStart == whole.Start && span.CloseEnd == whole.End)
+            Chain chain = ChainOf(passage, span);
+
+            if (chain.First == span && chain.End == whole.End)
             {
-                return span;
+                return chain;
             }
         }
 
@@ -270,17 +318,19 @@ internal static partial class ColorSpan
 
     // -------------------------------------------------------------------- selection
 
-    private readonly record struct Segment(int Line, int Start, int End);
+    private readonly record struct Segment(Passage Passage, int Start, int End);
 
     /// <summary>
-    /// A selection: on each line it touches, the part inside the line's text - or inside each
-    /// table cell - is colored on its own. One span across lines would break at a list item or a
-    /// paragraph, and per line is right everywhere. Blank lines and lines with nothing to color
-    /// are passed over.
+    /// A selection: in each passage it touches, the part inside the text is colored as one
+    /// stretch, across the passage's line breaks (docs/TextColor-Plan.md, section 9). A table
+    /// row has each cell colored on its own. A span cannot cross from one block into the next,
+    /// so two paragraphs, two list items or a heading and its paragraph get a span each. Blank
+    /// lines and lines with nothing to color are passed over.
     /// </summary>
     private static EditResult OverSelection(Page page, TextRange selection, Recoloring recoloring)
     {
         List<Segment> segments = [];
+        Passage? previous = null;
 
         for (int line = selection.Start.Line; line <= selection.End.Line; line++)
         {
@@ -289,42 +339,80 @@ internal static partial class ColorSpan
                 continue;
             }
 
-            if (text.Trim().Length > 0 && page.IsProtected(line))
+            if (page.IsProtected(line))
             {
-                return EditResult.Refused(InProtectedBlock);
+                if (text.Trim().Length > 0)
+                {
+                    return EditResult.Refused(InProtectedBlock);
+                }
+
+                continue;
             }
 
-            int from = line == selection.Start.Line ? selection.Start.Column : 0;
-            int to = line == selection.End.Line ? selection.End.Column : text.Length;
+            Passage passage = page.PassageAt(line)!;
 
-            foreach (Stretch part in page.Read(line).Content.Parts)
+            if (passage == previous)
             {
-                int start = Math.Max(from, part.Start);
-                int end = Math.Min(to, part.End);
+                continue;
+            }
+
+            previous = passage;
+            int from = passage.ToColumn(Later(selection.Start, new TextPosition(passage.FirstLine, 0)));
+            int to = passage.ToColumn(Earlier(selection.End, new TextPosition(passage.LastLine, int.MaxValue)));
+
+            if (passage.Content.IsTableRow)
+            {
+                foreach (Stretch part in passage.Parts)
+                {
+                    int start = Math.Max(from, part.Start);
+                    int end = Math.Min(to, part.End);
+
+                    if (start < end)
+                    {
+                        segments.Add(new Segment(passage, start, end));
+                    }
+                }
+
+                continue;
+            }
+
+            // An end in a gap, or in a prefix, steps onto the nearest text inside the selection.
+            if (passage.Parts.FirstOrDefault(p => p.End > from) is { IsEmpty: false } first
+                && passage.Parts.LastOrDefault(p => p.Start < to) is { IsEmpty: false } last)
+            {
+                int start = Math.Max(from, first.Start);
+                int end = Math.Min(to, last.End);
 
                 if (start < end)
                 {
-                    segments.Add(new Segment(line, start, end));
+                    segments.Add(new Segment(passage, start, end));
                 }
             }
         }
 
         return segments.Count == 0
             ? EditResult.Refused(NoText)
-            : OverSegments(page, segments, recoloring, selection);
+            : OverSegments(segments, recoloring, selection);
     }
+
+    private static TextPosition Later(TextPosition a, TextPosition b) => Compare(a, b) >= 0 ? a : b;
+
+    private static TextPosition Earlier(TextPosition a, TextPosition b) => Compare(a, b) <= 0 ? a : b;
+
+    private static int Compare(TextPosition a, TextPosition b) =>
+        a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Column.CompareTo(b.Column);
 
     /// <summary>
     /// Colors each segment, all or nothing: one refusal anywhere and nothing is written. The
     /// edits go back in one result, which the editor applies as one undo stop.
     /// </summary>
-    private static EditResult OverSegments(Page page, List<Segment> segments, Recoloring recoloring, TextRange selection)
+    private static EditResult OverSegments(List<Segment> segments, Recoloring recoloring, TextRange selection)
     {
-        List<LineEdit> done = [];
+        List<PassageEdit> done = [];
 
         foreach (Segment segment in segments)
         {
-            Change change = Recolor(page, segment.Line, segment.Start, segment.End, recoloring);
+            Change change = Recolor(segment.Passage, segment.Start, segment.End, recoloring);
 
             if (change.Refusal is { } refused)
             {
@@ -347,52 +435,96 @@ internal static partial class ColorSpan
             new TextRange(Mapped(selection.Start, atEnd: false), Mapped(selection.End, atEnd: true)));
 
         // Two cells of one table row are two edits on one line, each addressed against the
-        // line as it was, so a column past the first is shifted by what the first wrote.
+        // document as it was, so a column past the first is shifted by what the first wrote.
+        // An edit never adds or removes a line, so line numbers need no shifting.
         TextPosition Mapped(TextPosition position, bool atEnd)
         {
-            int column = position.Column;
             int shift = 0;
 
-            foreach (LineEdit edit in done.Where(e => e.Line == position.Line).OrderBy(e => e.Start))
+            foreach (PassageEdit edit in done.OrderBy(e => e.OldStart.Line).ThenBy(e => e.OldStart.Column))
             {
-                if (column >= edit.Start && column <= edit.End)
+                if (Compare(position, edit.OldStart) >= 0 && Compare(position, edit.OldEnd) <= 0)
                 {
-                    return new TextPosition(position.Line, edit.Map(column, atEnd) + shift);
+                    TextPosition mapped = edit.Map(edit.Passage.ToColumn(position), atEnd);
+
+                    return mapped.Line == position.Line ? mapped with { Column = mapped.Column + shift } : mapped;
                 }
 
-                if (column > edit.End)
+                if (edit.OldEnd.Line == position.Line && position.Column > edit.OldEnd.Column)
                 {
-                    shift += edit.Edit.Text.Length - (edit.End - edit.Start);
+                    shift += edit.NewEnd.Column - edit.OldEnd.Column;
                 }
             }
 
-            return new TextPosition(position.Line, column + shift);
+            return position with { Column = position.Column + shift };
         }
     }
 
     // ------------------------------------------------------------------- one stretch
 
-    /// <summary>One line's rewrite: the stretch replaced, its new text, and where old columns land.</summary>
-    private sealed record LineEdit(int Line, int Start, int End, TextEdit Edit, Func<int, bool, int> MapColumn)
+    /// <summary>
+    /// One passage's rewrite: the stretch replaced, where it was and where its end is now, and
+    /// where an old column lands. At a boundary between runs, a start lands after the opening
+    /// tag and an end before the closing one, so a selection stays on the words rather than
+    /// taking in the markup.
+    /// </summary>
+    private sealed record PassageEdit(
+        Passage Passage,
+        TextEdit Edit,
+        TextPosition OldStart,
+        TextPosition OldEnd,
+        TextPosition NewEnd,
+        Func<int, bool, TextPosition> MapColumn)
     {
-        /// <summary>
-        /// Where an old column in the stretch is now. At a boundary between runs, a start lands
-        /// after the opening tag and an end before the closing one, so a selection stays on
-        /// the words rather than taking in the markup.
-        /// </summary>
-        public int Map(int column, bool atEnd) => MapColumn(column, atEnd);
+        public TextPosition Map(int column, bool atEnd) => MapColumn(column, atEnd);
     }
 
-    private readonly record struct Change(LineEdit? Edit, string? Refusal);
+    private readonly record struct Change(PassageEdit? Edit, string? Refusal);
 
     /// <summary>
-    /// Gives the characters in [<paramref name="start"/>, <paramref name="end"/>) of a line this
-    /// kind of color, and writes the stretch back as canonical spans.
+    /// The edit replacing [<paramref name="start"/>, <paramref name="end"/>) of a passage with
+    /// <paramref name="written"/>, which keeps every line break the stretch held.
     /// </summary>
-    private static Change Recolor(Page page, int line, int start, int end, Recoloring recoloring)
+    private static PassageEdit EditOf(Passage passage, int start, int end, string written, Func<int, bool, int> map)
     {
-        string text = page.Text(line)!;
-        LineReading reading = page.Read(line);
+        TextPosition from = passage.ToPosition(start);
+        TextPosition to = passage.ToPosition(end);
+        string after = string.Concat(passage.Text.AsSpan(0, start), written, passage.Text.AsSpan(end));
+
+        return new PassageEdit(
+            passage,
+            new TextEdit(new TextRange(from, to), written),
+            from,
+            to,
+            PositionIn(after, passage.FirstLine, start + written.Length),
+            (column, atEnd) => PositionIn(after, passage.FirstLine, map(column, atEnd)));
+    }
+
+    private static TextPosition PositionIn(string text, int firstLine, int offset)
+    {
+        int line = firstLine;
+        int lineStart = 0;
+
+        for (int i = 0; i < offset; i++)
+        {
+            if (text[i] == '\n')
+            {
+                line++;
+                lineStart = i + 1;
+            }
+        }
+
+        return new TextPosition(line, offset - lineStart);
+    }
+
+    /// <summary>
+    /// Gives the characters in [<paramref name="start"/>, <paramref name="end"/>) of a passage
+    /// these colors, and writes the stretch back as canonical spans.
+    /// </summary>
+    private static Change Recolor(Passage passage, int start, int end, Recoloring recoloring)
+    {
+        string text = passage.Text;
+        LineReading reading = passage.Reading;
 
         if (Refusal(reading, text, start, end) is { } refused)
         {
@@ -405,25 +537,25 @@ internal static partial class ColorSpan
         int regionStart = holding.Count == 0 ? start : Math.Min(start, holding.Min(p => p.OpenStart));
         int regionEnd = holding.Count == 0 ? end : Math.Max(end, holding.Max(p => p.CloseEnd));
 
-        Flattened flat = Flatten(text, reading.Palette, regionStart, regionEnd, start, end, recoloring);
-        (string written, int[] openAt, int[] closeAt, List<(int First, int Last)> runs) = Write(flat);
+        Flattened flat = Flatten(passage, regionStart, regionEnd, start, end, recoloring);
+        Written written = Write(flat);
 
-        bool valid = runs.All(run =>
-            Crossed(reading.Barriers, flat.Origins[run.First], flat.Origins[run.Last] + 1) is null
+        bool valid = written.Runs.All(run =>
+            Crossed(reading.Barriers, flat.Origins[run.First], flat.EndOf(run.Last)) is null
             && !LoneBackslashBefore(text, flat.Origins[run.First])
-            && !LoneBackslashBefore(text, flat.Origins[run.Last] + 1));
+            && !LoneBackslashBefore(text, flat.EndOf(run.Last)));
 
         if (!valid)
         {
-            return Nested(text, line, reading, holding, start, end, recoloring);
+            return Nested(passage, holding, start, end, recoloring);
         }
 
-        if (string.Equals(written, text[regionStart..regionEnd], StringComparison.Ordinal))
+        if (string.Equals(written.Text, text[regionStart..regionEnd], StringComparison.Ordinal))
         {
             return new Change(null, null);
         }
 
-        int delta = written.Length - (regionEnd - regionStart);
+        int delta = written.Text.Length - (regionEnd - regionStart);
 
         int Map(int column, bool atEnd)
         {
@@ -437,16 +569,22 @@ internal static partial class ColorSpan
                 return column + delta;
             }
 
+            // Inside a gap, the column keeps its place in the gap, which is written back whole.
+            for (int g = 0; g < flat.Origins.Count; g++)
+            {
+                if (flat.IsGap[g] && flat.Origins[g] < column && column < flat.EndOf(g))
+                {
+                    return regionStart + written.PieceAt[g] + (column - flat.Origins[g]);
+                }
+            }
+
             int k = flat.Origins.FindIndex(origin => origin >= column);
             k = k < 0 ? flat.Origins.Count : k;
 
-            return regionStart + (atEnd ? closeAt[k] : openAt[k]);
+            return regionStart + (atEnd ? written.CloseAt[k] : written.OpenAt[k]);
         }
 
-        var range = new TextRange(new TextPosition(line, regionStart), new TextPosition(line, regionEnd));
-        var edit = new LineEdit(line, regionStart, regionEnd, new TextEdit(range, written), Map);
-
-        return new Change(edit, null);
+        return new Change(EditOf(passage, regionStart, regionEnd, written.Text, Map), null);
     }
 
     /// <summary>
@@ -454,13 +592,16 @@ internal static partial class ColorSpan
     /// colored phrase that also holds bold, say. The piece either side of it would hold one of
     /// the bold's markers, so instead the selection gets a span of its own, inside the one
     /// around it, carrying every color it should show. A span inside a span is the one shape
-    /// the command otherwise never writes, and it is used only where flat runs cannot be.
+    /// the command otherwise never writes, and it is used only where flat runs cannot be, and
+    /// never across a line break.
     /// </summary>
-    private static Change Nested(string text, int line, LineReading reading, List<PaletteSpan> holding, int start, int end, Recoloring recoloring)
+    private static Change Nested(Passage passage, List<PaletteSpan> holding, int start, int end, Recoloring recoloring)
     {
-        bool holdsSpans = reading.Palette.Any(p => p.OpenStart >= start && p.CloseEnd <= end);
+        string text = passage.Text;
+        bool holdsSpans = passage.Reading.Palette.Any(p => p.OpenStart >= start && p.CloseEnd <= end);
+        bool crossesBreak = passage.Gaps.Any(g => start < g.End && g.Start < end);
 
-        if (holding.Count == 0 || holdsSpans)
+        if (holding.Count == 0 || holdsSpans || crossesBreak)
         {
             return new Change(null, Crossing);
         }
@@ -483,36 +624,41 @@ internal static partial class ColorSpan
 
         string open = wanted.OpenTag();
         string written = open + text[start..end] + PaletteClasses.CloseTag;
-        var range = new TextRange(new TextPosition(line, start), new TextPosition(line, end));
 
         int Map(int column, bool atEnd) =>
             column < start ? column
             : column > end ? column + open.Length + PaletteClasses.CloseTag.Length
             : column + open.Length;
 
-        var edit = new LineEdit(line, start, end, new TextEdit(range, written), Map);
-
-        return new Change(edit, null);
+        return new Change(EditOf(passage, start, end, written, Map), null);
     }
 
-    /// <summary>The stretch's words, each with the colors it will wear and the column it came from.</summary>
-    private sealed record Flattened(StringBuilder Characters, List<int> Origins, List<PaletteClasses> Classes, PaletteClasses Empty);
-
-    private static Flattened Flatten(string text, IReadOnlyList<PaletteSpan> palette, int regionStart, int regionEnd, int start, int end, Recoloring recoloring)
+    /// <summary>
+    /// The stretch's pieces, each with the colors it will wear and the column it came from. A
+    /// piece is one character of text, or a whole gap between two lines, which is never split.
+    /// </summary>
+    private sealed record Flattened(List<string> Pieces, List<int> Origins, List<PaletteClasses> Classes, List<bool> IsGap, PaletteClasses Empty)
     {
+        public int EndOf(int k) => Origins[k] + Pieces[k].Length;
+    }
+
+    private static Flattened Flatten(Passage passage, int regionStart, int regionEnd, int start, int end, Recoloring recoloring)
+    {
+        string text = passage.Text;
         Dictionary<int, PaletteSpan> opens = [];
         Dictionary<int, PaletteSpan> closes = [];
 
-        foreach (PaletteSpan span in palette.Where(p => p.OpenStart >= regionStart && p.CloseEnd <= regionEnd))
+        foreach (PaletteSpan span in passage.Reading.Palette.Where(p => p.OpenStart >= regionStart && p.CloseEnd <= regionEnd))
         {
             opens[span.OpenStart] = span;
             closes[span.CloseStart] = span;
         }
 
         List<PaletteSpan> open = [];
-        StringBuilder characters = new();
+        List<string> pieces = [];
         List<int> origins = [];
         List<PaletteClasses> classes = [];
+        List<bool> isGap = [];
         PaletteClasses empty = default;
 
         for (int at = regionStart; at < regionEnd;)
@@ -539,6 +685,17 @@ internal static partial class ColorSpan
                 continue;
             }
 
+            if (passage.Gaps.FirstOrDefault(g => g.Start == at) is { IsEmpty: false } gap)
+            {
+                pieces.Add(text[gap.Start..gap.End]);
+                origins.Add(at);
+                classes.Add(default);
+                isGap.Add(true);
+                at = gap.End;
+
+                continue;
+            }
+
             PaletteClasses wearing = Effective(open);
 
             if (at >= start && at < end)
@@ -546,26 +703,47 @@ internal static partial class ColorSpan
                 wearing = recoloring.To(wearing);
             }
 
-            characters.Append(text[at]);
+            pieces.Add(text[at].ToString());
             origins.Add(at);
             classes.Add(wearing);
+            isGap.Add(false);
             at++;
         }
 
-        return new Flattened(characters, origins, classes, empty);
+        // A gap wears the colors of the words either side when they agree, and so the run goes
+        // straight across it. Where they differ it wears none: the span before it closes at the
+        // end of its line, and the next opens at the start of the line below.
+        for (int k = 0; k < pieces.Count; k++)
+        {
+            if (isGap[k])
+            {
+                int before = isGap.FindLastIndex(k, g => !g);
+                int after = isGap.FindIndex(k, g => !g);
+                PaletteClasses left = before < 0 ? default : classes[before];
+                PaletteClasses right = after < 0 ? default : classes[after];
+
+                classes[k] = left == right ? left : default;
+            }
+        }
+
+        return new Flattened(pieces, origins, classes, isGap, empty);
     }
 
     /// <summary>
-    /// Writes the words back, one span per run of shared colors. For each word it records where
-    /// its run's opening tag ends and where the previous run's closing tag starts, which is how a
-    /// column is mapped through the rewrite.
+    /// The written stretch. For each piece: where its run's opening tag ends, where the previous
+    /// run's closing tag starts, and where the piece itself was written. That is how a column is
+    /// mapped through the rewrite.
     /// </summary>
-    private static (string Text, int[] OpenAt, int[] CloseAt, List<(int First, int Last)> Runs) Write(Flattened flat)
+    private sealed record Written(string Text, int[] OpenAt, int[] CloseAt, int[] PieceAt, List<(int First, int Last)> Runs);
+
+    /// <summary>Writes the pieces back, one span per run of shared colors.</summary>
+    private static Written Write(Flattened flat)
     {
         int count = flat.Origins.Count;
         StringBuilder written = new();
         int[] openAt = new int[count + 1];
         int[] closeAt = new int[count + 1];
+        int[] pieceAt = new int[count + 1];
         List<(int First, int Last)> runs = [];
 
         if (count == 0)
@@ -577,7 +755,7 @@ internal static partial class ColorSpan
                 written.Append(PaletteClasses.CloseTag);
             }
 
-            return (written.ToString(), openAt, closeAt, runs);
+            return new Written(written.ToString(), openAt, closeAt, pieceAt, runs);
         }
 
         int runStart = 0;
@@ -588,8 +766,8 @@ internal static partial class ColorSpan
 
             if (!boundary)
             {
-                openAt[k] = closeAt[k] = written.Length;
-                written.Append(flat.Characters[k]);
+                openAt[k] = closeAt[k] = pieceAt[k] = written.Length;
+                written.Append(flat.Pieces[k]);
 
                 continue;
             }
@@ -607,16 +785,16 @@ internal static partial class ColorSpan
                 written.Append(flat.Classes[k].OpenTag());
             }
 
-            openAt[k] = written.Length;
+            openAt[k] = pieceAt[k] = written.Length;
             runStart = k;
 
             if (k < count)
             {
-                written.Append(flat.Characters[k]);
+                written.Append(flat.Pieces[k]);
             }
         }
 
-        return (written.ToString(), openAt, closeAt, runs);
+        return new Written(written.ToString(), openAt, closeAt, pieceAt, runs);
     }
 
     /// <summary>The colors nested palette spans give their words: the innermost of each kind wins.</summary>
@@ -743,58 +921,6 @@ internal static partial class ColorSpan
         }
 
         return (start, end);
-    }
-
-    /// <summary>A line as the command sees it: where its text is, its palette spans, and what a span may not cut.</summary>
-    private sealed record LineReading(LineContent Content, IReadOnlyList<PaletteSpan> Palette, IReadOnlyList<InlineConstruct> Barriers);
-
-    /// <summary>The document, read lazily one line at a time, with its protected blocks found once.</summary>
-    private sealed class Page(EditContext context)
-    {
-        private readonly bool[] _protected = MarkdownRegionScanner.FindProtectedLines(context.Lines, includeIndentedCode: true, includeMathAndHtml: true);
-
-        private readonly Dictionary<int, LineReading> _read = [];
-
-        public string? Text(int line) => context.LineAt(line);
-
-        public bool IsProtected(int line) => _protected[line - context.FirstLine];
-
-        public LineReading Read(int line)
-        {
-            if (_read.TryGetValue(line, out LineReading? reading))
-            {
-                return reading;
-            }
-
-            string text = context.LineAt(line)!;
-            InlineReading inline = InlineMarks.Read(text);
-            List<PaletteSpan> palette = [];
-            List<InlineConstruct> barriers = [.. inline.Constructs];
-
-            foreach (InlineElement element in inline.Elements)
-            {
-                if (string.Equals(element.Open.Name, "span", StringComparison.OrdinalIgnoreCase)
-                    && ClassesOf(element.Open.Attributes) is { } classes)
-                {
-                    palette.Add(new PaletteSpan(element.Open.Start, element.Open.End, element.Close.Start, element.Close.End, classes));
-                }
-                else
-                {
-                    barriers.Add(new InlineConstruct(ConstructKind.Element, element.Open.Start, element.Close.End, element.Open.End, element.Close.Start));
-                }
-            }
-
-            foreach (InlineTag tag in inline.LooseTags)
-            {
-                barriers.Add(new InlineConstruct(ConstructKind.Tag, tag.Start, tag.End));
-            }
-
-            palette.Sort((x, y) => x.OpenStart.CompareTo(y.OpenStart));
-            reading = new LineReading(LineContents.Of(context.Lines, line - context.FirstLine), palette, barriers);
-            _read[line] = reading;
-
-            return reading;
-        }
     }
 
     /// <summary>

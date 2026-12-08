@@ -188,6 +188,30 @@ public sealed class SharedColorExportTests
         worn.Color.ShouldBe(Text("purple"));
     }
 
+    /// <summary>
+    /// A span across lines of one paragraph shades the space each line break becomes, so the
+    /// background runs on unbroken (docs/TextColor-Plan.md, section 9, WP-P1).
+    /// </summary>
+    [Theory]
+    [InlineData("<span class=\"mq-bg-yellow\">one\ntwo\nthree</span>\n")]
+    [InlineData("> <span class=\"mq-bg-yellow\">one\n> two\n> three</span>\n")]
+    [InlineData("- <span class=\"mq-bg-yellow\">one\n  two\n  three</span>\n")]
+    public async Task A_span_across_lines_shades_the_breaks_between_them(string markdown)
+    {
+        using ExportedDocument exported = await ExportedDocument.FromAsync(markdown);
+
+        exported.ValidationErrors().ShouldBeEmpty();
+
+        using WordprocessingDocument file = WordprocessingDocument.Open(exported.Path, false);
+
+        Paragraph paragraph = file.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().Single(p => p.InnerText.Contains("one", StringComparison.Ordinal));
+        List<Run> runs = [.. paragraph.Descendants<Run>().Where(r => r.InnerText.Length > 0)];
+
+        string.Concat(runs.Select(r => r.InnerText)).ShouldEndWith("one two three");
+        runs.Where(r => "one two three".Contains(r.InnerText, StringComparison.Ordinal))
+            .ShouldAllBe(r => r.RunProperties!.Shading!.Fill!.Value == Fill("yellow"));
+    }
+
     /// <summary>The color is the shared one, whatever theme the export is drawn in.</summary>
     [Fact]
     public async Task The_color_is_the_same_under_another_theme()

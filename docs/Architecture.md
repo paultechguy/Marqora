@@ -786,13 +786,24 @@ follows the same rule through `RunFormat`'s `PaletteInk` and `PaletteFill`, and 
 color as `auto`.
 
 **The command is text logic, not markup assembly.** `ColorSpan` in `PaulTechGuy.MQ.Editing`
-flattens a stretch of a line into characters, each carrying its two colors, sets the chosen
+flattens a stretch of a passage into characters, each carrying its two colors, sets the chosen
 kind on the selected ones, and writes back one span per run of characters that match. That one
 pass recolors in place, splits a phrase and merges neighbors. It nests a span only where flat
-runs would cut through other formatting, and a nested span can add or change a color but never
-take one away, because the outer one shows through. With no selection, the caret's phrase is
-found by a group rule: edges and tags count, the left phrase wins where two touch, the innermost
-wins where they nest, and a run of identical whole-line spans counts as one phrase.
+runs would cut through other formatting, never across a line break, and a nested span can add or
+change a color but never take one away, because the outer one shows through. With no selection,
+the caret's phrase is found by a group rule: edges and tags count, the left phrase wins where two
+touch, the innermost wins where they nest, spans of the same colors meeting across a line break
+are one phrase, and a run of identical wholly colored passages, such as list items, counts as one
+phrase.
+
+**A passage is the lines of one paragraph** (`ColorSpan.Passages.cs`). Markdown reads a line
+break inside a paragraph as a space, so a span per line left that space uncolored, and a
+background showed a gap at every break. A passage joins a paragraph's lines, a quote's at one
+depth, and a list item's, footnote's or definition's indented continuations; a lazy continuation,
+a new item, a heading or a change of quote depth starts another. It is read as one text with each
+line's prefix blanked, so emphasis across a break is seen as one pair. Between two lines' text
+lies a gap (trailing space or hard break, the newline, the next prefix), which a run of one color
+crosses but a tag never lands in, so the edit always keeps the lines it had.
 `InlineMarks.Read` and `LineContents.Of` tell it what a line holds, and
 `MarkdownRegionScanner` rules out code, front matter, math and HTML blocks. A selection that
 crosses a construct it cannot split is refused, with the reason in `EditResult.Refusal`, which

@@ -160,12 +160,12 @@ public class PainterTests
     }
 
     [Fact]
-    public void A_whole_note_is_painted_from_its_middle_line()
+    public void A_whole_note_is_painted_from_its_middle_line_as_one_span()
     {
         string note = $"{Yellow}first{End}\n{Yellow}mid¦dle{End}\n{Yellow}last{End}";
 
         Paint(note, RedOnYellowColors)
-            .ShouldBe($"{RedOnYellow}first{End}\n{RedOnYellow}middle{End}\n{RedOnYellow}last{End}");
+            .ShouldBe($"{RedOnYellow}first\nmiddle\nlast{End}");
     }
 
     [Fact]

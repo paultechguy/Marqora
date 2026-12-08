@@ -56,3 +56,9 @@ theme that tints them, which is all but Default.
 source to the bottom of a document could leave the preview's last lines out of sight, and you
 had to scroll the preview by itself to reach them. Now both scroll bars reach the bottom
 together, whichever pane you scroll.
+
+**A background colors a whole paragraph without gaps.** Coloring or painting several lines of
+one paragraph used to wrap each line on its own, which left the space at every line break
+uncolored, so a background showed white gaps through the paragraph. Now the lines of a
+paragraph, a quote or a list item share one colored span, and the background runs on unbroken.
+A paragraph colored the old way joins up the next time you recolor it.

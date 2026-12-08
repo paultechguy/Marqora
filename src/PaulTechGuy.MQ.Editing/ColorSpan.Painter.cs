@@ -67,8 +67,9 @@ internal static partial class ColorSpan
             return ColorReading.Refused(InProtectedBlock);
         }
 
-        LineReading reading = page.Read(line);
-        int column = Math.Clamp(caret.Column, 0, text.Length);
+        Passage passage = page.PassageAt(line)!;
+        LineReading reading = passage.Reading;
+        int column = passage.ToColumn(new TextPosition(line, Math.Clamp(caret.Column, 0, text.Length)));
 
         if (GroupSpan(reading.Palette, column) is not { } group)
         {
@@ -86,6 +87,8 @@ internal static partial class ColorSpan
     /// </summary>
     private static ColorReading ReadSelection(Page page, TextRange selection)
     {
+        Passage? previous = null;
+
         for (int line = selection.Start.Line; line <= selection.End.Line; line++)
         {
             if (page.Text(line) is not { } text)
@@ -93,16 +96,29 @@ internal static partial class ColorSpan
                 continue;
             }
 
-            if (text.Trim().Length > 0 && page.IsProtected(line))
+            if (page.IsProtected(line))
             {
-                return ColorReading.Refused(InProtectedBlock);
+                if (text.Trim().Length > 0)
+                {
+                    return ColorReading.Refused(InProtectedBlock);
+                }
+
+                continue;
             }
 
-            int from = line == selection.Start.Line ? selection.Start.Column : 0;
-            int to = line == selection.End.Line ? selection.End.Column : text.Length;
-            LineReading reading = page.Read(line);
+            Passage passage = page.PassageAt(line)!;
 
-            foreach (Stretch part in reading.Content.Parts)
+            if (passage == previous)
+            {
+                continue;
+            }
+
+            previous = passage;
+            int from = passage.ToColumn(Later(selection.Start, new TextPosition(passage.FirstLine, 0)));
+            int to = passage.ToColumn(Earlier(selection.End, new TextPosition(passage.LastLine, int.MaxValue)));
+            LineReading reading = passage.Reading;
+
+            foreach (Stretch part in passage.Parts)
             {
                 int stop = Math.Min(to, part.End);
                 int at = PastPaletteTags(reading.Palette, Math.Max(from, part.Start), stop);

@@ -179,11 +179,11 @@ public class ColorTests
     }
 
     [Fact]
-    public void A_three_line_note_is_recolored_from_its_middle_line()
+    public void A_note_colored_a_span_per_line_is_recolored_from_its_middle_line_as_one_span()
     {
         string note = $"{Red}one{End}\n{Red}t¦wo{End}\n{Red}three{End}";
 
-        Color(note, Text, "blue").ShouldBe($"{Blue}one{End}\n{Blue}two{End}\n{Blue}three{End}");
+        Color(note, Text, "blue").ShouldBe($"{Blue}one\ntwo\nthree{End}");
     }
 
     [Fact]
@@ -205,11 +205,11 @@ public class ColorTests
     }
 
     [Fact]
-    public void A_partial_span_on_the_caret_line_does_not_reach_the_lines_around_it()
+    public void A_phrase_runs_on_only_across_a_line_break_it_meets()
     {
         string lines = $"{Red}one{End}\nsee {Red}t¦wo{End}\n{Red}three{End}";
 
-        Color(lines, Text, "blue").ShouldBe($"{Red}one{End}\nsee {Blue}two{End}\n{Red}three{End}");
+        Color(lines, Text, "blue").ShouldBe($"{Red}one{End}\nsee {Blue}two\nthree{End}");
     }
 
     // ------------------------------------------------------------------- selections
@@ -292,9 +292,9 @@ public class ColorTests
     }
 
     [Fact]
-    public void A_selection_over_several_lines_is_one_result_and_so_one_undo_stop()
+    public void A_selection_over_several_paragraphs_is_one_result_and_so_one_undo_stop()
     {
-        EditResult result = Edits.Color(Marked("«one\ntwo\nthree»"), Text, "red");
+        EditResult result = Edits.Color(Marked("«one\n\ntwo\n\nthree»"), Text, "red");
 
         result.Edits.Count.ShouldBe(3);
     }
@@ -419,11 +419,17 @@ public class ColorTests
             .ShouldBe($"{RedOnYellow}a **<span class=\"mq-blue mq-bg-yellow\">bold{End}** b{End}");
     }
 
-    /// <summary>Bold that opens on one line may close on the next, so its marker is never put in a span.</summary>
+    /// <summary>
+    /// Bold that opens on one line and closes on the next is read as one pair (section 9, R5):
+    /// taking all of it is colored, and cutting through it is refused.
+    /// </summary>
     [Fact]
-    public void A_marker_whose_partner_is_on_another_line_is_refused()
+    public void Bold_across_a_line_break_is_one_pair()
     {
-        Refusal("«**bold\nstill bold**»", Text, "red").ShouldBe(Crossing);
+        Color("«**bold\nstill bold**»", Text, "red").ShouldBe($"{Red}**bold\nstill bold**{End}");
+        Refusal("**bo«ld\nstill» bold**", Text, "red").ShouldBeNull();
+        Refusal("**bold\nst«ill bold** af»ter", Text, "red").ShouldBe(Crossing);
+        Refusal("«before **bold\nst»ill bold**", Text, "red").ShouldBe(Crossing);
     }
 
     [Fact]
@@ -469,7 +475,8 @@ public class ColorTests
     [Fact]
     public void A_crlf_document_keeps_its_carriage_returns_outside_every_span()
     {
-        Color("«one\r\ntwo\r\n»three", Text, "red").ShouldBe($"{Red}one{End}\r\n{Red}two{End}\r\nthree");
+        Color("«one\r\ntwo\r\n»three", Text, "red").ShouldBe($"{Red}one\r\ntwo{End}\r\nthree");
+        Color("«one\r\n\r\ntwo»", Text, "red").ShouldBe($"{Red}one{End}\r\n\r\n{Red}two{End}");
         Color("on¦e\r\ntwo", Fill, "yellow").ShouldBe($"{Yellow}one{End}\r\ntwo");
     }
 
