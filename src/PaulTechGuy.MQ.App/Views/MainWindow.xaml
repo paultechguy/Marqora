@@ -691,6 +691,48 @@
                                         KeyboardAcceleratorTextOverride="Ctrl+G" />
 
                         <!--
+                            Bookmarks (docs/Bookmarks-Plan.md, WP-5), beside Go to Line because
+                            both take you to a place in the document. Nothing here writes: a
+                            bookmark is kept by Marqora, not in the text, so none of these is
+                            grayed on a read-only document. Toggle is grayed in Preview view
+                            (D16). The toolbar's split button carries the same list, and Show
+                            Bookmarks opens the window that lists them all (WP-6).
+                        -->
+                        <MenuFlyoutSubItem Text="Bookmarks">
+                            <MenuFlyoutSubItem.Icon>
+                                <FontIcon Glyph="&#xE8A4;" />
+                            </MenuFlyoutSubItem.Icon>
+                            <MenuFlyoutItem Text="Toggle Bookmark"
+                                            Command="{x:Bind ViewModel.ToggleBookmarkCommand}"
+                                            KeyboardAcceleratorTextOverride="Ctrl+F2" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Previous Bookmark"
+                                            Command="{x:Bind ViewModel.PreviousBookmarkCommand}"
+                                            KeyboardAcceleratorTextOverride="Shift+F2" />
+                            <MenuFlyoutItem Text="Next Bookmark"
+                                            Command="{x:Bind ViewModel.NextBookmarkCommand}"
+                                            KeyboardAcceleratorTextOverride="F2" />
+                            <MenuFlyoutItem Text="Previous Bookmark in All Files"
+                                            Command="{x:Bind ViewModel.PreviousBookmarkInAllFilesCommand}"
+                                            KeyboardAcceleratorTextOverride="Shift+Alt+F2" />
+                            <MenuFlyoutItem Text="Next Bookmark in All Files"
+                                            Command="{x:Bind ViewModel.NextBookmarkInAllFilesCommand}"
+                                            KeyboardAcceleratorTextOverride="Alt+F2" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Clear Bookmarks in Document"
+                                            Command="{x:Bind ViewModel.ClearDocumentBookmarksCommand}"
+                                            KeyboardAcceleratorTextOverride="Ctrl+Shift+F2" />
+                            <MenuFlyoutItem Text="Clear All Bookmarks"
+                                            Command="{x:Bind ViewModel.ClearAllBookmarksCommand}" />
+                            <MenuFlyoutItem Text="Undo Clear Bookmarks"
+                                            Command="{x:Bind ViewModel.UndoClearBookmarksCommand}" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Show Bookmarks…"
+                                            Command="{x:Bind ViewModel.ShowBookmarksCommand}"
+                                            KeyboardAcceleratorTextOverride="Alt+7" />
+                        </MenuFlyoutSubItem>
+
+                        <!--
                             Format Document, Format All Open Documents and the options dialog
                             behind them have moved to Tools. They were here because they act on
                             the whole document rather than on a selection, which is an Edit
@@ -1504,6 +1546,53 @@
                             ToolTipService.ToolTip="Scroll to the bottom">
                         <FontIcon Glyph="&#xE74B;" Style="{StaticResource MqIconStyle}" />
                     </Button>
+
+                    <!--
+                        Bookmarks (docs/Bookmarks-Plan.md, D7), with the other ways of moving
+                        through a document. The main part toggles a bookmark on the caret's line
+                        and is grayed in Preview view (D16); the arrow lists what Edit > Bookmarks
+                        does. One button rather than several, until the toolbar can show and hide
+                        groups. Not shed at narrow widths, like the color theme button.
+                    -->
+                    <SplitButton x:Name="BookmarksButton"
+                                 Style="{StaticResource MqSplitButtonStyle}"
+                                 Command="{x:Bind ViewModel.ToggleBookmarkCommand}"
+                                 ToolTipService.ToolTip="Toggle bookmark (Ctrl+F2)"
+                                 AutomationProperties.Name="Bookmarks">
+                        <FontIcon Glyph="&#xE8A4;" Style="{StaticResource MqIconStyle}" />
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="Toggle Bookmark"
+                                                Command="{x:Bind ViewModel.ToggleBookmarkCommand}"
+                                                KeyboardAcceleratorTextOverride="Ctrl+F2" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Previous Bookmark"
+                                                Command="{x:Bind ViewModel.PreviousBookmarkCommand}"
+                                                KeyboardAcceleratorTextOverride="Shift+F2" />
+                                <MenuFlyoutItem Text="Next Bookmark"
+                                                Command="{x:Bind ViewModel.NextBookmarkCommand}"
+                                                KeyboardAcceleratorTextOverride="F2" />
+                                <MenuFlyoutItem Text="Previous Bookmark in All Files"
+                                                Command="{x:Bind ViewModel.PreviousBookmarkInAllFilesCommand}"
+                                                KeyboardAcceleratorTextOverride="Shift+Alt+F2" />
+                                <MenuFlyoutItem Text="Next Bookmark in All Files"
+                                                Command="{x:Bind ViewModel.NextBookmarkInAllFilesCommand}"
+                                                KeyboardAcceleratorTextOverride="Alt+F2" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Clear Bookmarks in Document"
+                                                Command="{x:Bind ViewModel.ClearDocumentBookmarksCommand}"
+                                                KeyboardAcceleratorTextOverride="Ctrl+Shift+F2" />
+                                <MenuFlyoutItem Text="Clear All Bookmarks"
+                                                Command="{x:Bind ViewModel.ClearAllBookmarksCommand}" />
+                                <MenuFlyoutItem Text="Undo Clear Bookmarks"
+                                                Command="{x:Bind ViewModel.UndoClearBookmarksCommand}" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Show Bookmarks…"
+                                                Command="{x:Bind ViewModel.ShowBookmarksCommand}"
+                                                KeyboardAcceleratorTextOverride="Alt+7" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
 
                     <Rectangle x:Name="ScrollSyncDivider"
                                Width="1" Height="20" Margin="6,0"
@@ -3335,7 +3424,15 @@
                     Two elements rather than one with bound brushes, because a brush resolved
                     in code answers to the OS theme rather than Marqora's - see the note in
                     docs/Architecture.md. In markup, ThemeResource follows the app.
+
+                    The action link after it, such as Undo after a clear, sits outside the Grid
+                    that carries the message's automation name, so Narrator reads the message
+                    and can still reach the link as a button of its own. It goes when the message
+                    is replaced (StatusAction in MainViewModel).
                 -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            Spacing="10">
                 <Grid HorizontalAlignment="Left"
                       ToolTipService.ToolTip="{x:Bind ToolTipOrNone(ViewModel.StatusDetail), Mode=OneWay}"
                       AutomationProperties.LiveSetting="Polite"
@@ -3388,6 +3485,14 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <controls:HandCursorButton Style="{StaticResource MqPathLinkStyle}"
+                                           VerticalAlignment="Center"
+                                           Margin="0"
+                                           Content="{x:Bind ViewModel.StatusActionLabel, Mode=OneWay}"
+                                           Command="{x:Bind ViewModel.StatusActionCommand, Mode=OneWay}"
+                                           Visibility="{x:Bind VisibleWhen(ViewModel.HasStatusAction), Mode=OneWay}" />
+                </StackPanel>
 
                 <!--
                     Tabs whose files changed while the user was looking at a different one.

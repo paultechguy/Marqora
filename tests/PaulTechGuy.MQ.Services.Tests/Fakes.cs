@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Paul Carver
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Logging.Abstractions;
 using PaulTechGuy.MQ.Abstractions;
+using PaulTechGuy.MQ.Abstractions.Repositories;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Folders;
@@ -326,6 +328,8 @@ internal sealed class FakeAppPaths(string root) : IAppPaths
 
     public string DocumentPinsFilePath => System.IO.Path.Combine(DataDirectory, "document-pins.json");
 
+    public string BookmarksFilePath => System.IO.Path.Combine(DataDirectory, "bookmarks.json");
+
     public string UserDictionaryPath => System.IO.Path.Combine(DataDirectory, "user-dictionary.txt");
 
     public string LogDirectory => System.IO.Path.Combine(DataDirectory, "logs");
@@ -349,4 +353,43 @@ internal sealed class FakeAppPaths(string root) : IAppPaths
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(System.IO.Path.Combine(InstallDirectory, "Assets"));
     }
+}
+
+/// <summary>
+/// Bookmarks held in memory, with no file behind them: what the last write was given, and how
+/// many writes and deletes there were. <see cref="BookmarksServiceTests"/> drives the real service
+/// over it.
+/// </summary>
+internal sealed class FakeBookmarksRepository : IBookmarksRepository
+{
+    public StoredBookmarks Stored { get; set; } = StoredBookmarks.Empty;
+
+    /// <summary>What the last write was given, or null before the first.</summary>
+    public StoredBookmarks? Saved { get; private set; }
+
+    public int SaveCount { get; private set; }
+
+    public int DeleteCount { get; private set; }
+
+    public Task<StoredBookmarks> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Stored);
+
+    public Task SaveAsync(StoredBookmarks bookmarks, CancellationToken cancellationToken = default)
+    {
+        Saved = bookmarks;
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(CancellationToken cancellationToken = default)
+    {
+        DeleteCount++;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>The real bookmarks service over an in-memory store, for tests that construct a workspace.</summary>
+internal static class FakeBookmarks
+{
+    public static BookmarksService Create(FakeBookmarksRepository? repository = null) =>
+        new(repository ?? new FakeBookmarksRepository(), NullLogger<BookmarksService>.Instance);
 }

@@ -63,6 +63,7 @@ public sealed class PreferencesTransferTests : IDisposable
         AutoSaveDelaySeconds = 45,
         NewFileLineEnding = LineEndingStyle.Lf,
         WriteUtf8Bom = true,
+        KeepBookmarks = false,
         LogRetentionDays = 90,
         UpdateReminderDays = 60,
         ShowOutline = false,
@@ -323,6 +324,7 @@ public sealed class PreferencesTransferTests : IDisposable
             // A member in one list and not the other is exactly the leak this test exists to
             // catch, and it needs a value here to be able to.
             ExportReportWindow = new WindowPlacement { Width = 999, Height = 1_010 },
+            BookmarksWindow = new WindowPlacement { Width = 1_111, Height = 1_212 },
             FolioWindow = new WindowPlacement { Width = 777, Height = 888 },
             FolioProblemsHeight = 123,
             PreferencesWindow = new WindowPlacement { Width = 555, Height = 666 },

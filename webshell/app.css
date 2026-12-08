@@ -181,14 +181,22 @@ body {
   rendered its content into a pane of no width, and the view simply looked empty. Explicit
   placement makes a pane's column independent of how many siblings are in flow.
 */
-.mq-pane--source { grid-column: 1; }
-.mq-splitter { grid-column: 2; }
-.mq-pane--preview { grid-column: 3; }
+.mq-pane--source { grid-column: 1; grid-row: 1; }
+.mq-splitter { grid-column: 2; grid-row: 1; }
+.mq-pane--preview { grid-column: 3; grid-row: 1; }
+
+/*
+  The row is named for the same reason. The bookmark rail shares the preview's cell, and an item
+  placed explicitly is placed first: without a row of its own, the preview would be put in a
+  second row below it.
+*/
+.mq-bookmark-rail { grid-column: 3; grid-row: 1; }
 
 .mq-root[data-view="Source"] { grid-template-columns: 1fr 0 0; }
 .mq-root[data-view="Preview"] { grid-template-columns: 0 0 1fr; }
 
 .mq-root[data-view="Source"] .mq-pane--preview,
+.mq-root[data-view="Source"] .mq-bookmark-rail,
 .mq-root[data-view="Source"] .mq-splitter,
 .mq-root[data-view="Preview"] .mq-pane--source,
 .mq-root[data-view="Preview"] .mq-splitter {
@@ -483,6 +491,73 @@ a.mq-blocked-media {
   background: var(--mq-bg);
   /* Keeps the scroll position stable while the preview re-renders as the user types. */
   overflow-anchor: none;
+}
+
+/* ------------------------------------------------------------ bookmarks */
+
+/*
+  A bookmark in the source pane's glyph margin (docs/Bookmarks-Plan.md, D13): a ribbon in the
+  accent, drawn by a pseudo-element so the decoration Monaco sizes stays the hit area. The hint
+  is the same ribbon, faint, on the line under the pointer.
+*/
+.monaco-editor .mq-bookmark::before,
+.monaco-editor .mq-bookmark-hint::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  background: var(--mq-accent);
+}
+
+.monaco-editor .mq-bookmark-hint::before {
+  background: var(--mq-text-tertiary);
+  opacity: 0.45;
+}
+
+/*
+  The preview's ticks (D14), over the right edge of the pane where its scroll bar is. The rail
+  takes no pointer, so the scroll bar underneath still does; each tick is centered on its
+  bookmark's height in the page. The first ticks were 4 by 2 px and hard to find; these cover
+  most of the scroll bar's width, and a ring in the page's color sets each one apart from the
+  thumb it sits on.
+*/
+.mq-bookmark-rail {
+  justify-self: end;
+  position: relative;
+  width: 10px;
+  height: 100%;
+  margin-right: 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mq-bookmark-rail__tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  background: var(--mq-accent);
+  box-shadow: 0 0 0 1px var(--mq-bg);
+}
+
+/* High contrast throws background colors away, which would take both marks with them. */
+@media (forced-colors: active) {
+  .monaco-editor .mq-bookmark::before,
+  .mq-bookmark-rail__tick {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .monaco-editor .mq-bookmark-hint::before {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
 }
 
 /* ------------------------------------------------------------- splitter */
@@ -1655,6 +1730,7 @@ a.mq-blocked-media {
 
   .mq-pane--source,
   .mq-splitter,
+  .mq-bookmark-rail,
   .mq-zoom-badge,
   .mq-link-status,
   .mq-boot,

@@ -216,6 +216,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly ComboBox _startup;
     private readonly NumberBox _recentLimit;
     private readonly CheckBox _reloadOnChange;
+    private readonly CheckBox _keepBookmarks;
     private readonly ComboBox _autoSave;
     private readonly NumberBox _autoSaveDelay;
     private readonly ComboBox _lineEnding;
@@ -529,6 +530,9 @@ internal sealed class PreferencesWindow : PaletteWindow
             {
                 NewFileLineEnding = (LineEndingStyle)Math.Max(0, _lineEnding.SelectedIndex),
             }));
+
+        _keepBookmarks = BuildCheck("Keep bookmarks between sessions");
+        Bind(_keepBookmarks, v => _vm.SetKeepBookmarksAsync(v));
 
         _writeBom = BuildCheck("Write a UTF-8 byte order mark in new files");
         Bind(_writeBom, v => _vm.UpdateAsync(s => s with { WriteUtf8Bom = v }));
@@ -1265,6 +1269,8 @@ internal sealed class PreferencesWindow : PaletteWindow
         panel.Children.Add(Heading("STARTUP"));
         panel.Children.Add(Field("When Marqora opens", _startup));
         panel.Children.Add(NumberField("Recent files to keep", _recentLimit, FilesPage));
+        panel.Children.Add(_keepBookmarks);
+        panel.Children.Add(Note("Bookmarks are kept by Marqora, never in your documents."));
 
         panel.Children.Add(Divider());
         panel.Children.Add(Heading("SAVING"));
@@ -1899,6 +1905,7 @@ internal sealed class PreferencesWindow : PaletteWindow
 
             _startup.SelectedIndex = (int)s.Startup;
             _reloadOnChange.IsChecked = s.ReloadOnExternalChange;
+            _keepBookmarks.IsChecked = s.KeepBookmarks;
             _lineEnding.SelectedIndex = (int)s.NewFileLineEnding;
             _writeBom.IsChecked = s.WriteUtf8Bom;
 

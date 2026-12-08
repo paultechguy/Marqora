@@ -30,6 +30,7 @@ public sealed class ReviewLockTests : IDisposable
             _settings,
             _locks,
             new FakeDocumentPins(),
+            FakeBookmarks.Create(),
             new FakeRecycleBin(),
             NullLogger<DocumentWorkspace>.Instance);
         _workspace.Changed += (_, e) => _changes.Add(e);

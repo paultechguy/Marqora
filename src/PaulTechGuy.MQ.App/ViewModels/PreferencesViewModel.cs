@@ -151,6 +151,8 @@ public sealed class PreferencesViewModel(
 
     public void SetReloadOnExternalChange(bool value) => main.SetReloadOnExternalChange(value);
 
+    public Task SetKeepBookmarksAsync(bool value) => main.SetKeepBookmarksAsync(value);
+
     public void SetTheme(AppTheme theme) => main.ApplyTheme(theme);
 
     /// <summary>Every color theme, in the order the dialog lists them: Default first.</summary>
@@ -236,6 +238,7 @@ public sealed class PreferencesViewModel(
         await main.ApplyColorThemeAsync(restored.ColorTheme).ConfigureAwait(true);
         await main.ApplyExportColorThemeAsync(restored.ExportColorTheme).ConfigureAwait(true);
         SetReloadOnExternalChange(restored.ReloadOnExternalChange);
+        await main.SetKeepBookmarksAsync(restored.KeepBookmarks).ConfigureAwait(true);
 
         await main.SetWordWrapAsync(restored.WordWrapEnabled).ConfigureAwait(true);
         await main.SetLineNumbersAsync(restored.ShowLineNumbers).ConfigureAwait(true);

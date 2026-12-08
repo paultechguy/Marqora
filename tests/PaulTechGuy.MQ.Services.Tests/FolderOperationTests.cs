@@ -32,6 +32,7 @@ public sealed class FolderOperationTests : IDisposable
             new FakeSettingsService(),
             _locks,
             _pins,
+            FakeBookmarks.Create(),
             _bin,
             NullLogger<DocumentWorkspace>.Instance);
 

@@ -1371,12 +1371,20 @@ out of Alt+Tab and the taskbar, paints its caption to match the theme, and remem
 left. Subclasses keep what is genuinely theirs — their content, when they show and hide, and what
 they do about a theme change beyond the caption.
 
-There are five: `CheatsheetWindow`, `FindAllWindow`, `PreferencesWindow`, `FolioWindow` and
-`ExportReportWindow`. They divide into two kinds, and which kind a new one is decides how it is
-built. The first three are **kept and hidden**, because what is in them is worth coming back to —
-the last search, the scroll position, a page of settings. The last two are **built per use and
-closed**, because each describes one particular thing that has already happened, and stale advice
-about a share or an export that has since been done again is worse than no window.
+There are six: `CheatsheetWindow`, `FindAllWindow`, `PreferencesWindow`, `BookmarksWindow`,
+`FolioWindow` and `ExportReportWindow`. They divide into two kinds, and which kind a new one is
+decides how it is built. The first four are **kept and hidden**, because what is in them is worth
+coming back to — the last search, the scroll position, a page of settings, a filtered list. The
+last two are **built per use and closed**, because each describes one particular thing that has
+already happened, and stale advice about a share or an export that has since been done again is
+worse than no window.
+
+`BookmarksWindow` is the one that never goes stale, and so never has to say so. Its rows are not
+a snapshot: they are the bookmarks store, which the source pane reports into as the text moves,
+rebuilt at most every 250 ms and changed in place so the list does not jump while someone types.
+A row goes to a bookmark by its id, never by the line it shows, so a row that is a moment behind
+still lands on the right line. What it cannot see from the store, whether a closed file can still
+be found, is looked up in the background whenever it comes to the front.
 
 **Placement is the base's job, not the subclass's.** `SavedPlacement` and `StorePlacement` are the
 two abstract members, and they are the whole of what a window has to say about where it lives;
@@ -1400,8 +1408,8 @@ below records what that cost.
 
 ### Nothing in the app is modal
 
-There is no `EnableWindow`, no owner-disabling and no modal helper anywhere in Marqora, and all
-three palette windows are modeless — Preferences included, which is the one most people assume
+There is no `EnableWindow`, no owner-disabling and no modal helper anywhere in Marqora, and every
+palette window is modeless — Preferences included, which is the one most people assume
 blocks.
 
 `EnsureOwned` is not modality and should not be mistaken for it. It sets `GWLP_HWNDPARENT`, which

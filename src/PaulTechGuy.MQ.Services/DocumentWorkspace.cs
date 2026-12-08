@@ -32,6 +32,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
     private readonly ISettingsService _settings;
     private readonly IDocumentLocks _locks;
     private readonly IDocumentPins _pins;
+    private readonly IBookmarks _bookmarks;
     private readonly IRecycleBin _recycleBin;
     private readonly ILogger<DocumentWorkspace> _logger;
 
@@ -77,6 +78,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         ISettingsService settings,
         IDocumentLocks locks,
         IDocumentPins pins,
+        IBookmarks bookmarks,
         IRecycleBin recycleBin,
         ILogger<DocumentWorkspace> logger)
     {
@@ -84,6 +86,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         _settings = settings;
         _locks = locks;
         _pins = pins;
+        _bookmarks = bookmarks;
         _recycleBin = recycleBin;
         _logger = logger;
     }
@@ -463,6 +466,12 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
             await _pins.SetAsync(fullPath, true, cancellationToken).ConfigureAwait(false);
         }
 
+        // Bookmarks travel as the pin does, and for the same reason: the tab has not moved. An
+        // untitled document's are filed under the path for the first time; a titled one's leave
+        // the old file, so saving v2, v3 and v4 does not leave a trail of old versions behind
+        // (docs/Bookmarks-Plan.md, D12).
+        await _bookmarks.SaveAsAsync(_bookmarks.KeyFor(leaving, id), fullPath, cancellationToken).ConfigureAwait(false);
+
         _documents[index] = _documents[index] with
         {
             Path = fullPath,
@@ -724,6 +733,12 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         _suppressWatchUntil.Remove(id);
         _documents.RemoveAt(index);
 
+        // An untitled document's bookmarks have nowhere to be kept, so they go with the tab.
+        if (document.Path is null)
+        {
+            _bookmarks.Forget(BookmarkKeys.Untitled(id));
+        }
+
         lock (_gate)
         {
             // A rename or delete holding the gate drops it itself when it lets go.
@@ -803,6 +818,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         // Collected while the old path still exists: a link there can only be resolved now.
         PreparedMove marks = _locks.PrepareMove(source);
         PreparedMove pins = _pins.PrepareMove(source);
+        PreparedMove bookmarks = _bookmarks.PrepareMove(source);
 
         try
         {
@@ -832,6 +848,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         // read back after (C5's order), so the store stays the one thing that decides.
         await _locks.CompleteMoveAsync(marks, target, CancellationToken.None).ConfigureAwait(false);
         await _pins.CompleteMoveAsync(pins, target, CancellationToken.None).ConfigureAwait(false);
+        await _bookmarks.CompleteMoveAsync(bookmarks, target, CancellationToken.None).ConfigureAwait(false);
 
         var renamed = new List<MarkdownDocument>();
 
@@ -946,6 +963,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         }
 
         await _pins.RemoveUnderAsync(full, CancellationToken.None).ConfigureAwait(false);
+        await _bookmarks.RemoveUnderAsync(full, CancellationToken.None).ConfigureAwait(false);
 
         _logger.LogInformation(
             "{How} {Path}, closing {Count} open document(s).",

@@ -211,6 +211,7 @@ would rather not reach for the mouse.
 | 🎨  | **A formatting bar that pays attention** | Bold, lists, headings and the rest, one click away — and the buttons light up for whatever the caret is sitting inside                                                                                                                   |
 | 🔍  | **Find All**                             | Every match in one window, across one tab or all of them, grouped by document. Walk the list with the arrow keys and the editor follows along                                                                                            |
 | 🔁  | **Replace All**                          | The same window with a replacement box, across every open tab at once. Regular-expression capture groups, a count to confirm against, and one undo per document                                                                          |
+| 🔖  | **Bookmarks**                            | `Ctrl+F2` marks a line, `F2` jumps between marks, and `Alt+F2` carries on into your other files. A window lists every bookmark in every file. Kept by Marqora, never written into your documents                                        |
 | 🧭  | **Outline panel**                        | Every heading beside the document, highlighting whichever section you are reading. `Alt+Shift+4` puts the keyboard in it, and the arrow keys walk the document from there. Docked, or tucked on the window's edge until you want it   |
 | 🧹  | **One-key document formatting**          | Sixteen independently switchable tidy-up rules, `Shift+Alt+F` to run them, `Ctrl+Z` to take the whole thing back. Never changes a single rendered word                                                                                   |
 | 📊  | **Mermaid 11 diagrams**                  | Flowcharts, sequence, class, state and the rest, rendered inline, re-themed with the app and cached so typing stays fast                                                                                                                 |
@@ -546,6 +547,35 @@ document at a time; this one covers every open tab.
 Nothing is written to disk: each document it touches simply becomes unsaved. A search matching
 more than 5,000 times is refused rather than confirmed, since it stops scanning part-way and
 would rewrite an arbitrary part of the workspace.
+
+**Bookmarks**
+
+A bookmark marks a line you keep coming back to. It shows as a teal ribbon in the margin to
+the left of the line numbers and a tick in the scroll bar, and the preview has ticks of its own
+beside its scroll bar. It stays with its line as you edit above it.
+
+| Command                        | Shortcut        | What it does                                                                                     |
+| ------------------------------ | --------------- | ------------------------------------------------------------------------------------------------ |
+| Toggle bookmark                | `Ctrl+F2`       | Marks or unmarks the cursor's line. A click in the margin, or the toolbar's bookmark button, too |
+| Next / previous bookmark       | `F2` / `Shift+F2` | Moves through the document's bookmarks, wrapping at either end                                 |
+| Next / previous in all files   | `Alt+F2` / `Shift+Alt+F2` | Carries on into your other files, opening one that is closed and skipping one that is gone |
+| Clear bookmarks in document    | `Ctrl+Shift+F2` | Clears the document's bookmarks; **Undo** on the status bar puts them back                       |
+| Show bookmarks                 | `Alt+7`         | Opens the Bookmarks window                                                                       |
+
+The **Bookmarks window** lists every bookmark in every file, grouped by file in the order each
+got its first one, with a filter box at the top. Selecting a row shows that line without taking
+the keyboard, so the arrow keys walk the list with the editor following; `Enter` or a
+double-click goes there and hands the keyboard to the text. Each row has its own delete button,
+and the footer clears the selected file, the files that are no longer there, or everything. A
+clear can be undone from the status bar or `Edit > Bookmarks` until your next bookmark change.
+
+Bookmarks follow your files. Renaming or moving a file in the folder panel, or saving it under
+a new name, takes its bookmarks along; deleting it there removes them. A file renamed outside
+Marqora shows as *not found* in the window rather than losing its bookmarks quietly.
+
+They are kept by Marqora, in a file of its own beside the settings, and never written into a
+document, so no print, PDF, Word file or other export carries one. **Keep bookmarks between
+sessions**, in `View > Preferences > Files`, starts each session fresh instead when it is off.
 
 **Writing markdown**
 

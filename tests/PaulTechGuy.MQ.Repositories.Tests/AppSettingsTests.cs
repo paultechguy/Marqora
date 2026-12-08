@@ -163,6 +163,10 @@ public sealed class AppSettingsTests : IDisposable
         settings.NewFileLineEnding.ShouldBe(LineEndingStyle.Detect);
         settings.WriteUtf8Bom.ShouldBeFalse();
 
+        // Bookmarks are kept unless the user says otherwise (D10): one that vanished at the next
+        // launch would look like a bug. Kept in Marqora's own file, so no document is touched.
+        settings.KeepBookmarks.ShouldBeTrue();
+
         // Find All listed matches and waited to be told which one to go to, so a file written
         // before this existed must not start jumping to the first one - and possibly to
         // another tab - the moment a search finishes.
@@ -230,6 +234,7 @@ public sealed class AppSettingsTests : IDisposable
             AutoSaveDelaySeconds = 45,
             NewFileLineEnding = LineEndingStyle.Lf,
             WriteUtf8Bom = true,
+            KeepBookmarks = false,
             PdfSetup = new PdfPageSetup { Paper = PaperSize.A4, Orientation = PageOrientation.Landscape },
             DocxSetup = new DocxExportSetup
             {

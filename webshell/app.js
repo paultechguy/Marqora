@@ -71,6 +71,7 @@
     post('log', { level: level, message: String(message), detail: detail ? String(detail) : '' });
   }
 
+
   window.addEventListener('error', function (e) {
     report('error', e.message, e.error && e.error.stack ? e.error.stack : e.filename + ':' + e.lineno);
   });
@@ -91,6 +92,7 @@
     monacoHost: document.getElementById('monaco-host'),
     zoomBadge: document.getElementById('zoom-badge'),
     linkStatus: document.getElementById('link-status'),
+    bookmarkRail: document.getElementById('bookmark-rail'),
     boot: document.getElementById('boot')
   };
 
@@ -1534,6 +1536,11 @@
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(function () {
       state.lineMapDirty = true;
+
+      // Directly rather than through reanchorPreview, which stands down while the preview owns
+      // the sync: a picture arriving moves every tick below it either way.
+      scheduleBookmarkRail();
+
       if (syncOwner !== 'preview') { reanchorPreview(); }
     }).observe(els.preview);
   }
@@ -2941,6 +2948,7 @@
 
     lastRender =Promise.all([renderDiagrams(), renderMath(), highlightCode()]).then(function () {
       buildLineMap();
+      scheduleBookmarkRail();
 
       if (generation === state.renderGeneration) {
         state.renderSettled = generation;
@@ -4135,6 +4143,14 @@
         'editorError.foreground': token('--mq-blocked'),
 
         /*
+          The bookmark tick (docs/Bookmarks-Plan.md, D13), on a free registered slot for the same
+          reason the error slot above carries the blocked pictures: the merge-conflict ruler is
+          never drawn in this editor. See BOOKMARK_TICK_COLOR. The accent, like the bookmark in
+          the gutter, and full width, so it reads over a spelling tick on the same line.
+        */
+        [BOOKMARK_TICK_COLOR]: accent,
+
+        /*
           One color for both, so a selection does not change color when the keyboard
           leaves the editor.
 
@@ -4177,7 +4193,10 @@
       'editorHint.foreground': token('--mq-text-tertiary'),
 
       // The blocked-picture tick. See the light theme above for why the error slot carries it.
-      'editorError.foreground': token('--mq-blocked')
+      'editorError.foreground': token('--mq-blocked'),
+
+      // The bookmark tick. See the light theme above.
+      [BOOKMARK_TICK_COLOR]: accent
     };
 
     /*
@@ -4521,6 +4540,22 @@
     // Insert > Reference to Heading. Answered here for the same reason as Ctrl+. above: the
     // picker opens at the caret, and only this side knows where that is.
     { ctrl: true, code: 'KeyR', run: requestReferenceAtCaret },
+
+    /*
+      Bookmarks (docs/Bookmarks-Plan.md, D6 and D9). Toggling and moving are answered here,
+      because only this side knows where the caret and the bookmarks are; moving between files
+      starts here too, and goes to the host only past the last bookmark in this document.
+
+      These take the keys from Monaco's Rename Symbol (F2), Change All Occurrences (Ctrl+F2) and
+      Linked Editing (Ctrl+Shift+F2), none of which does anything useful in markdown.
+    */
+    { ctrl: true, code: 'F2', run: toggleBookmarkAtCaret },
+    { code: 'F2', run: gotoBookmarkKey(1, false) },
+    { shift: true, code: 'F2', run: gotoBookmarkKey(-1, false) },
+    { alt: true, code: 'F2', run: gotoBookmarkKey(1, true) },
+    { shift: true, alt: true, code: 'F2', run: gotoBookmarkKey(-1, true) },
+    { ctrl: true, shift: true, code: 'F2', run: 'bookmarks.clearDocument' },
+    { alt: true, code: 'Digit7', run: 'bookmarks.window' },
 
     /*
       Zoom, answered here rather than by the host: the panes are this file's to scale, and
@@ -4923,6 +4958,10 @@
       fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mq-font-mono').trim(),
       fontSize: state.sourceFontBase * (state.sourceZoom / 100),
       lineNumbers: 'on',
+
+      // The bookmark column (docs/Bookmarks-Plan.md, D13). On by Monaco's default as well, and
+      // said here so the gutter does not hang on a default.
+      glyphMargin: true,
       wordWrap: 'on',
       wrappingIndent: 'same',
       minimap: { enabled: false },
@@ -5010,6 +5049,7 @@
       contextmenu: false,
       scrollbar: { verticalScrollbarSize: 12, horizontalScrollbarSize: 12, useShadows: false }
     });
+
 
     state.editor.onDidChangeModelContent(function () {
       updateWrapGlyphs();
@@ -5174,13 +5214,19 @@
 
     // The host needs to know which pane the user is working in, so toolbar and keyboard
     // zoom commands act on the pane the user is actually looking at.
+    // Remembered here as well, for the one thing this side decides by it: which pane a bookmark
+    // moves in split view with sync off. See revealBookmarkLine.
     state.editor.onDidFocusEditorWidget(function () {
+      state.focusedPane = 'Source';
       post('paneFocused', { pane: 'Source' });
     });
 
     els.previewPane.addEventListener('pointerdown', function () {
+      state.focusedPane = 'Preview';
       post('paneFocused', { pane: 'Preview' });
     });
+
+    wireBookmarkGutter(monaco);
 
     wireFormatBrush();
 
@@ -6248,7 +6294,7 @@
   function openTab(id, text, html) {
     if (!state.monaco || state.tabs[id]) { return; }
 
-    state.tabs[id] = {
+    var tab = state.tabs[id] = {
       model: state.monaco.editor.createModel(text, 'markdown'),
       viewState: null,
       html: html,
@@ -6275,8 +6321,34 @@
 
       // A reviewer's comments, when this document is under review: { active, comments }. Per
       // tab so a tab switch redraws the right ones. See setReview.
-      review: null
+      review: null,
+
+      /*
+        Bookmarks, as this document's text now places them: [{ id, line, text, length, moved }]
+        in the order they were made. The snapshot is what the tracker reasons from, and
+        bookmarkInk only draws it. See the bookmarks section.
+      */
+      bookmarks: [],
+      bookmarkInk: [],
+
+      // Raised by every whole-document replacement and every setBookmarks; a report carries it,
+      // so the host can refuse one that describes text a Format has since replaced.
+      bookmarkGeneration: 0,
+
+      // The report waiting out its delay, and the generation of a replacement whose relocated
+      // bookmarks the host has not sent back yet (null when none is).
+      bookmarkTimer: 0,
+      bookmarkAwaiting: null,
+      bookmarkTextBefore: '',
+      bookmarkReplacing: false,
+
+      // Snapshots by alternative version id, for undo and redo, and the version last seen.
+      bookmarkVersions: [],
+      bookmarkSeenVersion: 0
     };
+
+    tab.bookmarkSeenVersion = tab.model.getAlternativeVersionId();
+    tab.model.onDidChangeContent(function (e) { trackBookmarks(id, e); });
   }
 
   /*
@@ -6284,7 +6356,7 @@
 
     A theme change redraws diagrams only when the theme they show is not the one in force,
     which is what lets a gallery preview that is abandoned before the pointer rests cost
-    nothing at all: the timer is cancelled, the theme goes back, and the two still agree.
+    nothing at all: the timer is canceled, the theme goes back, and the two still agree.
     The cache is keyed by the themed definition, so a theme already seen redraws from it.
   */
   var DIAGRAM_PREVIEW_REST = 300;
@@ -6512,6 +6584,10 @@
     var tab = state.tabs[id];
     if (!tab) { return; }
 
+    // A report still waiting out its delay goes now; afterwards there is no model to read.
+    if (tab.bookmarkTimer) { reportBookmarks(id); }
+    if (state.bookmarkArrival && state.bookmarkArrival.tabId === id) { state.bookmarkArrival = null; }
+
     // A model still attached to the editor must be detached before disposal.
     if (state.activeTabId === id) {
       state.activeTabId = null;
@@ -6535,6 +6611,7 @@
     els.previewPane.scrollTop = 0;
     state.lineMapDirty = true;
     updateWrapGlyphs();
+    scheduleBookmarkRail();
   }
 
   /*
@@ -6598,6 +6675,781 @@
     }
 
     return null;
+  }
+
+  // -------------------------------------------------------------- bookmarks
+
+  /*
+    Bookmarks (docs/Bookmarks-Plan.md, D2, D4 to D6, D13 and D14).
+
+    The host keeps the record, which outlives the tab and the session; this side knows where each
+    bookmark is now. Each tab holds a snapshot, [{ id, line, text, length, moved }] in the order
+    the bookmarks were made, and the snapshot is the truth: the decorations only draw it.
+
+    Monaco has no "before change" hook, and by the time a change event arrives a decoration over a
+    rewritten line may already have collapsed somewhere else. So the tracker reasons from the
+    snapshot and the event's list of changes, never from where a decoration ended up, and draws
+    the decorations again from what it decided.
+
+    A whole-document replacement (Format, Replace All, a reload) is not tracked here at all. It is
+    one change over everything, and only the host has both texts to diff: the bookmarks are hidden,
+    the host is told (bookmarksDisplaced), and it sends back where they belong (setBookmarks).
+  */
+  var BOOKMARK_TEXT_LIMIT = 200; // Bookmark.TextLimit: longer lines are matched by how they start.
+  var BOOKMARK_REPORT_DELAY = 300;
+  var BOOKMARK_VERSIONS_KEPT = 20;
+
+  // A registered overview-ruler color nothing in this editor draws with: the merge-conflict
+  // ruler, which the standalone editor never shows. defineThemes points it at the accent, and
+  // Monaco looks it up again on every setTheme, so the tick follows the theme without a redraw.
+  var BOOKMARK_TICK_COLOR = 'editorOverviewRuler.commonContentForeground';
+
+  var bookmarkSequence = 0;
+
+  /*
+    Lines are one-based in the editor and zero-based, and fractional, in the preview's line map.
+    These two are the only places the difference is spelled out.
+  */
+  function previewLineToSource(line) { return Math.floor(line) + 1; }
+  function sourceLineToPreview(line) { return line - 1; }
+
+  /// The same test as Bookmark.Matches on the host: text cut at the limit matches how a line starts.
+  function bookmarkMatches(line, stored) {
+    return stored.length >= BOOKMARK_TEXT_LIMIT ? line.indexOf(stored) === 0 : line === stored;
+  }
+
+  function collapseWhitespace(text) { return text.trim().replace(/\s+/g, ' '); }
+
+  function newBookmarkId() {
+    bookmarkSequence += 1;
+    return Date.now().toString(36) + '-' + bookmarkSequence.toString(36);
+  }
+
+  function copyBookmarks(marks) {
+    return marks.map(function (mark) {
+      return { id: mark.id, line: mark.line, text: mark.text, length: mark.length, moved: !!mark.moved };
+    });
+  }
+
+  /// Reads every bookmark's line again, clamped to the document: its text, cut, and its full length.
+  function refreshBookmarkText(tab) {
+    var model = tab.model;
+    var count = model.getLineCount();
+
+    tab.bookmarks.forEach(function (mark) {
+      mark.line = clamp(mark.line, 1, count);
+
+      var text = model.getLineContent(mark.line);
+      mark.text = text.length > BOOKMARK_TEXT_LIMIT ? text.slice(0, BOOKMARK_TEXT_LIMIT) : text;
+      mark.length = text.length;
+    });
+  }
+
+  /*
+    Never two bookmarks on one line. The one made first keeps it; the others are handed back as
+    dropped, for the caller to record so that undo can bring them back. Lines are clamped first.
+  */
+  function settleBookmarks(marks, lineCount) {
+    var taken = {};
+    var kept = [];
+    var dropped = [];
+
+    marks.forEach(function (mark) {
+      mark.line = clamp(mark.line, 1, lineCount);
+
+      if (taken[mark.line]) { dropped.push(mark); return; }
+
+      taken[mark.line] = true;
+      kept.push(mark);
+    });
+
+    return { kept: kept, dropped: dropped };
+  }
+
+  /// Draws a tab's bookmarks in the gutter and the overview ruler, and on the preview's rail.
+  function drawBookmarks(id) {
+    inkBookmarks(state.tabs[id]);
+    if (id === state.activeTabId) { scheduleBookmarkRail(); }
+  }
+
+  function inkBookmarks(tab) {
+    if (!tab || !state.monaco || tab.model.isDisposed()) { return; }
+
+    var monaco = state.monaco;
+
+    // Hidden while a replacement's relocation is on its way: they would sit wherever the edit
+    // collapsed them, which is nowhere in particular.
+    var marks = tab.bookmarkAwaiting === null ? tab.bookmarks : [];
+
+    tab.bookmarkInk = tab.model.deltaDecorations(tab.bookmarkInk, marks.map(function (mark) {
+      return {
+        // Zero-width at the line's start: it marks a line, not the text on it (D5).
+        range: new monaco.Range(mark.line, 1, mark.line, 1),
+        options: {
+          isWholeLine: true,
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+          glyphMarginClassName: 'mq-bookmark',
+          overviewRuler: { color: { id: BOOKMARK_TICK_COLOR }, position: monaco.editor.OverviewRulerLane.Full }
+        }
+      };
+    }));
+  }
+
+  // ---- reports
+
+  function cancelBookmarkReport(tab) {
+    if (tab.bookmarkTimer) {
+      clearTimeout(tab.bookmarkTimer);
+      tab.bookmarkTimer = 0;
+    }
+  }
+
+  function bookmarkMarksPayload(marks) {
+    return marks.map(function (mark) {
+      return { id: mark.id, line: mark.line, text: mark.text, moved: !!mark.moved };
+    });
+  }
+
+  /// Tells the host where this tab's bookmarks are now. extra rides along: a toggle says what it did.
+  function reportBookmarks(id, extra) {
+    var tab = state.tabs[id];
+    if (!tab) { return; }
+
+    cancelBookmarkReport(tab);
+
+    var payload = {
+      documentId: id,
+      generation: tab.bookmarkGeneration,
+      marks: bookmarkMarksPayload(tab.bookmarks)
+    };
+
+    if (extra) {
+      Object.keys(extra).forEach(function (key) { payload[key] = extra[key]; });
+    }
+
+    post('bookmarksChanged', payload);
+  }
+
+  /// The tab is captured now, never read from activeTabId when the timer fires.
+  function scheduleBookmarkReport(id) {
+    var tab = state.tabs[id];
+    if (!tab) { return; }
+
+    cancelBookmarkReport(tab);
+
+    tab.bookmarkTimer = setTimeout(function () {
+      tab.bookmarkTimer = 0;
+      if (state.tabs[id] === tab) { reportBookmarks(id); }
+    }, BOOKMARK_REPORT_DELAY);
+  }
+
+  // ---- the version map (D4.3)
+
+  function rememberBookmarkVersion(tab, version, marks) {
+    tab.bookmarkVersions = tab.bookmarkVersions.filter(function (entry) { return entry.version !== version; });
+    tab.bookmarkVersions.push({ version: version, marks: copyBookmarks(marks) });
+
+    while (tab.bookmarkVersions.length > BOOKMARK_VERSIONS_KEPT) { tab.bookmarkVersions.shift(); }
+  }
+
+  function bookmarkVersion(tab, version) {
+    for (var i = 0; i < tab.bookmarkVersions.length; i++) {
+      if (tab.bookmarkVersions[i].version === version) { return tab.bookmarkVersions[i]; }
+    }
+
+    return null;
+  }
+
+  /*
+    Takes bookmarks that no longer exist out of every kept snapshot, so that undo cannot bring
+    back one that was removed on purpose. A bookmark made since a snapshot was kept is not in it,
+    and is not lost by restoring it either: see trackBookmarks.
+  */
+  function forgetBookmarkIds(tab, keep) {
+    tab.bookmarkVersions.forEach(function (entry) {
+      entry.marks = entry.marks.filter(function (mark) { return keep(mark.id); });
+    });
+  }
+
+  // ---- the tracker (D5)
+
+  /*
+    Within a change that spans lines, the inserted line that still says what the bookmarked line
+    said: exactly first, then once whitespace is collapsed, the nearest to where it was, and never
+    a line another bookmark in the same change has claimed. -1 when none does.
+
+    This is what carries a bookmark through Alt+Up and Alt+Down, a paste over a block that kept a
+    line, and the undo of a replacement the version map no longer holds. A blank line is never
+    found this way: blank lines are everywhere, and one is only itself in place.
+  */
+  function findInChange(parts, startColumn, mark, expected, claimed) {
+    if (mark.text === '') { return -1; }
+
+    var last = parts.length - 1;
+    var from = clamp(expected, 0, last);
+    var collapsed = mark.text.length < BOOKMARK_TEXT_LIMIT ? collapseWhitespace(mark.text) : null;
+
+    function whole(j) { return (j > 0 || startColumn === 1) && !claimed[j]; }
+
+    for (var pass = 0; pass < (collapsed === null ? 1 : 2); pass++) {
+      for (var d = 0; d <= last; d++) {
+        // The later line first on a tie, as BookmarkRelocator settles it on the host.
+        var candidates = d === 0 ? [from] : [from + d, from - d];
+
+        for (var c = 0; c < candidates.length; c++) {
+          var j = candidates[c];
+          if (j < 0 || j > last || !whole(j)) { continue; }
+
+          var found = pass === 0
+            ? bookmarkMatches(parts[j], mark.text)
+            : collapseWhitespace(parts[j]) === collapsed;
+
+          if (found) { return j; }
+        }
+      }
+    }
+
+    return -1;
+  }
+
+  /*
+    Where each bookmark's line went, for one content change event: [{ line } or null for gone].
+
+    Monaco lists an event's changes from the end of the document to the start, each in the
+    coordinates from before the event, so applying them in order never moves a range not yet
+    applied. For each change:
+
+    - A bookmark above it is untouched, and one below it shifts by the lines it added or took.
+    - On a line the change stays within, the bookmark stays - typing, a whole-line rewrite, Enter
+      in the middle or at the end - except that text inserted at the very start of the line
+      pushes the line's own text down, and the bookmark goes with it.
+    - Inside a change that spans lines, the line is first looked for among the inserted lines
+      (findInChange). Failing that, a block replaced by as many lines or more keeps its bookmarks
+      line for line, as a heading or list toggle across a selection does. Otherwise a line is
+      gone only when all of it was inside the range: from before its start to its end, or from
+      its start onto a later line when fewer line breaks went in than came out. That is
+      Ctrl+Shift+K, a cut of whole lines, and a selection across lines typed over. A last line
+      whose tail survived follows the tail to the last inserted line, which is also how lines
+      joined by Delete or Backspace end up as one: the bookmark made first keeps it.
+  */
+  function moveBookmarks(marks, changes) {
+    var lines = marks.map(function (mark) { return mark.line; });
+
+    changes.forEach(function (change) {
+      var range = change.range;
+      var startLine = range.startLineNumber;
+      var startColumn = range.startColumn;
+      var endLine = range.endLineNumber;
+      var endColumn = range.endColumn;
+      var parts = change.text.split(/\r\n|\r|\n/);
+      var added = parts.length - 1;
+      var removed = endLine - startLine;
+      var lineForLine = added >= removed;
+      var claimed = {};
+
+      for (var i = 0; i < marks.length; i++) {
+        var line = lines[i];
+        if (line === null || line < startLine) { continue; }
+
+        if (line > endLine) {
+          lines[i] = line + added - removed;
+          continue;
+        }
+
+        if (removed === 0) {
+          if (startColumn === 1 && endColumn === 1 && added > 0) { lines[i] = line + added; }
+          continue;
+        }
+
+        var found = findInChange(parts, startColumn, marks[i], line - startLine, claimed);
+
+        if (found >= 0) {
+          claimed[found] = true;
+          lines[i] = startLine + found;
+          continue;
+        }
+
+        if (line === startLine) {
+          if (startColumn === 1 && !lineForLine) { lines[i] = null; }
+        } else if (line < endLine) {
+          if (!lineForLine) { lines[i] = null; }
+        } else if (endColumn === 1 || endColumn <= marks[i].length) {
+          // Some of the line is left, or all of it: a range that ends at column 1 took only the
+          // line break before it, which is what deleting the line above does to an empty line.
+          lines[i] = startLine + added;
+        } else if (!lineForLine) {
+          lines[i] = null;
+        }
+      }
+    });
+
+    return lines;
+  }
+
+  function trackBookmarks(id, e) {
+    var tab = state.tabs[id];
+    if (!tab) { return; }
+
+    var versionBefore = tab.bookmarkSeenVersion;
+    var version = tab.model.getAlternativeVersionId();
+    tab.bookmarkSeenVersion = version;
+
+    // A replacement is the host's to relocate (displaceBookmarks), and so is everything typed
+    // before its answer arrives: the snapshot describes text that is no longer there.
+    if (tab.bookmarkReplacing || tab.bookmarkAwaiting !== null || e.isFlush) { return; }
+
+    var restore = e.isUndoing || e.isRedoing ? bookmarkVersion(tab, version) : null;
+    if (!tab.bookmarks.length && !restore) { return; }
+
+    var lines = moveBookmarks(tab.bookmarks, e.changes);
+    var moved = [];
+    var gone = false;
+
+    tab.bookmarks.forEach(function (mark, i) {
+      if (lines[i] === null) { gone = true; return; }
+
+      var copy = copyBookmarks([mark])[0];
+      copy.line = lines[i];
+      moved.push(copy);
+    });
+
+    /*
+      Undo or redo onto a version kept in the map puts back exactly what was there - the bookmark
+      on a line Ctrl+Shift+K took, or everything a Format moved. A bookmark made since that
+      snapshot was kept is not in it, and stays where the tracker just put it.
+    */
+    var next = moved;
+
+    if (restore) {
+      var known = {};
+      restore.marks.forEach(function (mark) { known[mark.id] = true; });
+
+      next = copyBookmarks(restore.marks).concat(moved.filter(function (mark) { return !known[mark.id]; }));
+    }
+
+    var settled = settleBookmarks(next, tab.model.getLineCount());
+
+    // The version before an edit that took a bookmark, so that Ctrl+Z brings it back.
+    if (gone || settled.dropped.length) { rememberBookmarkVersion(tab, versionBefore, tab.bookmarks); }
+
+    var placesBefore = bookmarkPlaces(tab.bookmarks);
+    var reportBefore = JSON.stringify(bookmarkMarksPayload(tab.bookmarks));
+
+    tab.bookmarks = settled.kept;
+    refreshBookmarkText(tab);
+
+    /*
+      Drawn again whatever was decided, because the decorations may have gone somewhere else: a
+      block pasted over itself leaves every line where it was and every decoration collapsed to
+      its end. The rail only follows a bookmark that changed line, and the host only hears of one
+      that changed at all.
+    */
+    inkBookmarks(tab);
+
+    if (id === state.activeTabId && bookmarkPlaces(tab.bookmarks) !== placesBefore) { scheduleBookmarkRail(); }
+    if (JSON.stringify(bookmarkMarksPayload(tab.bookmarks)) !== reportBefore) { scheduleBookmarkReport(id); }
+  }
+
+  function bookmarkPlaces(marks) {
+    return marks.map(function (mark) { return mark.id + ':' + mark.line; }).join(',');
+  }
+
+  /*
+    Runs a whole-document replacement and hands its bookmarks to the host (D4.1).
+
+    Before any text moves: the pending report is canceled, because it describes the old text, and
+    the version and the text are noted, so undo can put the bookmarks back exactly. Afterwards the
+    generation is raised, the bookmarks are hidden, and the host is told, with the text from before
+    and the text now, which is what a line diff needs; it answers with setBookmarks. Sending both
+    texts keeps the host's call sites out of it: none of them has to remember the old one.
+
+    A second replacement before the first is answered sends the same bookmarks again, with the text
+    from before the first, since that is the text their lines count in.
+  */
+  function displaceBookmarks(id, replace) {
+    var tab = state.tabs[id];
+    var awaiting = tab && tab.bookmarkAwaiting !== null;
+
+    if (!tab || (!awaiting && !tab.bookmarks.length)) {
+      replace();
+      return;
+    }
+
+    cancelBookmarkReport(tab);
+
+    var versionBefore = tab.model.getAlternativeVersionId();
+    var textBefore = awaiting ? tab.bookmarkTextBefore : tab.model.getValue();
+
+    tab.bookmarkReplacing = true;
+    try { replace(); } finally { tab.bookmarkReplacing = false; }
+
+    var versionAfter = tab.model.getAlternativeVersionId();
+
+    // The same text: nothing moved.
+    if (versionAfter === versionBefore) { return; }
+
+    if (!awaiting) { rememberBookmarkVersion(tab, versionBefore, tab.bookmarks); }
+
+    tab.bookmarkGeneration += 1;
+    tab.bookmarkAwaiting = tab.bookmarkGeneration;
+    tab.bookmarkTextBefore = textBefore;
+    drawBookmarks(id);
+
+    post('bookmarksDisplaced', {
+      documentId: id,
+      generation: tab.bookmarkGeneration,
+      versionAfter: versionAfter,
+      textBefore: textBefore,
+      textAfter: tab.model.getValue(),
+      marks: bookmarkMarksPayload(tab.bookmarks)
+    });
+  }
+
+  /*
+    Puts a tab's bookmarks where the host says they are: found again on opening, relocated after a
+    replacement, put back by Undo Clear, or emptied by a clear.
+
+    With a generation it answers bookmarksDisplaced, and an answer overtaken by a later replacement
+    is dropped - another is on its way. Without one the host is placing them on its own account,
+    and the generation is raised so that a report already on its way describing the old set is
+    refused. Either way the result is reported straight back, carrying the generation, so the host
+    learns which one is current.
+  */
+  function setBookmarks(id, marks, generation) {
+    var tab = state.tabs[id];
+    if (!tab) { return; }
+
+    if (typeof generation === 'number') {
+      if (generation !== tab.bookmarkGeneration) { return; }
+    } else {
+      tab.bookmarkGeneration += 1;
+    }
+
+    cancelBookmarkReport(tab);
+    tab.bookmarkAwaiting = null;
+    tab.bookmarkTextBefore = '';
+
+    // Deleted from the Bookmarks window while this answer was on its way (removeBookmarkById).
+    var dropped = tab.bookmarkDropped || {};
+    tab.bookmarkDropped = null;
+
+    var placed = (marks || []).filter(function (mark) {
+      return mark && mark.id && typeof mark.line === 'number' && !dropped[String(mark.id)];
+    }).map(function (mark) {
+      return { id: String(mark.id), line: mark.line, text: '', length: 0, moved: !!mark.moved };
+    });
+
+    tab.bookmarks = settleBookmarks(placed, tab.model.getLineCount()).kept;
+    refreshBookmarkText(tab);
+
+    var present = {};
+    tab.bookmarks.forEach(function (mark) { present[mark.id] = true; });
+    forgetBookmarkIds(tab, function (markId) { return present[markId]; });
+
+    // So a redo back onto this version, after an undo past it, finds these again.
+    rememberBookmarkVersion(tab, tab.model.getAlternativeVersionId(), tab.bookmarks);
+
+    if (state.bookmarkArrival && state.bookmarkArrival.tabId === id && !present[state.bookmarkArrival.id]) {
+      state.bookmarkArrival = null;
+    }
+
+    drawBookmarks(id);
+    reportBookmarks(id);
+  }
+
+  // ---- toggling
+
+  function toggleBookmarkAt(id, line) {
+    var tab = state.tabs[id];
+
+    // Not while a replacement's answer is on its way: the host's answer would overwrite it.
+    if (!tab || tab.bookmarkAwaiting !== null) { return; }
+
+    line = clamp(line, 1, tab.model.getLineCount());
+
+    var index = -1;
+    for (var i = 0; i < tab.bookmarks.length; i++) {
+      if (tab.bookmarks[i].line === line) { index = i; break; }
+    }
+
+    var added = index < 0;
+
+    if (added) {
+      tab.bookmarks.push({ id: newBookmarkId(), line: line, text: '', length: 0, moved: false });
+      refreshBookmarkText(tab);
+    } else {
+      var removedId = tab.bookmarks.splice(index, 1)[0].id;
+
+      forgetBookmarkIds(tab, function (markId) { return markId !== removedId; });
+
+      if (state.bookmarkArrival && state.bookmarkArrival.id === removedId) { state.bookmarkArrival = null; }
+    }
+
+    drawBookmarks(id);
+    reportBookmarks(id, { toggled: { added: added, line: line } });
+  }
+
+  /*
+    The Bookmarks window's Delete. By id, because only this side knows which line the bookmark is
+    on now; reported at once, as a toggle is. Any tab, not only the one in front.
+
+    While a replacement's answer is on its way, the answer was worked out from the bookmarks as
+    they were and would bring this one back. So it is noted instead, and setBookmarks leaves it
+    out of the answer when it arrives.
+  */
+  function removeBookmarkById(id, markId) {
+    var tab = state.tabs[id];
+    if (!tab) { return; }
+
+    if (tab.bookmarkAwaiting !== null) {
+      tab.bookmarkDropped = tab.bookmarkDropped || {};
+      tab.bookmarkDropped[markId] = true;
+      return;
+    }
+
+    var before = tab.bookmarks.length;
+    tab.bookmarks = tab.bookmarks.filter(function (mark) { return mark.id !== markId; });
+    if (tab.bookmarks.length === before) { return; }
+
+    forgetBookmarkIds(tab, function (each) { return each !== markId; });
+
+    if (state.bookmarkArrival && state.bookmarkArrival.id === markId) { state.bookmarkArrival = null; }
+
+    drawBookmarks(id);
+    reportBookmarks(id);
+  }
+
+  /*
+    Ctrl+F2. In Preview view the caret is out of sight and may be on line 1, so there is no honest
+    line to toggle (D16): the host is asked to say so instead.
+  */
+  function toggleBookmarkAtCaret() {
+    if (!state.editor || !state.activeTabId) { return; }
+
+    if (state.viewMode === 'Preview') {
+      post('bookmarkStatus', { documentId: state.activeTabId, status: 'toggleInPreview' });
+      return;
+    }
+
+    var position = state.editor.getPosition();
+    if (position) { toggleBookmarkAt(state.activeTabId, position.lineNumber); }
+  }
+
+  // ---- navigation (D6)
+
+  function bookmarksByLine(tab) {
+    if (tab.bookmarkAwaiting !== null) { return []; }
+
+    return tab.bookmarks.slice().sort(function (a, b) { return a.line - b.line; });
+  }
+
+  /*
+    The line F2 counts from. In the source pane, the caret's. In Preview view the caret is hidden,
+    so it is the bookmark last arrived at while the preview has not been scrolled since, and
+    otherwise the line at the top of the preview. Not read back after a jump: near the end of the
+    page the preview cannot put a line at its top, so reading the top line again would find the
+    same bookmark every time.
+  */
+  function bookmarkStartLine(id, tab) {
+    if (state.viewMode === 'Preview') {
+      var arrival = state.bookmarkArrival;
+
+      if (arrival && arrival.tabId === id && Math.abs(els.previewPane.scrollTop - arrival.scrollTop) <= 2) {
+        for (var i = 0; i < tab.bookmarks.length; i++) {
+          if (tab.bookmarks[i].id === arrival.id) { return tab.bookmarks[i].line; }
+        }
+      }
+
+      return previewLineToSource(previewTopLine());
+    }
+
+    var position = state.editor ? state.editor.getPosition() : null;
+    return position ? position.lineNumber : 0;
+  }
+
+  function gotoBookmark(direction, crossFiles) {
+    var id = state.activeTabId;
+    var tab = id ? state.tabs[id] : null;
+    if (!tab || !state.editor) { return; }
+
+    var marks = bookmarksByLine(tab);
+    var from = bookmarkStartLine(id, tab);
+    var target = null;
+    var i;
+
+    if (direction > 0) {
+      for (i = 0; i < marks.length; i++) {
+        if (marks[i].line > from) { target = marks[i]; break; }
+      }
+    } else {
+      for (i = marks.length - 1; i >= 0; i--) {
+        if (marks[i].line < from) { target = marks[i]; break; }
+      }
+    }
+
+    if (target) {
+      revealBookmarkLine(id, target);
+      return;
+    }
+
+    // Past the last bookmark here: the host takes it on to the next file that has some.
+    if (crossFiles) {
+      post('bookmarkBoundary', { documentId: id, direction: direction > 0 ? 'next' : 'previous' });
+      return;
+    }
+
+    if (!marks.length) {
+      post('bookmarkStatus', { documentId: id, status: 'none' });
+      return;
+    }
+
+    revealBookmarkLine(id, direction > 0 ? marks[0] : marks[marks.length - 1]);
+    post('bookmarkStatus', { documentId: id, status: 'wrapped', direction: direction > 0 ? 'next' : 'previous' });
+  }
+
+  /*
+    Goes to a bookmark's line. The caret goes to the line's start, and the pane being read moves:
+
+    - Source view, or split view reading the source: the editor, revealed in the center only when
+      the line is off screen, so a bookmark already in view does not jerk the page. With sync on
+      the preview is told directly, because a reveal that scrolled nothing fires no sync.
+    - Preview view, or split view with sync off and the preview last in use: the preview, with
+      its line at the top; the caret moves silently.
+  */
+  function revealBookmarkLine(id, mark) {
+    var editor = state.editor;
+    var tab = state.tabs[id];
+    if (!editor || !tab || id !== state.activeTabId) { return; }
+
+    var line = clamp(mark.line, 1, tab.model.getLineCount());
+    var previewMoves = state.viewMode === 'Preview'
+      || (state.viewMode === 'SideBySide' && !state.scrollSync && state.focusedPane === 'Preview');
+
+    editor.setPosition({ lineNumber: line, column: 1 });
+
+    if (previewMoves) {
+      scrollPreviewToLine(sourceLineToPreview(line));
+    } else {
+      editor.revealLineInCenterIfOutsideViewport(line);
+      syncEditorToPreview();
+    }
+
+    state.bookmarkArrival = { tabId: id, id: mark.id, scrollTop: els.previewPane.scrollTop };
+    post('bookmarkArrived', { documentId: id, id: mark.id });
+  }
+
+  function gotoBookmarkKey(direction, crossFiles) {
+    return function () { gotoBookmark(direction, crossFiles); };
+  }
+
+  // ---- the gutter (D13)
+
+  /*
+    A click in the glyph margin toggles the line, and the pointer over an unmarked line shows
+    where a bookmark would go. The glyph margin is its own column, so this works with line numbers
+    off, and on a read-only document: a bookmark is not text.
+  */
+  function wireBookmarkGutter(monaco) {
+    var editor = state.editor;
+    var types = monaco.editor.MouseTargetType;
+    var hint = editor.createDecorationsCollection();
+
+    function glyphLine(e) {
+      return e.target.type === types.GUTTER_GLYPH_MARGIN && e.target.position ? e.target.position.lineNumber : 0;
+    }
+
+    editor.onMouseDown(function (e) {
+      var line = glyphLine(e);
+      if (!line || !e.event.leftButton || !state.activeTabId) { return; }
+
+      hint.clear();
+      toggleBookmarkAt(state.activeTabId, line);
+    });
+
+    editor.onMouseMove(function (e) {
+      var line = glyphLine(e);
+      var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+
+      var marked = tab && tab.bookmarks.some(function (mark) { return mark.line === line; });
+
+      if (!line || !tab || marked || tab.bookmarkAwaiting !== null) {
+        hint.clear();
+        return;
+      }
+
+      hint.set([{
+        range: new monaco.Range(line, 1, line, 1),
+        options: { isWholeLine: true, glyphMarginClassName: 'mq-bookmark-hint' }
+      }]);
+    });
+
+    editor.onMouseLeave(function () { hint.clear(); });
+    editor.onDidChangeModel(function () { hint.clear(); });
+  }
+
+  // ---- the preview rail (D14)
+
+  /*
+    One tick per bookmark beside the preview's scroll bar, at the bookmark's height in the whole
+    page, the way the editor's overview ruler places its ticks. The rail sits over the pane rather
+    than inside it, because the pane is the scroller and a strip inside it would scroll away. It
+    takes no pointer, so the scroll bar under it still works, and it is outside the article, so
+    nothing copied, exported or printed carries it.
+
+    Redrawn at most once a frame, from a new render, a resize of the article (a diagram or a
+    picture arriving changes the page's height), a change of view and any bookmark change.
+  */
+  var bookmarkRailFrame = 0;
+
+  function scheduleBookmarkRail() {
+    if (bookmarkRailFrame) { return; }
+
+    bookmarkRailFrame = requestAnimationFrame(function () {
+      bookmarkRailFrame = 0;
+      drawBookmarkRail();
+    });
+  }
+
+  function drawBookmarkRail() {
+    var rail = els.bookmarkRail;
+    if (!rail) { return; }
+
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var marks = tab && state.viewMode !== 'Source' ? bookmarksByLine(tab) : [];
+    var height = els.previewPane.scrollHeight;
+    var map = marks.length && height > 0 ? lineMap() : [];
+    var html = '';
+
+    /*
+      The ticks belong on the scroll bar's track, between its two arrows, not the pane's whole
+      height: placed over the whole height, a bookmark near the top sat on or above the top
+      arrow. The system scroll bar's arrow buttons are square, as tall as the bar is wide, and
+      that width is what the pane loses to it. An overlay scroll bar takes no width, and then
+      there is no arrow to step around.
+    */
+    var arrow = clamp(els.previewPane.offsetWidth - els.previewPane.clientWidth, 0, 24);
+
+    /*
+      Along the track, a tick is placed between the document's first block and its last, not
+      over the page's whole height: the page also holds its bottom margin and the room below
+      the last line, so a bookmark on the last line stopped well short of the bottom. Measured
+      this way the first line sits at the top of the track and the last at the bottom, the way
+      the editor's overview ruler spreads its lines.
+    */
+    var first = map.length ? map[0].top : 0;
+    var span = map.length ? map[map.length - 1].top - first : 0;
+
+    if (map.length) {
+      marks.forEach(function (mark) {
+        var top = interpolate(map, sourceLineToPreview(mark.line), 'line', 'top');
+        var fraction = span > 0 ? clamp((top - first) / span, 0, 1) : 0;
+
+        html += '<span class="mq-bookmark-rail__tick" style="top:calc(' + arrow + 'px + '
+          + fraction.toFixed(5) + ' * (100% - ' + (arrow * 2) + 'px))"></span>';
+      });
+    }
+
+    if (rail.innerHTML !== html) { rail.innerHTML = html; }
   }
 
   var handlers = {
@@ -6707,7 +7559,12 @@
       if (!tab) { return; }
 
       state.suppressEditorEvents = true;
-      if (tab.model.getValue() !== p.text) { tab.model.setValue(p.text); }
+      if (tab.model.getValue() !== p.text) {
+        displaceBookmarks(p.id, function () { tab.model.setValue(p.text); });
+
+        // setValue throws the undo stack away, and the snapshots kept for it with it.
+        tab.bookmarkVersions = [];
+      }
       state.suppressEditorEvents = false;
 
       tab.html = p.html || '';
@@ -6741,6 +7598,9 @@
       state.lineMapDirty = true;
 
       if (p.mode === 'SideBySide') { restoreActiveBlock(); } else { clearActiveBlock(); }
+
+      // The rail has nothing to say in Source view, and is drawn again for the others.
+      scheduleBookmarkRail();
 
       // Guarded, because Monaco answers this call with its scroll event before it returns, and
       // the editor's scroll handler would read that as the user moving and throw the placement
@@ -7539,7 +8399,7 @@
       }
 
       state.suppressEditorEvents = true;
-      replaceAllText(p.id, p.text || '');
+      displaceBookmarks(p.id, function () { replaceAllText(p.id, p.text || ''); });
       state.suppressEditorEvents = false;
 
       tab.html = p.html || '';
@@ -7553,6 +8413,59 @@
         // mark around the caret may have moved. As with setTabText, the change event that
         // would normally report both is suppressed for host-driven writes.
         emitCaretState();
+      }
+    },
+
+    // ---- bookmarks (docs/Bookmarks-Plan.md, WP-3). See the bookmarks section above.
+
+    /// A document's bookmarks, from the host: { documentId, marks, generation? }.
+    setBookmarks: function (p) {
+      setBookmarks(p.documentId, p.marks, p.generation);
+    },
+
+    /// Clear Bookmarks in Document, Clear All and the window's Remove, for an open document.
+    clearBookmarks: function (p) {
+      setBookmarks(p.documentId, [], undefined);
+    },
+
+    /// The Bookmarks window's Delete, for an open document: { documentId, id }.
+    removeBookmark: function (p) {
+      removeBookmarkById(p.documentId, p.id);
+    },
+
+    /// The menu's and the toolbar's Toggle Bookmark; the host has already grayed it in Preview view.
+    toggleBookmark: function () {
+      toggleBookmarkAtCaret();
+    },
+
+    /// The menu's Next and Previous, here and across files: { direction: 'next' | 'previous', crossFiles }.
+    gotoBookmark: function (p) {
+      gotoBookmark(p.direction === 'previous' ? -1 : 1, !!p.crossFiles);
+    },
+
+    /*
+      Goes to one bookmark of the document in front: { documentId, id } from the Bookmarks
+      window, or { documentId, which: 'first' | 'last' } when moving between files has just
+      brought this document forward. By id, never by a line the host stored: only this side knows
+      where the bookmark is now.
+    */
+    revealBookmark: function (p) {
+      var tab = state.tabs[p.documentId];
+      if (!tab || p.documentId !== state.activeTabId) { return; }
+
+      var marks = bookmarksByLine(tab);
+      var mark = null;
+
+      if (p.id) {
+        mark = marks.filter(function (each) { return each.id === p.id; })[0] || null;
+      } else if (marks.length) {
+        mark = p.which === 'last' ? marks[marks.length - 1] : marks[0];
+      }
+
+      if (mark) {
+        revealBookmarkLine(p.documentId, mark);
+      } else {
+        post('bookmarkStatus', { documentId: p.documentId, status: 'none' });
       }
     },
 

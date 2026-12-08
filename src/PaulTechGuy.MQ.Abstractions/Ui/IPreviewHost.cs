@@ -304,6 +304,96 @@ public sealed class CommentsPlacedEventArgs(Guid documentId, IReadOnlyList<Guid>
     public IReadOnlyList<Guid> Missing { get; } = missing;
 }
 
+/// <summary>
+/// Where a document's bookmarks are now, as the source pane reports them (docs/Bookmarks-Plan.md,
+/// D2). <see cref="Generation"/> goes to <c>IBookmarks.ReportAsync</c>, which refuses a report
+/// older than a whole-document replacement. <see cref="Toggled"/> is set when a toggle caused it.
+/// </summary>
+public sealed class BookmarksReportedEventArgs(
+    Guid documentId,
+    int generation,
+    IReadOnlyList<Bookmark> marks,
+    BookmarkToggle? toggled = null) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public int Generation { get; } = generation;
+
+    public IReadOnlyList<Bookmark> Marks { get; } = marks;
+
+    public BookmarkToggle? Toggled { get; } = toggled;
+}
+
+/// <summary>What a toggle did, for the status bar (D17): a bookmark added on <see cref="Line"/>, or removed from it.</summary>
+public sealed record BookmarkToggle(bool Added, int Line);
+
+/// <summary>
+/// A whole-document replacement hid a document's bookmarks (D4). <see cref="Marks"/> are in the
+/// coordinates of <see cref="TextBefore"/>, the text before the first replacement not yet
+/// answered; the host relocates them into <see cref="TextAfter"/> and answers with
+/// <see cref="IPreviewHost.SetBookmarksAsync"/>, passing <see cref="Generation"/> back. The page
+/// sends both texts so that no call site of a replacement has to keep the old one.
+/// </summary>
+public sealed class BookmarksDisplacedEventArgs(
+    Guid documentId,
+    int generation,
+    IReadOnlyList<Bookmark> marks,
+    string textBefore,
+    string textAfter) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public int Generation { get; } = generation;
+
+    public IReadOnlyList<Bookmark> Marks { get; } = marks;
+
+    public string TextBefore { get; } = textBefore;
+
+    public string TextAfter { get; } = textAfter;
+}
+
+/// <summary>What moving between bookmarks has to say in the status bar (D6, D16).</summary>
+public enum BookmarkStatus
+{
+    /// <summary>The document has no bookmarks to go to.</summary>
+    None,
+
+    /// <summary>Next went past the last bookmark to the first, or Previous past the first to the last.</summary>
+    Wrapped,
+
+    /// <summary>Ctrl+F2 in Preview view, where there is no line to toggle.</summary>
+    ToggleInPreview,
+}
+
+public sealed class BookmarkStatusEventArgs(Guid documentId, BookmarkStatus status, bool forward) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public BookmarkStatus Status { get; } = status;
+
+    /// <summary>For <see cref="BookmarkStatus.Wrapped"/>: whether it was Next.</summary>
+    public bool Forward { get; } = forward;
+}
+
+/// <summary>
+/// Moving between files went past this document's last bookmark, or before its first (D6); the
+/// host takes it on to the next file in window order.
+/// </summary>
+public sealed class BookmarkBoundaryEventArgs(Guid documentId, bool forward) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public bool Forward { get; } = forward;
+}
+
+/// <summary>A bookmark was gone to: the current one, for the Bookmarks window, and its line is now settled.</summary>
+public sealed class BookmarkArrivedEventArgs(Guid documentId, string id) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public string Id { get; } = id;
+}
+
 /// <summary>One comment as the preview draws it: where, what number, and whether it is still being written.</summary>
 public sealed record ReviewMark(Guid Id, int Number, ReviewAnchor Anchor, bool Draft);
 
@@ -407,6 +497,25 @@ public interface IPreviewHost
 
     /// <summary>The shell drew a document's comments, and says which it could not place.</summary>
     event EventHandler<CommentsPlacedEventArgs>? CommentsPlaced;
+
+    /// <summary>
+    /// A document's bookmarks moved with its text, or one was toggled (docs/Bookmarks-Plan.md, D2).
+    /// Sent at once after a toggle and after <see cref="SetBookmarksAsync"/>, otherwise 300 ms after
+    /// the last edit that moved one, and when a tab closes with a report still waiting.
+    /// </summary>
+    event EventHandler<BookmarksReportedEventArgs>? BookmarksChanged;
+
+    /// <summary>A whole-document replacement hid a document's bookmarks for the host to relocate (D4).</summary>
+    event EventHandler<BookmarksDisplacedEventArgs>? BookmarksDisplaced;
+
+    /// <summary>Moving between bookmarks wrapped or found none, or Ctrl+F2 was pressed in Preview view.</summary>
+    event EventHandler<BookmarkStatusEventArgs>? BookmarkStatusReported;
+
+    /// <summary>Moving between files ran out of bookmarks in the document in front (D6).</summary>
+    event EventHandler<BookmarkBoundaryEventArgs>? BookmarkBoundaryReached;
+
+    /// <summary>A bookmark was gone to (D6).</summary>
+    event EventHandler<BookmarkArrivedEventArgs>? BookmarkArrived;
 
     /// <summary>Raised when a diagram named by <see cref="WatchDiagrams"/> re-rendered.</summary>
     event EventHandler<DiagramUpdatedEventArgs>? DiagramUpdated;
@@ -881,6 +990,41 @@ public interface IPreviewHost
     /// is the first thing anyone reaches for when a formatter surprises them.
     /// </summary>
     Task ReplaceTextAsync(Guid documentId, string text, RenderedMarkdown rendered);
+
+    /// <summary>
+    /// Puts a document's bookmarks on these lines (docs/Bookmarks-Plan.md, D4): found again on
+    /// opening, relocated after a replacement, or put back by Undo Clear. The shell reports the
+    /// result straight back through <see cref="BookmarksChanged"/>.
+    /// </summary>
+    /// <param name="generation">
+    /// The generation of the <see cref="BookmarksDisplaced"/> this answers, or null when the host
+    /// places them on its own account. An answer overtaken by a later replacement is dropped.
+    /// </param>
+    Task SetBookmarksAsync(Guid documentId, IReadOnlyList<Bookmark> marks, int? generation = null);
+
+    /// <summary>Takes every bookmark off an open document, for a clear made in the host.</summary>
+    Task ClearBookmarksAsync(Guid documentId);
+
+    /// <summary>
+    /// Takes one bookmark off an open document, by id: the Bookmarks window's Delete. The shell
+    /// removes it where it is now and reports at once, as a toggle does.
+    /// </summary>
+    Task RemoveBookmarkAsync(Guid documentId, string id);
+
+    /// <summary>Toggles the bookmark on the caret's line of the document in front.</summary>
+    Task ToggleBookmarkAsync();
+
+    /// <summary>
+    /// Goes to the next or previous bookmark of the document in front, wrapping; or, with
+    /// <paramref name="crossFiles"/>, raises <see cref="BookmarkBoundaryReached"/> instead of wrapping.
+    /// </summary>
+    Task GotoBookmarkAsync(bool forward, bool crossFiles);
+
+    /// <summary>Goes to one bookmark of the document in front, by id: where it is now, not where it was stored.</summary>
+    Task RevealBookmarkAsync(Guid documentId, string id);
+
+    /// <summary>Goes to the first or last bookmark of the document in front, after moving between files brought it forward.</summary>
+    Task RevealBookmarkEndAsync(Guid documentId, bool first);
 
     /// <summary>
     /// Prints the active document, for a paper copy rather than a file.

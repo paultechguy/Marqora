@@ -30,6 +30,7 @@ public static class RepositoryServiceCollectionExtensions
         services.TryAddSingleton<IRecentFilesRepository, JsonRecentFilesRepository>();
         services.TryAddSingleton<IDocumentLocksRepository, JsonDocumentLocksRepository>();
         services.TryAddSingleton<IDocumentPinsRepository, JsonDocumentPinsRepository>();
+        services.TryAddSingleton<IBookmarksRepository, JsonBookmarksRepository>();
         services.TryAddSingleton<IUserDictionaryRepository, TextUserDictionaryRepository>();
         services.TryAddSingleton<ISnippetCatalog, SnippetCatalog>();
 

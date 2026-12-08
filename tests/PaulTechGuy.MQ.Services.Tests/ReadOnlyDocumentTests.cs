@@ -29,6 +29,7 @@ public sealed class ReadOnlyDocumentTests : IDisposable
             new FakeSettingsService(),
             _locks,
             new FakeDocumentPins(),
+            FakeBookmarks.Create(),
             new FakeRecycleBin(),
             NullLogger<DocumentWorkspace>.Instance);
 

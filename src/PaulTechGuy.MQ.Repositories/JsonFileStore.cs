@@ -103,6 +103,25 @@ internal sealed class JsonFileStore<T>(string filePath, JsonTypeInfo<T> typeInfo
         }
     }
 
+    /// <summary>Removes the file, if there is one. Never throws for a file that will not go.</summary>
+    public async Task DeleteAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            File.Delete(filePath);
+            logger.LogDebug("Deleted state file {Path}.", filePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not delete state file {Path}.", filePath);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Moves an unreadable file aside so the next write starts from a clean slate.</summary>
     private void TryQuarantine()
     {

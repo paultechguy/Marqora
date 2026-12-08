@@ -79,6 +79,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IPastedImageTracker _pastedImages;
     private readonly IDocumentLocks _locks;
     private readonly IDocumentPins _pins;
+    private readonly IBookmarks _bookmarks;
+    private readonly IBookmarksWindowService _bookmarksWindow;
     private readonly IRecycleBin _recycleBin;
     private readonly IAppPaths _paths;
     private readonly ILogger<MainViewModel> _logger;
@@ -504,6 +506,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleBookmarkCommand))]
     public partial ViewMode ViewMode { get; set; }
 
     [ObservableProperty]
@@ -821,6 +824,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IPastedImageTracker pastedImages,
         IDocumentLocks locks,
         IDocumentPins pins,
+        IBookmarks bookmarks,
+        IBookmarksWindowService bookmarksWindow,
         FolderPanelViewModel folderPanel,
         IRecycleBin recycleBin,
         IAppPaths paths,
@@ -865,6 +870,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _pastedImages = pastedImages;
         _locks = locks;
         _pins = pins;
+        _bookmarks = bookmarks;
+        _bookmarksWindow = bookmarksWindow;
         FolderPanel = folderPanel;
         _recycleBin = recycleBin;
         _paths = paths;
@@ -884,6 +891,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = "Ready";
         StatusDetail = string.Empty;
         StatusIconGlyph = string.Empty;
+        StatusActionLabel = string.Empty;
         HeadingLabel = "Heading";
         ViewMode = ViewMode.SideBySide;
         Theme = AppTheme.System;
@@ -1159,6 +1167,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         host.SelectionCopied += OnSelectionCopied;
 
         AttachReviewHost(host);
+        AttachBookmarksHost(host);
     }
 
     /// <summary>
@@ -1283,6 +1292,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // and nothing afterwards would move it. The pins say nothing, because a lapsed pin is not
         // worth interrupting anybody for - see DocumentPinsService.
         await _pins.LoadAsync().ConfigureAwait(true);
+
+        // Before the session too: a document's bookmarks are put back as its tab is made.
+        await LoadBookmarksAsync().ConfigureAwait(true);
 
         if (_locks.DroppedOnLoad is var dropped and > 0)
         {
@@ -2237,6 +2249,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         await _host.OpenTabAsync(documentId, text, rendered).ConfigureAwait(true);
         _shellTabs.Add(documentId);
+
+        await RestoreBookmarksAsync(documentId, text).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -2598,6 +2612,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RemoveHeadingNumbersCommand))]
     [NotifyCanExecuteChangedFor(nameof(ScrollToTopCommand))]
     [NotifyCanExecuteChangedFor(nameof(ScrollToBottomCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleBookmarkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(NextBookmarkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousBookmarkCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditText))]
     [NotifyPropertyChangedFor(nameof(CanReplace))]
     public partial bool HasContent { get; set; }
@@ -3123,6 +3140,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsStatusHighlighted = false;
         StatusIconGlyph = string.Empty;
         StatusDetail = string.Empty;
+        StatusActionLabel = string.Empty;
+        StatusActionCommand = null;
         _highlightRemaining = TimeSpan.Zero;
     }
 
@@ -4180,6 +4199,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Whitespace-only counts as empty: there is nothing to export, format or search for
         // in a file of blank lines, and offering those commands only invites a no-op.
         HasContent = !string.IsNullOrWhiteSpace(document?.Text);
+
+        // Clear Bookmarks in Document asks about the document in front.
+        RefreshBookmarkCommands();
 
         DocumentName = document?.DisplayName ?? string.Empty;
         DocumentPath = document?.Path ?? string.Empty;
@@ -11063,6 +11085,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 case "newTab":
                     NewTabCommand.Execute(null);
+                    break;
+
+                case "bookmarks.clearDocument" when ClearDocumentBookmarksCommand.CanExecute(null):
+                    await ClearDocumentBookmarksCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    break;
+
+                case "bookmarks.window":
+                    ShowBookmarksCommand.Execute(null);
                     break;
 
                 case "findAll":

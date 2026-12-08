@@ -291,6 +291,19 @@ public sealed record AppSettings
     public static WindowPlacement DefaultExportReportWindow { get; } = new() { Width = 720, Height = 460 };
 
     /// <summary>
+    /// Geometry of the Bookmarks window. Nullable for the same reason as
+    /// <see cref="CheatsheetWindow"/>; read it through <see cref="BookmarksPlacement"/>.
+    /// </summary>
+    public WindowPlacement? BookmarksWindow { get; set; }
+
+    /// <summary>The Bookmarks window's geometry, safe to use whatever the settings file held.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public WindowPlacement BookmarksPlacement => BookmarksWindow ?? DefaultBookmarksWindow;
+
+    /// <summary>Narrow enough to sit beside the editor, deep enough for a few files' bookmarks.</summary>
+    public static WindowPlacement DefaultBookmarksWindow { get; } = new() { Width = 520, Height = 560 };
+
+    /// <summary>
     /// Geometry of the Folio preflight window. Nullable for the same reason as
     /// <see cref="CheatsheetWindow"/>; read it through <see cref="FolioPlacement"/>.
     /// </summary>
@@ -654,6 +667,16 @@ public sealed record AppSettings
     /// <summary>What a launch with no file named on the command line opens.</summary>
     public StartupBehavior Startup { get; set; } = StartupBehavior.RestoreSession;
 
+    /// <summary>
+    /// Keep bookmarks between sessions, in Marqora's own bookmarks file (docs/Bookmarks-Plan.md,
+    /// D10). Bookmarks are never written into a document either way.
+    ///
+    /// On by default: a bookmark that vanished at the next launch would look like a bug. Turned
+    /// off, the file is deleted and nothing more is written; the bookmarks of this session stay
+    /// until it ends.
+    /// </summary>
+    public bool KeepBookmarks { get; set; } = true;
+
     /// <summary>How many unpinned entries the recent list keeps. Pinned entries are never dropped.</summary>
     public int RecentFilesLimit { get; set; } = DefaultRecentFilesLimit;
 
@@ -851,6 +874,7 @@ public sealed record AppSettings
             "cheatsheetScrollTop",
             "findAllWindow",
             "exportReportWindow",
+            "bookmarksWindow",
             "folioWindow",
             "folioProblemsHeight",
             "preferencesWindow",
@@ -899,6 +923,7 @@ public sealed record AppSettings
             CheatsheetScrollTop = current.CheatsheetScrollTop,
             FindAllWindow = current.FindAllWindow,
             ExportReportWindow = current.ExportReportWindow,
+            BookmarksWindow = current.BookmarksWindow,
             FolioWindow = current.FolioWindow,
             FolioProblemsHeight = current.FolioProblemsHeight,
             PreferencesWindow = current.PreferencesWindow,

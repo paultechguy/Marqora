@@ -198,6 +198,16 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public event EventHandler<CommentsPlacedEventArgs>? CommentsPlaced;
 
+    public event EventHandler<BookmarksReportedEventArgs>? BookmarksChanged;
+
+    public event EventHandler<BookmarksDisplacedEventArgs>? BookmarksDisplaced;
+
+    public event EventHandler<BookmarkStatusEventArgs>? BookmarkStatusReported;
+
+    public event EventHandler<BookmarkBoundaryEventArgs>? BookmarkBoundaryReached;
+
+    public event EventHandler<BookmarkArrivedEventArgs>? BookmarkArrived;
+
     public event EventHandler<DiagramUpdatedEventArgs>? DiagramUpdated;
 
     public event EventHandler<Guid>? DiagramRemoved;
@@ -1148,6 +1158,45 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     public Task ReplaceTextAsync(Guid documentId, string text, RenderedMarkdown rendered) =>
         SendAsync("replaceText", new { id = documentId, text, html = rendered.Html });
 
+    // ------------------------------------------------------------------ bookmarks
+
+    // Only the id, line and flag: the shell reads each line's text itself, from the text it has.
+    public Task SetBookmarksAsync(Guid documentId, IReadOnlyList<Bookmark> marks, int? generation = null)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+
+        return SendAsync("setBookmarks", new
+        {
+            documentId,
+            generation,
+            marks = marks.Select(mark => new { id = mark.Id, line = mark.Line, moved = mark.Moved }).ToArray(),
+        });
+    }
+
+    public Task ClearBookmarksAsync(Guid documentId) => SendAsync("clearBookmarks", new { documentId });
+
+    public Task ToggleBookmarkAsync() => SendAsync("toggleBookmark", new { });
+
+    public Task GotoBookmarkAsync(bool forward, bool crossFiles) =>
+        SendAsync("gotoBookmark", new { direction = forward ? "next" : "previous", crossFiles });
+
+    public Task RevealBookmarkAsync(Guid documentId, string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        return SendAsync("revealBookmark", new { documentId, id });
+    }
+
+    public Task RemoveBookmarkAsync(Guid documentId, string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        return SendAsync("removeBookmark", new { documentId, id });
+    }
+
+    public Task RevealBookmarkEndAsync(Guid documentId, bool first) =>
+        SendAsync("revealBookmark", new { documentId, which = first ? "first" : "last" });
+
     /// <summary>
     /// Paints the canvas behind the page white until the returned handle is disposed.
     ///
@@ -1663,6 +1712,67 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                     }
 
                     CommentsPlaced?.Invoke(this, new CommentsPlacedEventArgs(placedDocument, missing));
+                }
+                break;
+
+            // Bookmarks (docs/Bookmarks-Plan.md, WP-3). See the bookmarks section of app.js.
+            case "bookmarksChanged":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid bookmarkedDocument))
+                {
+                    BookmarkToggle? toggled =
+                        payload.TryGetProperty("toggled", out JsonElement toggle) && toggle.ValueKind == JsonValueKind.Object
+                            ? new BookmarkToggle(ReadBool(toggle, "added", false), ReadInt(toggle, "line", 0))
+                            : null;
+
+                    BookmarksChanged?.Invoke(this, new BookmarksReportedEventArgs(
+                        bookmarkedDocument, ReadInt(payload, "generation", 0), ReadBookmarks(payload), toggled));
+                }
+                break;
+
+            case "bookmarksDisplaced":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid displacedDocument))
+                {
+                    BookmarksDisplaced?.Invoke(this, new BookmarksDisplacedEventArgs(
+                        displacedDocument,
+                        ReadInt(payload, "generation", 0),
+                        ReadBookmarks(payload),
+                        ReadString(payload, "textBefore"),
+                        ReadString(payload, "textAfter")));
+                }
+                break;
+
+            case "bookmarkStatus":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid statusDocument))
+                {
+                    BookmarkStatus? status = ReadString(payload, "status") switch
+                    {
+                        "none" => BookmarkStatus.None,
+                        "wrapped" => BookmarkStatus.Wrapped,
+                        "toggleInPreview" => BookmarkStatus.ToggleInPreview,
+                        _ => null,
+                    };
+
+                    if (status is { } known)
+                    {
+                        BookmarkStatusReported?.Invoke(this, new BookmarkStatusEventArgs(
+                            statusDocument, known, ReadString(payload, "direction") != "previous"));
+                    }
+                }
+                break;
+
+            case "bookmarkBoundary":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid boundaryDocument))
+                {
+                    BookmarkBoundaryReached?.Invoke(this, new BookmarkBoundaryEventArgs(
+                        boundaryDocument, ReadString(payload, "direction") != "previous"));
+                }
+                break;
+
+            case "bookmarkArrived":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid arrivedDocument)
+                    && ReadString(payload, "id") is { Length: > 0 } arrivedId)
+                {
+                    BookmarkArrived?.Invoke(this, new BookmarkArrivedEventArgs(arrivedDocument, arrivedId));
                 }
                 break;
 
@@ -2310,6 +2420,32 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             && value.ValueKind is JsonValueKind.True or JsonValueKind.False
                 ? value.GetBoolean()
                 : fallback;
+
+    /// <summary>A bookmark report's <c>marks</c>: one per entry with an id and a line, the rest skipped.</summary>
+    private static List<Bookmark> ReadBookmarks(JsonElement payload)
+    {
+        List<Bookmark> marks = [];
+
+        if (payload.ValueKind != JsonValueKind.Object
+            || !payload.TryGetProperty("marks", out JsonElement items)
+            || items.ValueKind != JsonValueKind.Array)
+        {
+            return marks;
+        }
+
+        foreach (JsonElement item in items.EnumerateArray())
+        {
+            string id = ReadString(item, "id");
+            int line = ReadInt(item, "line", 0);
+
+            if (id.Length > 0 && line > 0)
+            {
+                marks.Add(new Bookmark(id, line, ReadString(item, "text"), ReadBool(item, "moved", false)));
+            }
+        }
+
+        return marks;
+    }
 
     /// <summary>
     /// Rebuilds an editing context from the shell's reply. Null when the editor had no

@@ -42,17 +42,38 @@ internal static class PathKeyMoves
             return false;
         }
 
-        string toFull = FullPath(to);
-        string toResolved = DocumentPathKeys.Normalize(to);
         bool changed = false;
 
-        foreach (string key in prepared.Keys)
+        foreach ((string key, string moved) in Destinations(prepared, to))
         {
             if (!set.Remove(key))
             {
                 continue;
             }
 
+            set.Add(moved);
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// Each prepared key with the key it becomes at <paramref name="to"/>. For a store that keeps
+    /// something under each key, such as the bookmarks, and so cannot be a plain set.
+    /// </summary>
+    public static IEnumerable<(string From, string To)> Destinations(PreparedMove prepared, string to)
+    {
+        if (prepared.IsEmpty)
+        {
+            yield break;
+        }
+
+        string toFull = FullPath(to);
+        string toResolved = DocumentPathKeys.Normalize(to);
+
+        foreach (string key in prepared.Keys)
+        {
             // A key under the spelling as written moves with that spelling; one stored under a
             // link's target moves with wherever that target now resolves (unchanged, when only
             // the link was renamed).
@@ -60,11 +81,8 @@ internal static class PathKeyMoves
                 ? FolderPaths.Rebase(key, prepared.From, toFull)
                 : FolderPaths.Rebase(key, prepared.FromResolved, toResolved);
 
-            set.Add(DocumentPathKeys.Normalize(moved));
-            changed = true;
+            yield return (key, DocumentPathKeys.Normalize(moved));
         }
-
-        return changed;
     }
 
     /// <summary>Whether any key sits at the folder or below it, under either spelling.</summary>
@@ -77,12 +95,15 @@ internal static class PathKeyMoves
     }
 
     /// <summary>Removes every key at the path or below it, under either spelling. Answers whether any went.</summary>
-    public static bool RemoveUnder(HashSet<string> set, string path)
+    public static bool RemoveUnder(HashSet<string> set, string path) => set.RemoveWhere(Under(path)) > 0;
+
+    /// <summary>A test for a key at the path or below it, under either spelling.</summary>
+    public static Predicate<string> Under(string path)
     {
         string full = FullPath(path);
         string resolved = DocumentPathKeys.Normalize(path);
 
-        return set.RemoveWhere(k => FolderPaths.IsSameOrUnder(k, full) || FolderPaths.IsSameOrUnder(k, resolved)) > 0;
+        return k => FolderPaths.IsSameOrUnder(k, full) || FolderPaths.IsSameOrUnder(k, resolved);
     }
 
     private static string FullPath(string path)

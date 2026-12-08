@@ -36,6 +36,15 @@ public interface IAppPaths
     string DocumentPinsFilePath { get; }
 
     /// <summary>
+    /// The bookmarked lines of every file (docs/Bookmarks-Plan.md, D1).
+    ///
+    /// Its own file beside the pins rather than a key in the settings: bookmarks move as lines are
+    /// typed above them, and the settings are rewritten whole. Like the pins it belongs to the
+    /// documents, so it is neither exported with the preferences nor reset with them.
+    /// </summary>
+    string BookmarksFilePath { get; }
+
+    /// <summary>
     /// The words the user has accepted, one per line.
     ///
     /// Plain text rather than JSON on purpose: it is a list of words, it can be shared and

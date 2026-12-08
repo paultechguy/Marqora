@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Paul Carver
 // SPDX-License-Identifier: Apache-2.0
 
+using PaulTechGuy.MQ.Domain;
+
 namespace PaulTechGuy.MQ.Services;
 
 /// <summary>
@@ -89,6 +91,32 @@ public static class DocumentPathKeys
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="HasBeenDeleted"/> with the two kinds of missing told apart, for the Bookmarks
+    /// window (docs/Bookmarks-Plan.md, D11). Anything unclear reads as not reachable, never as gone.
+    ///
+    /// Asking a share that is not there can take seconds, so this is never called on the UI
+    /// thread. <paramref name="volumeAnswers"/> lets a caller answer the slow half from a cache.
+    /// </summary>
+    public static FilePresence Classify(string path, Func<string, bool>? volumeAnswers = null)
+    {
+        try
+        {
+            string? root = Path.GetPathRoot(path);
+
+            if (string.IsNullOrEmpty(root) || !(volumeAnswers ?? Directory.Exists)(root))
+            {
+                return FilePresence.NotReachable;
+            }
+
+            return File.Exists(path) ? FilePresence.Present : FilePresence.NotFound;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return FilePresence.NotReachable;
         }
     }
 

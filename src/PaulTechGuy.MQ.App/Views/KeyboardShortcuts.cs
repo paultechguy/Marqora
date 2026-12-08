@@ -91,6 +91,17 @@ internal static class KeyboardShortcuts
             new("Suggest an image or file path", "Ctrl+Space"),
         ]),
 
+        new("Bookmarks",
+        [
+            new("Toggle bookmark", "Ctrl+F2"),
+            new("Next bookmark", "F2"),
+            new("Previous bookmark", "Shift+F2"),
+            new("Next bookmark in all files", "Alt+F2"),
+            new("Previous bookmark in all files", "Shift+Alt+F2"),
+            new("Clear bookmarks in document", "Ctrl+Shift+F2"),
+            new("Show bookmarks", "Alt+7"),
+        ]),
+
         new("Formatting",
         [
             new("Bold", "Ctrl+B"),

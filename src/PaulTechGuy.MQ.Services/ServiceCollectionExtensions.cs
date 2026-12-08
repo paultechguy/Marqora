@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IRecentFilesService, RecentFilesService>();
         services.TryAddSingleton<IDocumentLocks, DocumentLocksService>();
         services.TryAddSingleton<IDocumentPins, DocumentPinsService>();
+        services.TryAddSingleton<IBookmarks, BookmarksService>();
 
         services.TryAddSingleton<IWelcomeDocumentService>(provider => new WelcomeDocumentService(
             provider.GetRequiredService<IAppPaths>(),

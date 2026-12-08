@@ -19,4 +19,5 @@ namespace PaulTechGuy.MQ.Repositories;
 [JsonSerializable(typeof(RecentFilesDocument))]
 [JsonSerializable(typeof(DocumentLocksDocument))]
 [JsonSerializable(typeof(DocumentPinsDocument))]
+[JsonSerializable(typeof(BookmarksDocument))]
 internal sealed partial class MarqoraJsonContext : JsonSerializerContext;

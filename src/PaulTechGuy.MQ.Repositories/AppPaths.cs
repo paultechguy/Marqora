@@ -45,6 +45,8 @@ public sealed class AppPaths : IAppPaths
 
     public string DocumentPinsFilePath => Path.Combine(DataDirectory, "document-pins.json");
 
+    public string BookmarksFilePath => Path.Combine(DataDirectory, "bookmarks.json");
+
     public string UserDictionaryPath => Path.Combine(DataDirectory, "user-dictionary.txt");
 
     public string LogDirectory => Path.Combine(DataDirectory, "logs");

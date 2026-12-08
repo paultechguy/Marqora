@@ -33,6 +33,7 @@ public sealed class PinnedDocumentTests : IDisposable
             new FakeSettingsService(),
             new FakeDocumentLocks(),
             _pins,
+            FakeBookmarks.Create(),
             new FakeRecycleBin(),
             NullLogger<DocumentWorkspace>.Instance);
 

@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly IWebAssetProvider _assets;
     private readonly WindowContext _context;
     private readonly ISettingsService _settings;
+    private readonly IBookmarks _bookmarks;
     private readonly IDialogService _dialogs;
     private readonly IAppPaths _paths;
     private readonly ICheatsheetService _cheatsheet;
@@ -76,6 +77,7 @@ public sealed partial class MainWindow : Window
         IWebAssetProvider assets,
         WindowContext context,
         ISettingsService settings,
+        IBookmarks bookmarks,
         IDialogService dialogs,
         IAppPaths paths,
         ICheatsheetService cheatsheet,
@@ -90,6 +92,7 @@ public sealed partial class MainWindow : Window
         _assets = assets;
         _context = context;
         _settings = settings;
+        _bookmarks = bookmarks;
         _dialogs = dialogs;
         _paths = paths;
         _cheatsheet = cheatsheet;
@@ -149,6 +152,7 @@ public sealed partial class MainWindow : Window
         // Whether the clipboard holds text is refreshed on the same gesture, and for the
         // same reason: copying happens in the app you switched away to.
         Activated += OnWindowActivatedRefresh;
+
 
         // Copying inside this window never leaves it, so activation alone would miss it.
         // A static event with no matching unsubscribe, which is safe here and only here:
@@ -682,6 +686,35 @@ public sealed partial class MainWindow : Window
         Add(VirtualKey.R, ctrlShift, () => RunReview(ViewModel.ToggleReviewCommand));
         Add(VirtualKey.M, ctrlShift, () => RunReview(ViewModel.AddCommentCommand));
 
+        // Bookmarks (docs/Bookmarks-Plan.md, D9), for when the chrome holds the keyboard; the
+        // webshell answers the same keys while it does. All of them stand down in a text box.
+        //
+        // F2 is also Rename in the folder tree, so it is added with AddWhen: with the tree or the
+        // outline holding the keyboard, the key is left unhandled and goes on to them.
+        AddWhen(
+            VirtualKey.F2,
+            VirtualKeyModifiers.None,
+            () => !IsTextInputFocused() && !ViewModel.FolderPanelHasFocus && !ViewModel.OutlineHasFocus,
+            () => RunBookmarks(ViewModel.NextBookmarkCommand));
+        Add(VirtualKey.F2, VirtualKeyModifiers.Shift, () => RunBookmarks(ViewModel.PreviousBookmarkCommand));
+        Add(VirtualKey.F2, alt, () => RunBookmarks(ViewModel.NextBookmarkInAllFilesCommand));
+        Add(VirtualKey.F2, VirtualKeyModifiers.Shift | alt, () => RunBookmarks(ViewModel.PreviousBookmarkInAllFilesCommand));
+        Add(VirtualKey.F2, ctrlShift, () => RunBookmarks(ViewModel.ClearDocumentBookmarksCommand));
+
+        // Show Bookmarks (WP-6), beside Alt+4 and Alt+6, which show the outline and the folder
+        // panel. Opening a window is never typing, so it works from a text box as well.
+        Add(VirtualKey.Number7, alt, () => ViewModel.ShowBookmarksCommand.Execute(null));
+
+        // Ctrl+F2 in Preview view says where a bookmark can be placed rather than doing nothing
+        // (D16); the menu item and the toolbar button are grayed there instead.
+        Add(VirtualKey.F2, ctrl, () =>
+        {
+            if (!IsTextInputFocused())
+            {
+                ViewModel.ToggleBookmarkFromKey();
+            }
+        });
+
         // Opening the menus from the keyboard. Format takes O because File has F, the way
         // Windows menus have always split those two.
         Add(VirtualKey.F, alt, () => OpenMenu(FileMenu));
@@ -764,12 +797,44 @@ public sealed partial class MainWindow : Window
             command.Execute(null);
         }
 
+        void RunBookmarks(System.Windows.Input.ICommand command)
+        {
+            if (IsTextInputFocused() || !command.CanExecute(null))
+            {
+                return;
+            }
+
+            command.Execute(null);
+        }
+
         void Add(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
         {
             var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
 
             accelerator.Invoked += (_, args) =>
             {
+                args.Handled = true;
+                action();
+            };
+
+            RootGrid.KeyboardAccelerators.Add(accelerator);
+        }
+
+        // Add, for a key another control also answers: marked handled, and run, only when canRun
+        // says so. Otherwise the key goes on as if no accelerator were here. Add marks every key
+        // it sees handled before the action decides anything, which is right for keys nothing
+        // else wants and wrong for F2, which the folder tree renames with (D9).
+        void AddWhen(VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> canRun, Action action)
+        {
+            var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+
+            accelerator.Invoked += (_, args) =>
+            {
+                if (!canRun())
+                {
+                    return;
+                }
+
                 args.Handled = true;
                 action();
             };
@@ -1001,6 +1066,10 @@ public sealed partial class MainWindow : Window
 
             await _settings.FlushAsync();
 
+            // After the tabs have closed, because closing one sends whatever its source pane
+            // still had to report about where its bookmarks now are.
+            await _bookmarks.FlushAsync();
+
             // Only here, on the path where every document has been closed and the user has
             // answered for anything unsaved. A crash deliberately leaves the recycle folder
             // alone: a few files nobody wanted cost nothing, and deleting files somebody did
@@ -1021,6 +1090,7 @@ public sealed partial class MainWindow : Window
         _cheatsheet.Shutdown();
         _diagramWindows.Shutdown();
         _findAll.Shutdown();
+        ViewModel.CloseBookmarksWindow();
         _preferencesDialogs.Shutdown();
 
         _previewHost?.Dispose();
@@ -2141,7 +2211,8 @@ public sealed partial class MainWindow : Window
 
       Rather than let it truncate, the row sheds density in two steps. Everything dropped here
       stays reachable another way: view modes from the View menu and Alt+1/2/3, scroll sync
-      from the View menu, and the zoom readout is a reset button whose job Ctrl+0 also does.
+      from the View menu, the zoom readout is a reset button whose job Ctrl+0 also does, and
+      the bookmark button's commands are all on Edit > Bookmarks and the F2 keys.
 
       Driven from SizeChanged rather than an AdaptiveTrigger because the width that matters is
       the row's own, in effective pixels. AppWindow.Size is physical pixels and would need the
@@ -2160,6 +2231,11 @@ public sealed partial class MainWindow : Window
 
         ViewSwitcher.Visibility = minimal ? Visibility.Collapsed : Visibility.Visible;
         ZoomLabelButton.Visibility = minimal ? Visibility.Collapsed : Visibility.Visible;
+
+        // The bookmark button goes at the narrowest step too: the row has no room for it once
+        // zoom and the scroll buttons are drawn, and it fell off the window's edge. Every
+        // command on it stays on Edit > Bookmarks and the F2 keys.
+        BookmarksButton.Visibility = minimal ? Visibility.Collapsed : Visibility.Visible;
 
         // Scroll sync goes first: it only applies in split view and is a toggle people set
         // once, unlike zoom, which is adjusted constantly.

@@ -90,6 +90,29 @@ internal static class CommandFooter
     }
 
     /// <summary>
+    /// A footer with nothing to commit: every button neutral, in the order given.
+    ///
+    /// For a palette whose footer acts on what it lists rather than finishing it, such as the
+    /// Bookmarks window's Remove Missing, Clear Document and Clear All. The one-accent rule asks
+    /// for an accent only on a commit, and none of these is one; each is undone from the status
+    /// bar rather than guarded by a default.
+    /// </summary>
+    public static StackPanel Neutral(params Button[] buttons)
+    {
+        ArgumentNullException.ThrowIfNull(buttons);
+
+        StackPanel row = Row();
+
+        foreach (Button button in buttons)
+        {
+            button.Style = MqStyles.CommandButton;
+            row.Children.Add(button);
+        }
+
+        return row;
+    }
+
+    /// <summary>
     /// Enter and Escape, for a container with no template to supply them.
     ///
     /// Attached to the container rather than to a button, and so only reached when nothing nearer
