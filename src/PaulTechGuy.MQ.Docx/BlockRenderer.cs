@@ -1084,9 +1084,18 @@ internal sealed class BlockRenderer
 
             ParagraphProperties properties = EnsureProperties(paragraph);
 
+            // The outer quote's own paragraphs drop the style's right edge with its bar: the
+            // cell draws both, and a paragraph edge left behind would set its text in from the
+            // cell's. An inner quote keeps its edge, and its right indent with it, so its fill
+            // meets its bar (QuoteBar).
             if (depth == 1)
             {
                 properties.ParagraphBorders = new ParagraphBorders(new LeftBorder { Val = BorderValues.Nil });
+
+                if (_colors.QuoteFill is not null)
+                {
+                    properties.ParagraphBorders.AppendChild(new RightBorder { Val = BorderValues.Nil });
+                }
             }
 
             int left = properties.Indentation?.Left?.Value is { } written
@@ -1094,10 +1103,12 @@ internal sealed class BlockRenderer
                 ? twips
                 : textEdge;
 
+            uint rightSpace = properties.ParagraphBorders?.RightBorder?.Space?.Value ?? DocxStyles.QuoteBarSpacePoints;
+
             var indent = new Indentation
             {
                 Left = Math.Max(0, left - textEdge).ToString(Invariant),
-                Right = "0",
+                Right = depth == 1 ? "0" : DocxStyles.QuoteRightIndentTwips(_colors, rightSpace) ?? "0",
             };
 
             if (properties.Indentation?.Hanging?.Value is { } hanging)
@@ -1232,7 +1243,14 @@ internal sealed class BlockRenderer
 
             if (space <= DocxStyles.MaxBorderSpacePoints)
             {
+                // The right edge and the right indent widen with the bar's gap, so the fill
+                // still meets the bar and still ends where the rest of the quote's does.
                 properties.ParagraphBorders = DocxStyles.QuoteBar(_colors, space);
+
+                if (DocxStyles.QuoteRightIndentTwips(_colors, space) is { } right)
+                {
+                    moved.Right = right;
+                }
             }
         }
     }

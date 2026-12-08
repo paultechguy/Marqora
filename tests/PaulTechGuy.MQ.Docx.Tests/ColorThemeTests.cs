@@ -88,6 +88,27 @@ public sealed class ColorThemeTests
         exported.ValidationErrors().ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// Word starts a panel's fill as far left of the text as the right border's space reaches,
+    /// so the fill meets the bar only when the right edge's space is the bar's. Without it the
+    /// bar's gap showed white. The right indent takes the same space, so the panel is no wider.
+    /// </summary>
+    [Fact]
+    public async Task A_callout_fill_meets_its_bar_and_keeps_its_width()
+    {
+        using ExportedDocument exported = await ExportAsync("> [!NOTE]\n> Close to the bar.\n");
+
+        StyleParagraphProperties panel = StyleOf(exported, "MarqoraCalloutNote").StyleParagraphProperties!;
+        ParagraphBorders borders = panel.ParagraphBorders!;
+
+        borders.RightBorder.ShouldNotBeNull();
+        borders.RightBorder.Space!.Value.ShouldBe(borders.LeftBorder!.Space!.Value);
+        borders.RightBorder.Color!.Value.ShouldBe(panel.Shading!.Fill!.Value);
+        panel.Indentation!.Right!.Value.ShouldBe("304");
+
+        exported.ValidationErrors().ShouldBeEmpty();
+    }
+
     /// <summary>The header fill, ink and rule, and the stripe as the second band - the preview's table.</summary>
     [Fact]
     public async Task A_table_wears_the_theme_header_and_stripe()
@@ -126,6 +147,43 @@ public sealed class ColorThemeTests
         quote.StyleParagraphProperties.Shading!.Fill!.Value.ShouldBe(Rgb("quote-fill"));
         quote.StyleRunProperties!.Color!.Val!.Value.ShouldBe(Rgb("quote-text"));
         exported.ValidationErrors().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// A filled quote's fill meets its bar, as a callout's does: a right edge in the fill with the
+    /// bar's space, and the text pulled in by it so the fill still ends at the column's edge. A
+    /// nested list item's wider bar gap takes a right edge and indent as wide.
+    /// </summary>
+    [Fact]
+    public async Task A_filled_quote_fill_meets_its_bar_at_every_level()
+    {
+        using ExportedDocument exported = await ExportAsync("> Quoted:\n>\n> - one\n>   - nested\n");
+
+        StyleParagraphProperties quote = StyleOf(exported, "Quote").StyleParagraphProperties!;
+        RightBorder right = quote.ParagraphBorders!.RightBorder!;
+
+        right.Space!.Value.ShouldBe(quote.ParagraphBorders.LeftBorder!.Space!.Value);
+        right.Color!.Value.ShouldBe(Rgb("quote-fill"));
+        quote.Indentation!.Right!.Value.ShouldBe("160");
+
+        // The nested item's bar stands 26pt from its text, so its right edge and indent do too.
+        exported.DocumentXml().ShouldContain(
+            $"<w:right w:val=\"single\" w:color=\"{Rgb("quote-fill")}\" w:sz=\"2\" w:space=\"26\" />");
+        exported.DocumentXml().ShouldContain("w:right=\"520\"");
+
+        exported.ValidationErrors().ShouldBeEmpty();
+    }
+
+    /// <summary>Without a fill there is no gap to close: no right edge, and no right indent.</summary>
+    [Fact]
+    public async Task An_unfilled_quote_has_no_right_edge()
+    {
+        using ExportedDocument exported = await ExportedDocument.FromAsync("> Quoted.\n");
+
+        StyleParagraphProperties quote = StyleOf(exported, "Quote").StyleParagraphProperties!;
+
+        quote.ParagraphBorders!.RightBorder.ShouldBeNull();
+        quote.Indentation!.Right.ShouldBeNull();
     }
 
     /// <summary>Default's quote fill is the page, and painting the page white is no fill at all.</summary>

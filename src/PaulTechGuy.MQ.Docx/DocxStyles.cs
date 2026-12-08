@@ -370,14 +370,41 @@ internal static class DocxStyles
     /// the quote's text - a nested list item in the quote - takes the wider gap, so its bar
     /// stays on the quote's line rather than stepping in with it.
     /// </summary>
-    public static ParagraphBorders QuoteBar(DocxColors colors, uint spacePoints = QuoteBarSpacePoints) =>
-        new(new LeftBorder
+    public static ParagraphBorders QuoteBar(DocxColors colors, uint spacePoints = QuoteBarSpacePoints)
+    {
+        var borders = new ParagraphBorders(new LeftBorder
         {
             Val = BorderValues.Single,
             Size = 18U,
             Space = spacePoints,
             Color = colors.QuoteBar,
         });
+
+        // With a fill, an invisible right edge with the bar's space, as a callout has: Word
+        // starts a fill as far left of the text as the RIGHT border's space, so without it the
+        // bar's gap showed white beside the bar. QuoteRightIndentTwips pulls the text in by the
+        // same space, so the fill still ends at the right edge of the text column.
+        if (colors.QuoteFill is { } fill)
+        {
+            borders.AppendChild(new RightBorder
+            {
+                Val = BorderValues.Single,
+                Size = 2U,
+                Space = spacePoints,
+                Color = fill,
+            });
+        }
+
+        return borders;
+    }
+
+    /// <summary>
+    /// A quote paragraph's right indent for a bar at <paramref name="spacePoints"/> when the
+    /// theme fills quotes: that space, which the right edge then fills back out to the text
+    /// column's edge. Null without a fill, where there is no right edge and nothing to write.
+    /// </summary>
+    public static string? QuoteRightIndentTwips(DocxColors colors, uint spacePoints = QuoteBarSpacePoints) =>
+        colors.QuoteFill is null ? null : (spacePoints * 20).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// A blockquote: the theme's bar down the left, its quote ink, and its fill behind when
@@ -394,12 +421,19 @@ internal static class DocxStyles
         }
 
         paragraph.AppendChild(SpacingOf(PaperSpec.Quote));
-        // No right indent: the preview's quote box runs to the right edge of the text, and a
-        // fill stopped a third of an inch short of the PDF's.
-        paragraph.AppendChild(new Indentation
+        // The fill runs to the right edge of the text column, as the preview's quote box does; a
+        // fill stopped a third of an inch short of the PDF's. With a fill the text stands in by
+        // the right edge's space, and that edge carries the fill back out to the column's edge.
+        var indentation = new Indentation { Left = QuoteIndentTwips.ToString(CultureInfo.InvariantCulture) };
+
+        // Only when there is one: a null assigned is written as an empty attribute, which the
+        // schema refuses.
+        if (QuoteRightIndentTwips(colors) is { } right)
         {
-            Left = QuoteIndentTwips.ToString(CultureInfo.InvariantCulture),
-        });
+            indentation.Right = right;
+        }
+
+        paragraph.AppendChild(indentation);
 
         // Upright, as the preview sets a quote: the bar, the fill and the ink already mark it
         // out, and the paper spec settled on upright for both exports.
@@ -605,6 +639,9 @@ internal static class DocxStyles
     /// is opaque in the theme file already - Word's shading has no alpha at all, which is one of
     /// the reasons every theme color is written that way - so it goes in as it stands.
     /// </summary>
+    /// <summary>The gap between a callout's bar and its text, in points.</summary>
+    private const uint CalloutBarSpacePoints = 8U;
+
     private static Style CalloutStyle(CalloutKind kind, DocxColors colors) => new(
         new StyleName { Val = $"Marqora {CalloutColors.TitleOf(kind)}" },
         new BasedOn { Val = StyleIds.Normal },
@@ -631,7 +668,7 @@ internal static class DocxStyles
                 {
                     Val = BorderValues.Single,
                     Size = 18U,
-                    Space = 8U,
+                    Space = CalloutBarSpacePoints,
                     Color = colors.CalloutBar(kind),
                 },
                 new BottomBorder
@@ -639,6 +676,19 @@ internal static class DocxStyles
                     Val = BorderValues.Single,
                     Size = 2U,
                     Space = 6U,
+                    Color = colors.CalloutFill(kind),
+                },
+
+                // Invisible too, and here for the fill's left edge rather than its right. Word
+                // starts a shaded paragraph's fill as far left of the text as the RIGHT border's
+                // space, not the left's: with no right edge the fill began just short of the
+                // text, and the bar's 8pt gap showed white between the bar and the panel. A
+                // right edge with the bar's space closes it, as a code fence's four sides do.
+                new RightBorder
+                {
+                    Val = BorderValues.Single,
+                    Size = 2U,
+                    Space = CalloutBarSpacePoints,
                     Color = colors.CalloutFill(kind),
                 }),
             new Shading
@@ -651,7 +701,10 @@ internal static class DocxStyles
             // distinction a code fence needs and the same thing that draws it: the contextual
             // spacing below applies the gap only where the next paragraph is something else.
             new SpacingBetweenLines { Before = "0", After = "160" },
-            new Indentation { Left = "187", Right = "144" },
+
+            // The right indent carries the right edge's space as well (8pt, 160 twips), so the
+            // fill ends where it did before that edge was added rather than reaching further out.
+            new Indentation { Left = "187", Right = (144 + (CalloutBarSpacePoints * 20)).ToString(CultureInfo.InvariantCulture) },
             new ContextualSpacing()))
     {
         Type = StyleValues.Paragraph,

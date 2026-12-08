@@ -313,6 +313,22 @@ prose after it began hard against the panel. The callout now carries **top and b
 drawn in its own fill color**: invisible as lines, and there purely to give the shading somewhere
 to end. Their `Space` supplies the padding inside the panel.
 
+> **And the fill reaches left of the text only as far as the *right* border's space.**
+
+Not the left's. A callout edged on the left, top and bottom but not the right had its fill start
+just short of the text, so the bar's 8pt gap showed as a white strip between the bar and the
+panel. Found by rendering variants through Word itself; nothing in the format says so. The
+callout now also has a **right edge in its fill color with the bar's 8pt space**, and its right
+indent grows by the same 8pt (144 to 304 twips) so the panel ends where it did. A code fence,
+bordered on four sides with equal space, never showed it.
+
+**Quotes take the same edge when the theme fills them** (every theme but Default). The style's
+right edge has the bar's 8pt and a 160-twip right indent; a list item inside a quote, whose bar
+gap widens to keep the bar on the quote's line, takes a right edge and indent as wide as its gap.
+With no fill there is no gap to close, and nothing is written. The thin white lines between the
+items of a list inside a filled quote are older than this and still there: each item is its own
+border box to Word.
+
 ---
 
 ## 6. Numbering
