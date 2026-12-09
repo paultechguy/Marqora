@@ -29,15 +29,27 @@ internal sealed class AboutDialog : ContentDialog
     ///
     /// The address itself comes from <see cref="ProjectLinks"/>, which is where every URL
     /// pointing at the project is written down, once.
+    ///
+    /// Read from the assembly, like <see cref="Copyright"/>: Directory.Build.props stamps its
+    /// PackageLicenseExpression in as the "License" metadata, and that property is the one
+    /// place it is stated. The fallback is only reached if the stamp is dropped; it names the
+    /// file rather than guessing at its contents.
     /// </summary>
-    private const string Licence = "Apache-2.0";
+    internal static readonly string Licence =
+        typeof(AboutDialog).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "License" && !string.IsNullOrWhiteSpace(a.Value))?.Value
+            ?? "See LICENSE";
 
     /// <summary>
     /// The copyright, read from the assembly rather than written here, so the Copyright
     /// property in Directory.Build.props stays the one place it is stated. The fallback is
     /// only reached if that property is dropped, and an About box should still open.
+    ///
+    /// The splash screen reads this and <see cref="Licence"/> from here rather than stating
+    /// either a second time.
     /// </summary>
-    private static readonly string Copyright =
+    internal static readonly string Copyright =
         typeof(AboutDialog).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright
             ?? "Copyright (c) Paul Carver";
 
@@ -65,12 +77,14 @@ internal sealed class AboutDialog : ContentDialog
     /// </param>
     public AboutDialog(IAppPaths paths, ILogger logger, string updateSummary, Action checkForUpdates)
     {
-        Title = "About Marqora";
+        // No visible title: the logo and name in the header below already say what this is,
+        // and a heading above them only repeated it. A screen reader still hears one.
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, "About Marqora");
         PrimaryButtonText = "Copy details";
         CloseButtonText = "Close";
         DefaultButton = ContentDialogButton.Close;
 
-        string version = $"{AppVersion.Current} ({ArchitectureName()})";
+        string version = $"{AppVersion.Current} ({AppVersion.Architecture})";
         string runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
 
         // The primary button copies rather than closes, which is what a bug report needs.
@@ -366,18 +380,6 @@ internal sealed class AboutDialog : ContentDialog
         panel.Children.Add(list);
         return panel;
     }
-
-    /// <summary>
-    /// What this process is running as, not what the zip was called, so the x64 build on an ARM
-    /// PC says x64. Nothing else in the app shows which of the two is installed.
-    /// </summary>
-    private static string ArchitectureName() =>
-        System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture switch
-        {
-            System.Runtime.InteropServices.Architecture.X64 => "x64",
-            System.Runtime.InteropServices.Architecture.Arm64 => "ARM64",
-            var other => other.ToString(),
-        };
 
     private static void CopyDetails(string version, string runtime, IAppPaths paths)
     {

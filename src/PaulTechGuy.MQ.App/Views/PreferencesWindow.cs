@@ -215,6 +215,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly ComboBox _outlineDepth;
 
     private readonly ComboBox _startup;
+    private readonly CheckBox _showSplash;
     private readonly NumberBox _recentLimit;
     private readonly CheckBox _reloadOnChange;
     private readonly CheckBox _keepBookmarks;
@@ -517,6 +518,10 @@ internal sealed class PreferencesWindow : PaletteWindow
             {
                 Startup = (StartupBehavior)Math.Max(0, _startup.SelectedIndex),
             }));
+
+        // Read once, at the next launch; there is nothing on screen for it to change now.
+        _showSplash = BuildCheck("Show the splash screen");
+        Bind(_showSplash, v => _vm.UpdateAsync(s => s with { ShowSplashScreen = v }));
 
         // Deferred to OK - see CommitDeferred. No handler, because there is nothing to apply
         // until then; the value is read off the control when the dialog is accepted.
@@ -1298,6 +1303,7 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         panel.Children.Add(Heading("STARTUP"));
         panel.Children.Add(Field("When Marqora opens", _startup));
+        panel.Children.Add(_showSplash);
         panel.Children.Add(NumberField("Recent files to keep", _recentLimit, FilesPage));
         panel.Children.Add(_keepBookmarks);
         panel.Children.Add(Note("Bookmarks are kept by Marqora, never in your documents."));
@@ -1935,6 +1941,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _deferToDocumentNumbering.IsChecked = s.NumberingDefersToDocument;
 
             _startup.SelectedIndex = (int)s.Startup;
+            _showSplash.IsChecked = s.ShowSplashScreen;
             _reloadOnChange.IsChecked = s.ReloadOnExternalChange;
             _keepBookmarks.IsChecked = s.KeepBookmarks;
             _lineEnding.SelectedIndex = (int)s.NewFileLineEnding;

@@ -1417,6 +1417,22 @@ last two are **built per use and closed**, because each describes one particular
 already happened, and stale advice about a share or an export that has since been done again is
 worse than no window.
 
+**The splash screen is the one exception, and it is deliberate.** `SplashWindow` derives from
+`Window` directly, because everything the base owns is wrong for it. It has no owner, because it
+is up before the main window exists. It remembers no placement, because it always opens in the
+middle of the display the main window is about to open on. And it has no caption to theme,
+because it has no caption. It is shown from `App.OnLaunched` after the settings load and before
+`MainWindow` is built, waits for its first frame (at most 600 ms) so the build that follows on
+the same thread does not leave an empty frame on screen, and stays on top of the main window as
+that comes up. It closes once it has been shown for 2.5 seconds and the main window is up, or at
+a click. A click that comes before the main window exists is remembered rather than acted on:
+closing the app's only window would end the process on its way in. It takes no keys, so typing
+at once reaches the editor underneath. Its design is fixed rather than following Light/Dark; its
+gradient is Marqora's teal darkened in code, not a second set of hex values, and every fact it
+shows is read from where it is already kept (`AppVersion`, `AboutDialog`, `ProjectLinks`).
+*Preferences > Files > Show the splash screen* turns it off. Do not take it as the model for a
+seventh secondary window; it is not one.
+
 `BookmarksWindow` is the one that never goes stale, and so never has to say so. Its rows are not
 a snapshot: they are the bookmarks store, which the source pane reports into as the text moves,
 rebuilt at most every 250 ms and changed in place so the list does not jump while someone types.

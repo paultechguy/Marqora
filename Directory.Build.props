@@ -54,6 +54,14 @@
   </PropertyGroup>
 
   <!--
+    The license, stamped into every assembly so the About box and the splash screen read it at
+    runtime, as they read the copyright above, rather than stating it a second time in code.
+  -->
+  <ItemGroup Label="Identity">
+    <AssemblyMetadata Include="License" Value="$(PackageLicenseExpression)" />
+  </ItemGroup>
+
+  <!--
     Test projects opt in to the test SDK by living under tests\.
     Adding a new xUnit project there needs no extra wiring: reference the
     project under test and go.

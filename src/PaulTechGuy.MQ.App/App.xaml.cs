@@ -73,6 +73,10 @@ public partial class App : Application
         // failure at launch, naming the key.
         MqStyles.Verify();
 
+        // Up before the main window is built, which is the part of a launch worth covering,
+        // and after the settings, which say whether to show it and on which display.
+        SplashWindow? splash = await ShowSplashAsync();
+
         MainWindow window = Services.GetRequiredService<MainWindow>();
 
         _window = window;
@@ -108,6 +112,54 @@ public partial class App : Application
         // Files from later launches arrive here. Anything that queued while the window was
         // being built is delivered as soon as this hands over a destination.
         _router.Attach(window.OpenFromActivation);
+
+        if (splash is not null)
+        {
+            // Closed with the main window too, should that go first: left behind, it would
+            // keep the process alive for the rest of its few seconds.
+            window.Closed += (_, _) => splash.Dismiss();
+            _ = splash.CloseWhenDueAsync();
+        }
+    }
+
+    /// <summary>
+    /// Shows the splash screen unless Preferences turned it off, centered on the display the
+    /// main window is about to open on. Returns null when there is none, and when showing it
+    /// failed: a splash is never a reason for the app not to start.
+    /// </summary>
+    private static async Task<SplashWindow?> ShowSplashAsync()
+    {
+        PaulTechGuy.MQ.Domain.AppSettings settings = Services
+            .GetRequiredService<PaulTechGuy.MQ.Abstractions.Services.ISettingsService>()
+            .Current;
+
+        if (!settings.ShowSplashScreen)
+        {
+            return null;
+        }
+
+        PaulTechGuy.MQ.Domain.WindowPlacement placement = settings.Window;
+
+        Windows.Graphics.RectInt32? near = placement.HasPosition
+            ? new Windows.Graphics.RectInt32(placement.X, placement.Y, placement.Width, placement.Height)
+            : null;
+
+        SplashWindow? splash = null;
+
+        try
+        {
+            splash = new SplashWindow();
+            await splash.ShowAsync(near);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "The splash screen could not be shown.");
+        }
+
+        // One that failed part way is still handed back rather than closed here: before the
+        // main window exists it is the app's only window, and closing that ends the process.
+        // It goes with the others, once the main window is up.
+        return splash;
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)

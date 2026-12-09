@@ -20,6 +20,16 @@ caret in view, beside a tall diagram for instance.
 This is the new default. To have the old behavior back, set **Preferences > Preview > Preview
 follows** to **The caret**.
 
+## A splash screen at startup
+
+Marqora now opens with a splash screen while the main window is being built: the logo and name,
+and along the bottom the version, whether you are running the x64 or ARM64 build, the license
+and the project's address on GitHub. It stays for about two and a half seconds, or until the
+window is ready if that takes longer, and a click closes it sooner. Anything you type goes
+straight to the editor underneath.
+
+To start without it, turn off **Show the splash screen** in **Preferences > Files**.
+
 ## Fixes
 
 **Switching tabs keeps each preview where you left it.** With scroll sync off, or in Preview

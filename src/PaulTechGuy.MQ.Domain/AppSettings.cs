@@ -676,6 +676,16 @@ public sealed record AppSettings
     public StartupBehavior Startup { get; set; } = StartupBehavior.RestoreSession;
 
     /// <summary>
+    /// Show the splash screen - the logo, version, architecture, license and project address -
+    /// while the main window is being built.
+    ///
+    /// On by default (Paul, 2026-12-09): it touches no file, and the build it names is what
+    /// someone reporting a problem most needs to know. A launch that only hands a file to the
+    /// copy already running shows nothing either way, because no window is being built.
+    /// </summary>
+    public bool ShowSplashScreen { get; set; } = true;
+
+    /// <summary>
     /// Keep bookmarks between sessions, in Marqora's own bookmarks file (docs/Bookmarks-Plan.md,
     /// D10). Bookmarks are never written into a document either way.
     ///

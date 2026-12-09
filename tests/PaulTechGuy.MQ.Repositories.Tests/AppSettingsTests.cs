@@ -173,6 +173,9 @@ public sealed class AppSettingsTests : IDisposable
         // launch would look like a bug. Kept in Marqora's own file, so no document is touched.
         settings.KeepBookmarks.ShouldBeTrue();
 
+        // The splash screen is shown unless turned off. It writes nothing anywhere.
+        settings.ShowSplashScreen.ShouldBeTrue();
+
         // Find All listed matches and waited to be told which one to go to, so a file written
         // before this existed must not start jumping to the first one - and possibly to
         // another tab - the moment a search finishes.
@@ -235,6 +238,7 @@ public sealed class AppSettingsTests : IDisposable
             SeparateDiagramLabels = false,
             HeadingNumbering = HeadingNumbering.FromHeading2,
             Startup = StartupBehavior.EmptyTab,
+            ShowSplashScreen = false,
             RecentFilesLimit = 30,
             AutoSave = AutoSaveMode.AfterDelay,
             AutoSaveDelaySeconds = 45,

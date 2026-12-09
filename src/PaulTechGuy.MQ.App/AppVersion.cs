@@ -16,4 +16,17 @@ namespace PaulTechGuy.MQ.App;
 internal static class AppVersion
 {
     public static string Current { get; } = ProductVersion.Of(typeof(AppVersion).Assembly);
+
+    /// <summary>
+    /// What this process is running as, not what the zip was called, so the x64 build on an ARM
+    /// PC says x64. The About box and the splash screen both show it, and nothing else in the app
+    /// says which of the two is installed.
+    /// </summary>
+    public static string Architecture { get; } =
+        System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture switch
+        {
+            System.Runtime.InteropServices.Architecture.X64 => "x64",
+            System.Runtime.InteropServices.Architecture.Arm64 => "ARM64",
+            var other => other.ToString(),
+        };
 }

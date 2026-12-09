@@ -58,6 +58,7 @@ public sealed class PreferencesTransferTests : IDisposable
         ShowMinimap = true,
         HeadingNumbering = HeadingNumbering.FromHeading2,
         Startup = StartupBehavior.EmptyTab,
+        ShowSplashScreen = false,
         RecentFilesLimit = 30,
         AutoSave = AutoSaveMode.AfterDelay,
         AutoSaveDelaySeconds = 45,
