@@ -46,3 +46,8 @@ To have picture windows open maximized, turn on **Maximize opened images** in
 get the other kind of window for that one picture.
 
 ## Fixes
+
+**A picture saved in another program updates in the preview.** If you edited a picture a
+document shows, in Paint or any other program, the preview kept showing the old one. It now
+shows the new picture a moment after you save it, without redrawing the rest of the document or
+moving where you were reading.

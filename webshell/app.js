@@ -3099,6 +3099,72 @@
   var IMAGE_HINT_MIN_WIDTH = 120;
   var IMAGE_HINT_MIN_HEIGHT = 48;
 
+  /*
+    Pictures whose file was saved again while the app was open.
+
+    This page is one document for the whole session, and Chromium keeps every picture it has
+    loaded for as long as the document lives: an img asking for an address it has asked for
+    before is handed the same picture, cache headers or not. So a picture saved in Paint
+    stayed old here however often the preview was drawn.
+
+    The host watches the files the preview has shown, and sends a changed one's new bytes
+    (pictureChanged), then the list of the active document's changed pictures by their path
+    from its folder (changedPictures). The new picture is drawn with a style rule - content:
+    url(blob:...) on the img, matched by its src - in a style element outside the article.
+    Nothing about the img itself changes, and that is load-bearing: Copy as Rich Text, the
+    exports, the print and Copy Image Address all take the src, and each of those reads the
+    file afresh, so they were never stale. A blob address in the markup would have gone out
+    with them and pointed at nothing.
+  */
+  var changedPictures = { blobs: {}, entries: [], style: null };
+
+  function applyChangedPictures() {
+    if (!changedPictures.style) {
+      changedPictures.style = document.createElement('style');
+      changedPictures.style.id = 'mq-changed-pictures';
+      document.head.appendChild(changedPictures.style);
+    }
+
+    var byPath = {};
+    var any = false;
+
+    changedPictures.entries.forEach(function (entry) {
+      var blob = changedPictures.blobs[entry.key];
+      if (blob) {
+        byPath[String(entry.rel).toLowerCase()] = blob;
+        any = true;
+      }
+    });
+
+    var rules = [];
+
+    if (any && state.documentBaseUrl) {
+      var seen = {};
+      var pictures = els.preview.querySelectorAll('img[src]');
+
+      for (var i = 0; i < pictures.length; i++) {
+        var src = pictures[i].getAttribute('src');
+
+        if (seen[src] || src.indexOf(state.documentBaseUrl) !== 0) { continue; }
+        seen[src] = true;
+
+        var path;
+        try {
+          path = decodeURIComponent(new URL(src).pathname.slice(1)).toLowerCase();
+        } catch (err) {
+          continue;
+        }
+
+        if (byPath[path]) {
+          rules.push('#preview img[src="' + src.replace(/["\\]/g, '\\$&') + '"] { content: url("'
+            + byPath[path] + '"); }');
+        }
+      }
+    }
+
+    changedPictures.style.textContent = rules.join('\n');
+  }
+
   function hideImageHint() {
     // Hoisted, so a render that runs before this part of the file has would find no label.
     if (!imageHint) { return; }
@@ -3272,6 +3338,7 @@
 
     wrapWideTables();
     rewriteRelativeUrls();
+    applyChangedPictures();
     markBlockedMedia();
 
     // Now rather than when the render settles, so the bar does not blink off with every
@@ -7980,6 +8047,9 @@
 
     activateTab: function (p) {
       state.documentBaseUrl = p.documentBaseUrl || '';
+      // The last folder's list names files by their path from it; here the same path may be
+      // another file. The host sends this folder's list straight after.
+      changedPictures.entries = [];
       setPrintSource(p.documentPath || '');
       activateTab(p.id, p.documentPath || '');
     },
@@ -8105,6 +8175,28 @@
           report('warning', 'View-mode diagnostic failed', err && err.message);
         }
       });
+    },
+
+    pictureChanged: function (p) {
+      var bytes;
+
+      try {
+        var text = atob(p.data || '');
+        bytes = new Uint8Array(text.length);
+        for (var i = 0; i < text.length; i++) { bytes[i] = text.charCodeAt(i); }
+      } catch (err) {
+        return;
+      }
+
+      var earlier = changedPictures.blobs[p.key];
+      changedPictures.blobs[p.key] = URL.createObjectURL(new Blob([bytes], { type: p.type || '' }));
+
+      if (earlier) { URL.revokeObjectURL(earlier); }
+    },
+
+    changedPictures: function (p) {
+      changedPictures.entries = (p && p.entries) || [];
+      applyChangedPictures();
     },
 
     setTheme: function (p) {

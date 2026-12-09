@@ -53,6 +53,15 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     /// </summary>
     private readonly List<string> _pending = [];
 
+    /// <summary>The picture files the preview has shown, watched so a saved change shows there too.</summary>
+    private readonly PreviewPictureWatch _pictureWatch;
+
+    /// <summary>
+    /// Pictures whose file changed while the app was open, by full path, with how many times.
+    /// The page has been sent each one's new bytes; see <see cref="OnPictureChangedAsync"/>.
+    /// </summary>
+    private readonly Dictionary<string, int> _changedPictures = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The control currently sitting in <see cref="_surface"/>.
     ///
@@ -125,6 +134,9 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         _assets = assets;
         _colorThemes = colorThemes;
         _logger = logger;
+
+        _pictureWatch = new PreviewPictureWatch(logger);
+        _pictureWatch.PictureChanged += OnPictureFileChanged;
 
         _webView = createWebView();
         _surface.Children.Add(_webView);
@@ -470,6 +482,11 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             return;
         }
 
+        if (DocumentFiles.Resolve(_documentDirectory, e.Request.Uri, _logger) is { } served)
+        {
+            _pictureWatch.Track(served);
+        }
+
         DocumentFiles.Serve(sender, e, _documentDirectory, _logger);
     }
 
@@ -521,9 +538,125 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         _activeDocumentId = documentId;
 
         // The path is for the printed page header, which names the file the output came from.
-        return SendAsync(
+        _ = SendAsync(
             "activateTab",
             new { id = documentId, documentBaseUrl = DocumentBaseUrl, documentPath = documentPath ?? string.Empty });
+
+        // After the tab, which forgets the last folder's list: the same name can be another file here.
+        return SendChangedPicturesAsync();
+    }
+
+    // ------------------------------------------------------------------ pictures changed on disk
+
+    /// <summary>The largest picture whose new bytes are sent to the page; a bigger one keeps its old drawing.</summary>
+    private const long MaximumChangedPictureBytes = 32L * 1024 * 1024;
+
+    // The watch reports on a pool thread; the page is spoken to from this one.
+    private void OnPictureFileChanged(object? sender, string path) =>
+        _surface.DispatcherQueue.TryEnqueue(() => _ = OnPictureChangedAsync(path));
+
+    /// <summary>
+    /// Sends a changed picture's new bytes to the page, which draws them over the old picture.
+    ///
+    /// Drawing the preview again is not enough, and that is why the bytes travel. The page is
+    /// one document for the whole session, and Chromium keeps every picture a document has
+    /// loaded for as long as the document lives - an img asking for the same address again is
+    /// handed the copy it already has, whatever the response said about caching. Changing the
+    /// address would fetch it, but the address is what exports, Copy as Rich Text, the image
+    /// window and Copy Image Address all read, and each of them reads the file itself and so
+    /// already sees the new picture. So the address stays as it is and only the screen is
+    /// corrected, from a style rule outside the document that nothing copies (app.js,
+    /// applyChangedPictures).
+    /// </summary>
+    private async Task OnPictureChangedAsync(string path)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        byte[]? bytes = await ReadChangedPictureAsync(path).ConfigureAwait(true);
+
+        if (bytes is null || _disposed)
+        {
+            return;
+        }
+
+        _changedPictures[path] = _changedPictures.TryGetValue(path, out int count) ? count + 1 : 1;
+
+        _logger.LogInformation("{Picture} changed on disk; the preview will show the new one.", Path.GetFileName(path));
+
+        await SendAsync(
+            "pictureChanged",
+            new { key = path.ToLowerInvariant(), type = DocumentFiles.ContentTypeFor(path), data = Convert.ToBase64String(bytes) })
+            .ConfigureAwait(true);
+
+        await SendChangedPicturesAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// The new bytes, allowing for a program still holding the file a moment after it last
+    /// wrote. Null when it cannot be read, is gone, or is too large to send.
+    /// </summary>
+    private async Task<byte[]?> ReadChangedPictureAsync(string path)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                var file = new FileInfo(path);
+
+                if (!file.Exists)
+                {
+                    return null;
+                }
+
+                if (file.Length > MaximumChangedPictureBytes)
+                {
+                    _logger.LogInformation("{Picture} changed but is too large to redraw in the preview.", file.Name);
+                    return null;
+                }
+
+                return await File.ReadAllBytesAsync(path).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogDebug(ex, "{Picture} could not be read yet (attempt {Attempt}).", Path.GetFileName(path), attempt + 1);
+                await Task.Delay(250).ConfigureAwait(true);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Tells the page which of the active document's pictures have changed, by their path from
+    /// its folder. Sent again on every tab switch, because the same path names a different file
+    /// in another document's folder.
+    /// </summary>
+    private Task SendChangedPicturesAsync()
+    {
+        string? folder = _documentDirectory;
+        var entries = new List<object>();
+
+        if (folder is not null)
+        {
+            string root = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
+
+            foreach (string path in _changedPictures.Keys)
+            {
+                if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    entries.Add(new
+                    {
+                        rel = Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/'),
+                        key = path.ToLowerInvariant(),
+                    });
+                }
+            }
+        }
+
+        return SendAsync("changedPictures", new { entries });
     }
 
     public Task CloseTabAsync(Guid documentId)
@@ -2430,6 +2563,9 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         }
 
         _disposed = true;
+
+        _pictureWatch.PictureChanged -= OnPictureFileChanged;
+        _pictureWatch.Dispose();
 
         DetachCore(_webView);
 
