@@ -691,6 +691,11 @@ internal sealed class PreferencesWindow : PaletteWindow
         _vm.EffectiveThemeChanged += OnEffectiveThemeChanged;
         Closed += (_, _) => _vm.EffectiveThemeChanged -= OnEffectiveThemeChanged;
 
+        // The toolbar and the View menu change some of these while the window is open. The
+        // settings service is a singleton too, so this is unsubscribed on close as well.
+        _vm.SettingsChanged += OnSettingsChanged;
+        Closed += (_, _) => _vm.SettingsChanged -= OnSettingsChanged;
+
         Populate();
 
         _categories.SelectedIndex = 0;
@@ -1984,6 +1989,64 @@ internal sealed class PreferencesWindow : PaletteWindow
         _autoSaveDelay.Value = s.AutoSaveDelaySeconds;
         _logRetention.Value = s.LogRetentionDays;
         _updateReminder.Value = s.UpdateReminderDays;
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        if (DispatcherQueue.HasThreadAccess)
+        {
+            ShowChangesMadeElsewhere(settings);
+        }
+        else
+        {
+            DispatcherQueue.TryEnqueue(() => ShowChangesMadeElsewhere(settings));
+        }
+    }
+
+    /// <summary>
+    /// Brings the controls for the settings the rest of the app can change up to date: the
+    /// ones on the toolbar, the View menu, the color theme gallery and the outline panel.
+    ///
+    /// Those and no others. Populate would do it too, but it also rewrites the values this
+    /// window holds until OK (see CommitDeferred) and any number still being typed, and a
+    /// setting changed elsewhere is no reason to lose either.
+    ///
+    /// Runs for the window's own changes as well, and is harmless there: each control already
+    /// shows the value, and assigning a control the value it has raises nothing.
+    /// </summary>
+    private void ShowChangesMadeElsewhere(AppSettings s)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            _themeChoice.SelectedIndex = (int)s.Theme;
+            _colorTheme.SelectedIndex = IndexOfColorTheme(_vm.ColorThemeId);
+
+            _wordWrap.IsChecked = s.WordWrapEnabled;
+            _lineNumbers.IsChecked = s.ShowLineNumbers;
+            _showWhitespace.IsChecked = s.ShowWhitespace;
+            _wrapGlyph.IsChecked = s.ShowWrapGlyph;
+
+            _scrollSync.IsChecked = s.ScrollSyncEnabled;
+            _diagnostics.IsChecked = s.ShowDiagnostics;
+            _blockedImages.IsChecked = s.ShowBlockedImages;
+            _spellCheck.IsChecked = s.SpellCheckEnabled;
+
+            _showOutline.IsChecked = s.ShowOutline;
+            _outlineDepth.SelectedIndex = Math.Clamp(s.OutlineMaxDepth, 0, MainViewModel.MaximumHeadingLevel);
+
+            UpdateEnabledState();
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     /// <summary>A sensible measure for someone switching the width limit on for the first time.</summary>

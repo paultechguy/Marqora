@@ -186,6 +186,8 @@
         viewState        cursor, selection and scroll, captured when the tab is left
         html             the last rendered preview, so returning to a tab is instant
         previewScrollTop where the preview was, restored on return
+        previewTopLine   the same as a source line, which survives the redraw; see
+                         rememberActiveTab
 
       Keeping a model per tab rather than calling setValue is what makes undo, cursor and
       scroll survive a tab switch.
@@ -1439,6 +1441,57 @@
   }
 
   /*
+    Where the preview was before sync was switched on, so switching it straight back off puts
+    the preview back.
+
+    Switching sync on lines the preview up with the source, which can move it a long way - a
+    source at the top and a preview read to the bottom meet at the top. Switched off again with
+    nothing moved in between, that was a look, not a decision, and the preview goes back. It
+    matters most for Preferences, whose Cancel switches sync back off and is meant to leave
+    everything as it was, but the toolbar and the View menu behave the same way.
+
+    Kept as a line, which survives a reflow, and with the tab it belongs to. Forgotten the
+    moment the reader moves anything - a scroll of either pane, a caret move, a view mode
+    change - because from then on the place sync gave the preview is the reader's own, and
+    taking it away would be the surprise.
+  */
+  var placeBeforeSync = null;
+
+  function forgetPlaceBeforeSync() {
+    placeBeforeSync = null;
+  }
+
+  function setScrollSyncEnabled(enabled) {
+    // The host pushes every setting again when the page is rebuilt. A repeat is not the reader
+    // switching anything, so it keeps no place, but an "on" still lines the panes up as it
+    // always has.
+    if (enabled === state.scrollSync) {
+      if (enabled) { syncEditorToPreview(); }
+      return;
+    }
+
+    if (enabled) {
+      placeBeforeSync = state.viewMode === 'SideBySide' && els.previewPane.clientHeight > 0
+        ? { tabId: state.activeTabId, line: previewTopLine() }
+        : null;
+
+      state.scrollSync = true;
+      syncEditorToPreview();
+      return;
+    }
+
+    state.scrollSync = false;
+
+    var place = placeBeforeSync;
+    placeBeforeSync = null;
+
+    if (place !== null && place.tabId === state.activeTabId && state.viewMode === 'SideBySide') {
+      beginSync('source');
+      scrollPreviewToLine(place.line);
+    }
+  }
+
+  /*
     The preview's half of the same division, measured by the same rule from the preview's side.
 
     The caret still counts when it is the preview being moved. Its line is found in the
@@ -1669,6 +1722,7 @@
 
     if (syncOwner === 'source') { return; }
 
+    forgetPlaceBeforeSync();
     cancelModeSwitch();
     syncPreviewToEditor();
   }, { passive: true });
@@ -3069,14 +3123,21 @@
   */
   var lastRender = Promise.resolve();
 
-  // realign: the HTML is a different document's, brought up in its tab, so the preview is to be
-  // placed afresh rather than kept where it was. Only following scrolling tells the two apart.
-  function applyPreviewHtml(html, resetScroll, realign) {
+  /*
+    incomingLine: given only when the HTML is a different document's, brought up in its tab -
+    the line that tab's preview had at its top when it was last shown. Without it the anchor
+    would be read off the article still on screen, which is the outgoing document's, and the
+    incoming tab would land at the outgoing one's line. With sync on in split view the source
+    places the preview anyway; it is sync off and preview view that go by the line.
+  */
+  function applyPreviewHtml(html, resetScroll, incomingLine) {
     if (html === state.lastHtml) { return Promise.resolve(); }
+
+    var realign = typeof incomingLine === 'number';
 
     // Anchor on the source line at the top of the viewport so the preview does not
     // jump while the user is typing further down the document.
-    var anchorLine = resetScroll ? 0 : previewTopLine();
+    var anchorLine = resetScroll ? 0 : realign ? incomingLine : previewTopLine();
 
     state.lastHtml = html;
     els.preview.innerHTML = html;
@@ -5319,6 +5380,9 @@
       // layingOutForModeSwitch.
       if (layingOutForModeSwitch) { return; }
 
+      // The reader moved the source, so the place from before sync is theirs to lose.
+      if (e.scrollTopChanged) { forgetPlaceBeforeSync(); }
+
       // Nor is a measurement. Once the pane is showing again Monaco renders it and reports the
       // scroll width it found, and a re-wrap reports a scroll height; the top line has not
       // moved in either. While a switch is settling only a moved top line outranks it -
@@ -5357,6 +5421,8 @@
       if (state.suppressEditorEvents || syncOwner === 'preview') { return; }
       if (e.source === 'restoreState') { return; }
       if (!state.editor.hasWidgetFocus()) { return; }
+
+      forgetPlaceBeforeSync();
 
       // Following scrolling, a caret that moved without scrolling moves the preview only as
       // far as it must to stay in view. One that did scroll was placed by the scroll event.
@@ -6789,7 +6855,7 @@
 
     // Force a redraw even when the HTML matches the outgoing tab's.
     state.lastHtml = null;
-    applyPreviewHtml(tab.html, false, true);
+    applyPreviewHtml(tab.html, false, tab.previewTopLine || 0);
 
     // Where this tab was, not where the last one was. A placement still settling from a view
     // mode change was read off the document being left, and has nothing to say about this one.
@@ -6834,6 +6900,14 @@
 
     current.viewState = state.editor.saveViewState();
     current.previewScrollTop = els.previewPane.scrollTop;
+
+    // As a line as well as a distance: the distance is good for the first frame, while the
+    // incoming HTML still has its diagrams and math to draw, and the line is what the render
+    // goes back to once they are in. A preview hidden by source view measures nothing, so
+    // the line from when it last showed is kept.
+    if (els.previewPane.clientHeight > 0) {
+      current.previewTopLine = previewTopLine();
+    }
   }
 
   function closeTab(id) {
@@ -7847,6 +7921,7 @@
         the one that stays is about to be laid out at a different width, so this is the last
         moment either of them can be asked where the reader is. See captureModeSwitch.
       */
+      forgetPlaceBeforeSync();
       beginModeSwitch(captureModeSwitch(state.viewMode, p.mode));
 
       state.viewMode = p.mode;
@@ -7992,8 +8067,7 @@
     },
 
     setScrollSync: function (p) {
-      state.scrollSync = !!p.enabled;
-      if (state.scrollSync) { syncEditorToPreview(); }
+      setScrollSyncEnabled(!!p.enabled);
     },
 
     /*

@@ -21,3 +21,18 @@ This is the new default. To have the old behavior back, set **Preferences > Prev
 follows** to **The caret**.
 
 ## Fixes
+
+**Switching tabs keeps each preview where you left it.** With scroll sync off, or in Preview
+view, the tab you switched to could land at the line the previous tab was showing rather than
+its own, once its diagrams and math had finished drawing. Each tab now goes back to its own
+place.
+
+**Preferences keeps up with the toolbar and the View menu.** Preferences stays open while you
+work, but a setting changed elsewhere in the meantime, such as scroll sync from the toolbar or
+word wrap from the View menu, left its box in Preferences showing the old value. It now updates
+as the setting changes.
+
+**Turning scroll sync off again puts the preview back.** Turning sync on lines the preview up
+with the source, which can move it a long way. If you turn sync straight back off, from the
+toolbar, the View menu or Preferences' Cancel, without scrolling or moving the caret in between,
+the preview now returns to where it was rather than staying where sync put it.

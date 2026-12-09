@@ -29,9 +29,10 @@ namespace PaulTechGuy.MQ.App.ViewModels;
 ///   - The rest - startup, saving, recent files, export defaults, log retention - are read
 ///     when they are next needed, so saving them is the whole of the work.
 ///
-/// Nothing here is an observable property. The dialog's controls are the only view of this
-/// state, they are populated once when it opens, and every change is applied as it is made -
-/// so there is no second view that would have to be told.
+/// Nothing here is an observable property. The dialog's controls are populated when it opens
+/// and every change is applied as it is made. The one thing it has to be told is a setting
+/// changed somewhere else while it is open - the toolbar or the View menu, since the dialog
+/// is not modal - which is what <see cref="SettingsChanged"/> is for.
 /// </summary>
 public sealed class PreferencesViewModel(
     MainViewModel main,
@@ -76,6 +77,13 @@ public sealed class PreferencesViewModel(
 
     /// <summary>The settings as they stand. Read afresh each time; every change is live.</summary>
     public AppSettings Current => settings.Current;
+
+    /// <summary>Raised after any change to the settings, the dialog's own included.</summary>
+    public event EventHandler<AppSettings>? SettingsChanged
+    {
+        add => settings.SettingsChanged += value;
+        remove => settings.SettingsChanged -= value;
+    }
 
     /// <summary>What the dialog opened on, for the controls that only commit on OK.</summary>
     public AppSettings Opening => _opening;
