@@ -58,6 +58,14 @@ public sealed record AppSettings
 
     public bool ScrollSyncEnabled { get; set; } = true;
 
+    /// <summary>
+    /// What the preview follows while scroll sync is on in split view: the source's scrolling,
+    /// with the caret only kept in view, which is the default, or every caret move, which is
+    /// what it did before the choice existed. Kept while sync is off, so turning sync back on
+    /// finds the same choice.
+    /// </summary>
+    public ScrollFollowMode ScrollFollow { get; set; } = ScrollFollowMode.Scrolling;
+
     public bool WordWrapEnabled { get; set; } = true;
 
     public bool ShowLineNumbers { get; set; } = true;

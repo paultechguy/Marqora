@@ -490,6 +490,31 @@ And two things that are not positions:
 - **A document shorter than the pane** with a preview taller than it, such as a page of images.
   The caret carries the position there, and the preview must follow it into preview view.
 
+### Following scrolling instead of the caret
+
+Everything above describes *Follow the caret*, which was the only behavior before Preferences
+offered a choice. The default is now *Follow scrolling* (`ScrollFollowMode.Scrolling`, sent in
+`applyPreferences`), for a reader who finds the preview moving a step for every arrow key
+distracting while the source itself stands still.
+
+In that mode the caret has no say in the placement: `sourcePlacement` and `previewPlacement` both
+give it no weight, so either pane is lined up on the reading line alone, and the two stay each
+other's inverse. The preview is placed when the source's top line moves and otherwise left where
+it is, except that `keepCaretInPreview` moves it the least it can to keep the caret's line
+between margins a tenth of the pane from each edge. It works from where the preview is rather
+than from a fresh placement, so moving the caret back up after a nudge leaves the preview still,
+and it fades out over the caret handoff band beyond the source's edge, so wheeling the caret away
+does not pin the preview to it.
+
+What keeps this from jumping is which events place afresh. A fresh placement throws a nudge
+away, so only a source scroll that moved the top line, a tab being brought up, and the setting
+itself changing do it, and `syncEditorToPreview` nudges after every one. Everything else keeps
+the preview's own place and then nudges: a caret move, a scroll event that only changed the
+scroll height (Enter, a re-wrap), a re-render after an edit (by the line at the top of the
+preview, as with sync off), and every reflow through `reanchorPreview` (by the block anchor).
+Leaving split view for preview view keeps the preview's place too, because in this mode that
+place is already the one the reader wanted.
+
 ---
 
 ## Why mermaid runs in an iframe

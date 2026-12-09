@@ -194,6 +194,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly CheckBox _selectFirstResult;
 
     private readonly CheckBox _scrollSync;
+    private readonly ComboBox _scrollFollow;
     private readonly CheckBox _diagnostics;
     private readonly CheckBox _altTextCheck;
     private readonly CheckBox _blockedImages;
@@ -423,8 +424,23 @@ internal sealed class PreferencesWindow : PaletteWindow
         Bind(_selectFirstResult, v => _vm.UpdateAsync(s => s with { FindSelectFirstResult = v }));
 
         // ------------------------------------------------------------------ preview
+        // Both exist before the box is bound: its handler grays the choice, and a Checked event
+        // can arrive the moment the binding is made.
         _scrollSync = BuildCheck("Synchronize scrolling between the panes");
-        Bind(_scrollSync, v => _vm.SetScrollSyncAsync(v));
+        _scrollFollow = BuildCombo(["Scrolling", "The caret"]);
+
+        Bind(_scrollSync, v =>
+        {
+            UpdateEnabledState();
+
+            return _vm.SetScrollSyncAsync(v);
+        });
+
+        _scrollFollow.SelectionChanged += (_, _) => ApplyAsync(() =>
+            _vm.UpdateAsync(s => s with
+            {
+                ScrollFollow = (ScrollFollowMode)Math.Max(0, _scrollFollow.SelectedIndex),
+            }));
 
         _diagnostics = BuildCheck("Underline problems in the source");
         Bind(_diagnostics, v => _vm.SetDiagnosticsAsync(v));
@@ -1179,9 +1195,18 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         panel.Children.Add(Heading("BEHAVIOR"));
         panel.Children.Add(_scrollSync);
+        panel.Children.Add(Field("Preview follows", _scrollFollow));
         panel.Children.Add(_diagnostics);
         panel.Children.Add(_altTextCheck);
         panel.Children.Add(_blockedImages);
+
+        panel.Children.Add(Note(
+            "With the panes synchronized, the preview can follow the caret or the source's "
+            + "scrolling. Following the caret moves it a step for every line the caret moves, "
+            + "so the caret's block stays level with the caret. Following scrolling leaves it "
+            + "still while you read and edit a screen of text, and moves it when the source "
+            + "scrolls, or as far as it must to keep the caret in view.\n\n"
+            + "Both apply in Split view only; the other views show one pane."));
 
         panel.Children.Add(Divider());
         panel.Children.Add(Heading("SPELLING"));
@@ -1869,6 +1894,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _selectFirstResult.IsChecked = s.FindSelectFirstResult;
 
             _scrollSync.IsChecked = s.ScrollSyncEnabled;
+            _scrollFollow.SelectedIndex = (int)s.ScrollFollow;
             _diagnostics.IsChecked = s.ShowDiagnostics;
             _altTextCheck.IsChecked = s.CheckImageAltText;
             _blockedImages.IsChecked = s.ShowBlockedImages;
@@ -1972,6 +1998,10 @@ internal sealed class PreferencesWindow : PaletteWindow
         // Enter is left alone entirely when lists do not continue, so there is nothing for
         // the repeat to act on.
         _repeatListNumbers.IsEnabled = _continueLists.IsChecked ?? false;
+
+        // Kept while sync is off, so turning it back on finds the same choice; grayed because
+        // with the panes independent there is nothing for the preview to follow.
+        _scrollFollow.IsEnabled = _scrollSync.IsChecked ?? false;
     }
 
     private Task ApplyPreviewWidthAsync()

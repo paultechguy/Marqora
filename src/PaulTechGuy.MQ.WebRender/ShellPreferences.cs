@@ -36,6 +36,10 @@ public static class ShellPreferences
             autoCloseBrackets = preferences.AutoCloseBrackets,
             separateDiagramLabels = preferences.SeparateDiagramLabels,
 
+            // By name, as the settings file keeps it. Only the live preview has a source pane to
+            // follow; the headless host has none, and the shell ignores it there.
+            scrollFollow = preferences.ScrollFollow.ToString(),
+
             // Heading numbering is deliberately not here. The numbers are written into the HTML
             // by the renderer, so the shell has nothing to do with them.
         };

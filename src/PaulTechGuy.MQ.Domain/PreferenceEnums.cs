@@ -145,3 +145,24 @@ public enum LocalLinkAction
     /// <summary>Launch nothing; show the file selected in Explorer.</summary>
     ShowInFolder = 1,
 }
+
+/// <summary>
+/// What the preview follows in split view while scroll sync is on.
+///
+/// <see cref="Scrolling"/> is member zero because it is the default, chosen when the
+/// preference was added: a preview that steps with every arrow key while the source stands
+/// still is a distraction. Settings files are written with enum names, so a file that chose
+/// <see cref="Caret"/> keeps it whatever the numbers are. A file written before the preference
+/// existed comes up following scrolling; the release notes say so.
+/// </summary>
+public enum ScrollFollowMode
+{
+    /// <summary>
+    /// The preview moves when the source scrolls, and otherwise only as far as it must to keep
+    /// the caret in view.
+    /// </summary>
+    Scrolling = 0,
+
+    /// <summary>Every caret move places the preview, so its block sits level with the caret.</summary>
+    Caret = 1,
+}

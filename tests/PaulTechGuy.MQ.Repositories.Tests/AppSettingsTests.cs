@@ -157,6 +157,12 @@ public sealed class AppSettingsTests : IDisposable
         // Moving overlapping diagram labels apart changes the drawing and nothing else, so it
         // arrives on, and a settings file written before it existed comes back with it on.
         settings.SeparateDiagramLabels.ShouldBeTrue();
+
+        // Following scrolling arrives as the default, deliberately, even for a file written
+        // before the choice existed: it changes how the preview moves and nothing else, and the
+        // release notes say how to have the caret back.
+        settings.ScrollFollow.ShouldBe(ScrollFollowMode.Scrolling);
+
         // Nothing that alters a document or a file may arrive switched on.
         settings.HeadingNumbering.ShouldBe(HeadingNumbering.Off);
         settings.AutoSave.ShouldBe(AutoSaveMode.Off);

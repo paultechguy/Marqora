@@ -65,6 +65,9 @@ public sealed record PreviewPreferences
     /// <inheritdoc cref="AppSettings.SeparateDiagramLabels"/>
     public bool SeparateDiagramLabels { get; init; } = true;
 
+    /// <inheritdoc cref="AppSettings.ScrollFollow"/>
+    public ScrollFollowMode ScrollFollow { get; init; } = ScrollFollowMode.Scrolling;
+
     /// <summary>Everything the web surface needs, read off the settings record.</summary>
     public static PreviewPreferences FromSettings(AppSettings settings)
     {
@@ -85,6 +88,7 @@ public sealed record PreviewPreferences
             RepeatListNumbers = settings.RepeatListNumbers,
             AutoCloseBrackets = settings.AutoCloseBrackets,
             SeparateDiagramLabels = settings.SeparateDiagramLabels,
+            ScrollFollow = settings.ScrollFollow,
         };
     }
 

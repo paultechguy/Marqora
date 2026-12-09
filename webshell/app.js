@@ -160,6 +160,10 @@
     // names another for exports. Always an id the host has resolved, never "same as".
     exportColorTheme: 'default',
     scrollSync: true,
+
+    // What the preview follows while synchronized: 'Caret', every caret move, or 'Scrolling',
+    // the source's scrolling with the caret only kept in view. See followsScrolling.
+    scrollFollow: 'Scrolling',
     sourceZoom: 100,
     previewZoom: 100,
     documentBaseUrl: '',
@@ -1118,7 +1122,13 @@
   function reanchorPreview() {
     if (pendingModeSwitch !== null) { applyModeSwitch(pendingModeSwitch); return; }
 
-    if (state.scrollSync && state.viewMode === 'SideBySide') {
+    // Following scrolling, the preview's own place is what is kept: a reflow is not the
+    // source moving, and placing it afresh would throw away the nudge that last moved it.
+    // Every keystroke that changes the article's height comes through here.
+    if (followsScrolling()) {
+      restorePreviewAnchor();
+      keepCaretInPreview();
+    } else if (state.scrollSync && state.viewMode === 'SideBySide') {
       syncEditorToPreview();
     } else {
       restorePreviewAnchor();
@@ -1272,13 +1282,18 @@
     var caretFraction = height > 0 ? (editor.getTopForLineNumber(caret + 1) - scrollTop) / height : 0;
     var reading = readingFraction(scrollTop, height);
 
+    // Following scrolling, the caret has no say in the placement at all: the preview is put
+    // where the source's scroll position alone says, and keepCaretInPreview does the rest.
+    // Read off the setting rather than followsScrolling, because a view mode change measures
+    // this while the old view is still standing. previewPlacement does the same, so the two
+    // stay each other's inverse.
     return {
       caretLine: caret,
       caretFraction: caretFraction,
       readingLine: editorLineAt(scrollTop + reading * height),
       readingFraction: reading,
       endPull: endPull(scrollTop, editorMaxScrollTop(), height, sourceScrollWeight()),
-      weight: caretWeight(caretFraction)
+      weight: state.scrollFollow === 'Scrolling' ? 0 : caretWeight(caretFraction)
     };
   }
 
@@ -1317,6 +1332,110 @@
 
     beginSync('source');
     placePreviewFromSource(sourcePlacement());
+
+    // Here rather than at each caller, so every way of arriving gets it: a scroll, the replay
+    // of one missed while the preview owned the sync, a bookmark whose line was already on
+    // screen and so scrolled nothing, the setting being switched on.
+    keepCaretInPreview();
+  }
+
+  /*
+    The preview's second mode, chosen in Preferences: follow the source's scrolling rather than
+    its caret.
+
+    Following the caret places the preview on every caret move, so arrowing down a screen of
+    text the source never scrolls still moves the preview a step for each line. Following
+    scrolling leaves the caret out of the placement (sourcePlacement and previewPlacement both
+    give it no weight), places the preview only when the source's top line moves, and in
+    between moves it only as far as keepCaretInPreview must.
+
+    What keeps that from jumping is which events recompute and which keep the preview's own
+    place. A recompute throws away a nudge, so only a real source scroll, a tab being brought
+    up and the setting arriving recompute; a re-render, a re-wrap, a picture decoding and every
+    reflow put the preview back where it was and nudge. See reanchorPreview and the render's
+    settle step.
+  */
+  function followsScrolling() {
+    return state.scrollFollow === 'Scrolling' && state.scrollSync && state.viewMode === 'SideBySide';
+  }
+
+  /*
+    The caret line's top and bottom in the preview.
+
+    Between two mapped blocks a line interpolates to its share of the distance, which is what
+    keeps a caret walking down a long code block or table in view rather than only its first
+    line. Past the last mapped block there is nothing to interpolate towards, so the last block
+    is shared out by its own height over the lines left in the document.
+  */
+  function previewSpanOfLine(map, line) {
+    var last = map[map.length - 1];
+    var model = state.editor.getModel();
+
+    if (line >= last.line && last.node && model) {
+      var lines = Math.max(1, model.getLineCount() - last.line);
+      var share = last.node.offsetHeight / lines;
+      var top = last.top + (line - last.line) * share;
+
+      return { top: top, bottom: top + share };
+    }
+
+    return {
+      top: interpolate(map, line, 'line', 'top'),
+      bottom: interpolate(map, line + 1, 'line', 'top')
+    };
+  }
+
+  /*
+    Following scrolling: moves the preview the least it can to keep the caret's line between
+    margins at the top and bottom of the pane, and not at all when it already is.
+
+    It works from where the preview is, not from a placement worked out afresh. That is what
+    lets the caret move back up after a nudge without the preview moving back with it, the way
+    an editor scrolls only when the caret reaches its edge.
+
+    Faded out over the same band beyond the source's edge as the caret's weight is (see
+    caretWeight), rather than stopped at the edge: wheeling the source with the caret scrolled
+    away must not pin the preview to a line nobody is looking at, and stopping all at once
+    would jump the preview by whatever the nudge had been holding.
+  */
+  function keepCaretInPreview() {
+    if (!followsScrolling()) { return; }
+
+    var editor = state.editor;
+    if (!editor || !editor.getModel()) { return; }
+
+    var height = els.previewPane.clientHeight;
+    var sourceHeight = editor.getLayoutInfo().height;
+    if (height === 0 || sourceHeight <= 0) { return; }
+
+    var map = lineMap();
+    if (map.length === 0) { return; }
+
+    var caret = caretLine();
+    var say = caretWeight((editor.getTopForLineNumber(caret + 1) - editor.getScrollTop()) / sourceHeight);
+    if (say === 0) { return; }
+
+    var span = previewSpanOfLine(map, caret);
+    var margin = CARET_KEEP_IN_VIEW * height;
+
+    // A line taller than the room between the margins - a long wrapped paragraph, a diagram -
+    // keeps its top in view, which is where reading it starts.
+    var bottom = Math.min(Math.max(span.bottom, span.top), span.top + height - 2 * margin);
+
+    var current = els.previewPane.scrollTop;
+    var target = current;
+
+    if (span.top - margin < current) {
+      target = span.top - margin;
+    } else if (bottom + margin > current + height) {
+      target = bottom + margin - height;
+    }
+
+    var move = (target - current) * say;
+    if (Math.abs(move) < 1) { return; }
+
+    beginSync('source');
+    setPreviewScrollTop(current + move);
   }
 
   /*
@@ -1348,7 +1467,7 @@
       readingLine: interpolate(map, scrollTop + reading * height, 'top', 'line'),
       readingFraction: reading,
       endPull: endPull(scrollTop, previewMaxScrollTop(), height, sourceScrollWeight()),
-      weight: caretWeight(caretFraction)
+      weight: state.scrollFollow === 'Scrolling' ? 0 : caretWeight(caretFraction)
     };
   }
 
@@ -1411,6 +1530,12 @@
     // With sync off the two panes are independent, and a mode change is not the moment to tie
     // them together: each keeps its own place, which is what the block anchor is for.
     if (!state.scrollSync || from === to) { return null; }
+
+    // Following scrolling, the preview beside the source was already where the reader wanted
+    // it, nudge and all, so it keeps its own place and the block anchor carries it across.
+    if (to === 'Preview' && from === 'SideBySide' && state.scrollFollow === 'Scrolling') {
+      return null;
+    }
 
     if (to === 'Preview') {
       var source = sourcePlacement();
@@ -2944,7 +3069,9 @@
   */
   var lastRender = Promise.resolve();
 
-  function applyPreviewHtml(html, resetScroll) {
+  // realign: the HTML is a different document's, brought up in its tab, so the preview is to be
+  // placed afresh rather than kept where it was. Only following scrolling tells the two apart.
+  function applyPreviewHtml(html, resetScroll, realign) {
     if (html === state.lastHtml) { return Promise.resolve(); }
 
     // Anchor on the source line at the top of the viewport so the preview does not
@@ -2990,7 +3117,16 @@
         return;
       }
 
-      if (state.scrollSync && state.viewMode === 'SideBySide') {
+      /*
+        Following scrolling, an edit keeps the preview where it was, as with sync off, and then
+        nudges: placing it afresh would throw away the nudge on every keystroke. A tab being
+        brought up is placed afresh, because anchorLine was read off the document being left.
+      */
+      if (followsScrolling() && !realign) {
+        beginSync('source');
+        scrollPreviewToLine(anchorLine);
+        keepCaretInPreview();
+      } else if (state.scrollSync && state.viewMode === 'SideBySide') {
         syncEditorToPreview();
       } else {
         beginSync('source');
@@ -5190,6 +5326,14 @@
       // rule, a few pixels from where the anchor had it.
       if (pendingModeSwitch !== null && !e.scrollTopChanged) { return; }
 
+      // Following scrolling, only a moved top line places the preview. A new line or a
+      // re-wrap changes the scroll height and nothing else, and placing on it would throw
+      // away the nudge that is keeping the caret in view while you type.
+      if (followsScrolling() && !e.scrollTopChanged) {
+        keepCaretInPreview();
+        return;
+      }
+
       cancelModeSwitch();
       syncEditorToPreview();
     });
@@ -5213,6 +5357,13 @@
       if (state.suppressEditorEvents || syncOwner === 'preview') { return; }
       if (e.source === 'restoreState') { return; }
       if (!state.editor.hasWidgetFocus()) { return; }
+
+      // Following scrolling, a caret that moved without scrolling moves the preview only as
+      // far as it must to stay in view. One that did scroll was placed by the scroll event.
+      if (followsScrolling()) {
+        keepCaretInPreview();
+        return;
+      }
 
       syncEditorToPreview();
     });
@@ -6638,7 +6789,7 @@
 
     // Force a redraw even when the HTML matches the outgoing tab's.
     state.lastHtml = null;
-    applyPreviewHtml(tab.html, false);
+    applyPreviewHtml(tab.html, false, true);
 
     // Where this tab was, not where the last one was. A placement still settling from a view
     // mode change was read off the document being left, and has nothing to say about this one.
@@ -7944,6 +8095,16 @@
         state.separateDiagramLabels = separateLabels;
         redrawDiagrams();
       }
+
+      // Only on a change as well: this runs for every preference, and a font tweak must not
+      // place the panes. A change places the preview by the new rule at once, so the choice
+      // shows while Preferences is still open; syncEditorToPreview checks the view and sync.
+      var scrollFollow = p.scrollFollow === 'Caret' ? 'Caret' : 'Scrolling';
+      if (scrollFollow !== state.scrollFollow) {
+        state.scrollFollow = scrollFollow;
+        if (state.editor) { syncEditorToPreview(); }
+      }
+
       state.sourceFontBase = p.sourceFontSize || SOURCE_BASE_FONT_PX;
 
       if (state.editor) {

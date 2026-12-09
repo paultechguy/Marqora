@@ -9,4 +9,15 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## The preview follows scrolling, not every caret move
+
+In Split view with scrolling synchronized, the preview used to follow the caret, moving a step
+for every line you arrowed through even when the source pane itself had not moved. It now
+follows the source's scrolling instead: the preview stays still while you read and edit a screen
+of text, moves when the source scrolls, and in between moves only as far as it must to keep the
+caret in view, beside a tall diagram for instance.
+
+This is the new default. To have the old behavior back, set **Preferences > Preview > Preview
+follows** to **The caret**.
+
 ## Fixes
