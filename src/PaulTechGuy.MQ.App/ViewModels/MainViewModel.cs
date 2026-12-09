@@ -71,6 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IPreferencesDialogService _preferencesDialogs;
     private readonly ICheatsheetService _cheatsheet;
     private readonly IDiagramWindowService _diagramWindows;
+    private readonly IImageWindowService _imageWindows;
     private readonly IFindAllWindowService _findAll;
     private readonly IExportReportService _exportReports;
     private readonly IWelcomeDocumentService _welcome;
@@ -816,6 +817,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IPreferencesDialogService preferencesDialogs,
         ICheatsheetService cheatsheet,
         IDiagramWindowService diagramWindows,
+        IImageWindowService imageWindows,
         IFindAllWindowService findAll,
         IExportReportService exportReports,
         IWelcomeDocumentService welcome,
@@ -862,6 +864,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _preferencesDialogs = preferencesDialogs;
         _cheatsheet = cheatsheet;
         _diagramWindows = diagramWindows;
+        _imageWindows = imageWindows;
         _findAll = findAll;
         _exportReports = exportReports;
         _welcome = welcome;
@@ -7474,41 +7477,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RestoreDocumentFocusAfterChrome();
     }
 
-    /// <summary>
-    /// Shows a path in Explorer: the file selected inside its folder while it is still there,
-    /// otherwise the folder on its own. A recent entry outlives the file it points at, and
-    /// /select on something missing leaves Explorer to pick a landing spot of its own.
-    /// </summary>
+    /// <summary>Shows a path in Explorer; see <see cref="Explorer.Reveal"/>.</summary>
     public void RevealInExplorer(string path)
     {
         try
         {
-            if (File.Exists(path))
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{path}\"",
-                    UseShellExecute = true,
-                });
-
-                return;
-            }
-
-            string? folder = Path.GetDirectoryName(path);
-
-            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            if (!Explorer.Reveal(path))
             {
                 StatusText = "That folder is no longer there";
-                return;
             }
-
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"\"{folder}\"",
-                UseShellExecute = true,
-            });
         }
         catch (Exception ex)
         {
@@ -9825,6 +9802,52 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             .ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Shows a picture from the preview in a window of its own, or raises the one already
+    /// showing it (docs/ImagePopout-Plan.md). Shift inverts the preference, as for diagrams.
+    /// Concurrent for the same reason as <see cref="ShowDiagramAsync"/>.
+    /// </summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ShowImageAsync(ImageActivatedEventArgs activated)
+    {
+        bool maximize = _settings.Current.MaximizeImageWindows ^ activated.ShiftHeld;
+
+        return OpenImageAsync(activated.DocumentId, activated.Source, maximize);
+    }
+
+    /// <summary>The preview menu's two Open Image items, which name the window they open.</summary>
+    public Task OpenImageWindowAsync(string source, bool maximize) =>
+        ActiveTab is { } tab ? OpenImageAsync(tab.Id, source, maximize) : Task.CompletedTask;
+
+    /// <summary>
+    /// Resolves the address against the tab that sent it - its folder, or the review page it
+    /// came from - and never against whichever folder happens to be current. An address that
+    /// names nothing that may be shown is dropped with a log line: the preview only offers
+    /// pictures it loaded, so this is a race with an edit or a closed tab, not a user error.
+    /// </summary>
+    private async Task OpenImageAsync(Guid documentId, string source, bool maximize)
+    {
+        if (FindTab(documentId) is not { } tab)
+        {
+            return;
+        }
+
+        PreviewPicture? picture = PreviewPictures.Resolve(
+            source,
+            WebViewPreviewHost.DocumentBaseUrl,
+            ImagesFor(tab.Document));
+
+        if (picture is null)
+        {
+            _logger.LogInformation("A picture in {Document} did not resolve to anything to show.", tab.Title);
+            return;
+        }
+
+        _logger.LogInformation("Opening {Picture} in its own window.", picture.DisplayName);
+
+        await _imageWindows.ShowAsync(picture, maximize).ConfigureAwait(true);
+    }
+
     [RelayCommand(CanExecute = nameof(CanCloseAllDiagramWindows))]
     private void CloseAllDiagramWindows()
     {
@@ -11512,11 +11535,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = true,
-            })?.Dispose();
+            Explorer.Launch(path);
         }
         catch (Exception ex)
         {

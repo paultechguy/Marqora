@@ -72,8 +72,16 @@ public sealed class PaneContextMenuEventArgs(
     SpellingHit? spelling,
     LinkFindingHit? linkFinding,
     DiagramHit? diagram,
-    int sourceLine = -1) : EventArgs
+    int sourceLine = -1,
+    string? openableImage = null) : EventArgs
 {
+    /// <summary>
+    /// The address of the picture under the pointer, as the preview loaded it, when that
+    /// picture can open in a window of its own; null otherwise. Unlike <see cref="ImageUrl"/>
+    /// it is never turned into a path, because the image window resolves it itself.
+    /// </summary>
+    public string? OpenableImage { get; } = openableImage;
+
     public EditorPane Pane { get; } = pane;
 
     public double X { get; } = x;
@@ -217,6 +225,26 @@ public sealed class DiagramActivatedEventArgs(
     /// preference, so with that preference on it is what asks for an ordinary window. The
     /// preference is read where every other one is read, which is why only the raw modifier
     /// travels this far.
+    /// </summary>
+    public bool ShiftHeld { get; } = shiftHeld;
+}
+
+/// <summary>
+/// A picture the user double-clicked in the preview, to see in its own window.
+///
+/// Carries the address the preview loaded it from and never a path: the host resolves it
+/// against the posting tab's folder, so the page cannot name a file outside it.
+/// </summary>
+public sealed class ImageActivatedEventArgs(Guid documentId, string source, bool shiftHeld) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    /// <summary>https://marqora.document/... or a data: address.</summary>
+    public string Source { get; } = source;
+
+    /// <summary>
+    /// Shift, raw. Like a diagram's, it means "the other one": it inverts the
+    /// MaximizeImageWindows preference where that is read.
     /// </summary>
     public bool ShiftHeld { get; } = shiftHeld;
 }
@@ -500,6 +528,9 @@ public interface IPreviewHost
 
     /// <summary>Raised when the user double-clicks a rendered diagram in the preview.</summary>
     event EventHandler<DiagramActivatedEventArgs>? DiagramActivated;
+
+    /// <summary>Raised when the user double-clicks a picture in the preview.</summary>
+    event EventHandler<ImageActivatedEventArgs>? ImageActivated;
 
     /// <summary>The reviewer asked to comment on the preview's selection.</summary>
     event EventHandler<CommentRequestedEventArgs>? CommentRequested;

@@ -44,6 +44,10 @@ public sealed partial class MainWindow
     // Preview items that appear only when the pointer was over something they apply to.
     private MenuFlyoutItem? _copyLinkItem;
     private MenuFlyoutItem? _copyImageItem;
+
+    // The picture under the pointer, when it can open in a window of its own.
+    private MenuFlyoutItem? _openImageWindowItem;
+    private MenuFlyoutItem? _openImageWindowMaximizedItem;
     private MenuFlyoutSeparator? _targetSeparator;
 
     // The four about a diagram, and the rule between them and the exports below.
@@ -167,6 +171,9 @@ public sealed partial class MainWindow
     private string? _clickedLinkUrl;
     private string? _clickedImageUrl;
 
+    /// <summary>The right-clicked picture's address as loaded, when it can open in a window; see PaneContextMenuEventArgs.OpenableImage.</summary>
+    private string? _clickedOpenableImage;
+
     /// <summary>The diagram that was right-clicked, captured for the Diagram submenu.</summary>
     private DiagramHit? _clickedDiagram;
 
@@ -182,6 +189,7 @@ public sealed partial class MainWindow
 
         _clickedLinkUrl = e.LinkUrl;
         _clickedImageUrl = e.ImageUrl;
+        _clickedOpenableImage = e.OpenableImage;
         _clickedSpelling = e.Spelling;
         _clickedLink = e.LinkFinding;
         _clickedDiagram = e.Diagram;
@@ -245,6 +253,8 @@ public sealed partial class MainWindow
             // Collapsed rather than disabled: a menu that always carries Copy Link is
             // mostly a menu about links, and the preview's is not.
             Show(_copyLinkItem, e.LinkUrl is not null);
+            Show(_openImageWindowItem, e.OpenableImage is not null);
+            Show(_openImageWindowMaximizedItem, e.OpenableImage is not null);
             Show(_copyImageItem, e.ImageUrl is not null);
             Show(_targetSeparator, e.LinkUrl is not null || e.ImageUrl is not null);
 
@@ -826,7 +836,19 @@ public sealed partial class MainWindow
         _copyImageItem = new MenuFlyoutItem { Text = "Copy Image Address" };
         _copyImageItem.Click += (_, _) => CopyClicked(_clickedImageUrl, "Image address copied");
 
+        // The picture under the pointer, in a window of its own - the menu's spelled-out form of
+        // the double-click, as Open in Window is for a diagram. They name the window they open
+        // rather than following the preference, so each does exactly what it says. Reading
+        // only: neither is registered with Writes, and both stay lit on a read-only tab.
+        _openImageWindowItem = new MenuFlyoutItem { Text = "Open Image" };
+        _openImageWindowItem.Click += (_, _) => OpenClickedImage(maximize: false);
+
+        _openImageWindowMaximizedItem = new MenuFlyoutItem { Text = "Open Image Maximized" };
+        _openImageWindowMaximizedItem.Click += (_, _) => OpenClickedImage(maximize: true);
+
         menu.Items.Add(_copyLinkItem);
+        menu.Items.Add(_openImageWindowItem);
+        menu.Items.Add(_openImageWindowMaximizedItem);
         menu.Items.Add(_copyImageItem);
         menu.Items.Add(new MenuFlyoutSeparator());
 
@@ -914,6 +936,14 @@ public sealed partial class MainWindow
     /// Fire and forget, like the double-click route: opening a WebView takes a moment, and
     /// there is nothing here that needs to wait for it.
     /// </summary>
+    private void OpenClickedImage(bool maximize)
+    {
+        if (_clickedOpenableImage is { } source)
+        {
+            _ = ViewModel.OpenImageWindowAsync(source, maximize);
+        }
+    }
+
     private void OpenClickedDiagram(bool maximize)
     {
         if (_clickedDiagram is { } hit)

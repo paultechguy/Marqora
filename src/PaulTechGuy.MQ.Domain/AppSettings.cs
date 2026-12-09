@@ -651,6 +651,15 @@ public sealed record AppSettings
     public bool MaximizeDiagramWindows { get; set; }
 
     /// <summary>
+    /// Whether double-clicking a picture in the preview opens its window maximized.
+    ///
+    /// Its own switch rather than the diagram one, which would have changed what an existing
+    /// setting means. Off, for the same reason that one is: a window beside the editor. Shift
+    /// inverts it, as it does for diagrams.
+    /// </summary>
+    public bool MaximizeImageWindows { get; set; }
+
+    /// <summary>
     /// Move a flowchart's edge labels apart where mermaid drew one on top of another.
     ///
     /// Mermaid puts each label at the middle of its edge and never checks what is already

@@ -169,6 +169,10 @@ public sealed class AppSettingsTests : IDisposable
         settings.NewFileLineEnding.ShouldBe(LineEndingStyle.Detect);
         settings.WriteUtf8Bom.ShouldBeFalse();
 
+        // A picture opened from the preview arrives in a window sized to it, not maximized:
+        // a file written before the choice existed keeps that.
+        settings.MaximizeImageWindows.ShouldBeFalse();
+
         // Bookmarks are kept unless the user says otherwise (D10): one that vanished at the next
         // launch would look like a bug. Kept in Marqora's own file, so no document is touched.
         settings.KeepBookmarks.ShouldBeTrue();

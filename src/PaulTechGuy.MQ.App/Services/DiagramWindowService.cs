@@ -20,6 +20,7 @@ public sealed class DiagramWindowService(
     IThemeService theme,
     ISettingsService settings,
     ThemeCatalog colorThemes,
+    PopOutCascade cascade,
     ILoggerFactory loggerFactory,
     ILogger<DiagramWindowService> logger) : IDiagramWindowService
 {
@@ -30,14 +31,6 @@ public sealed class DiagramWindowService(
     /// <summary>Matches the window's own minimum, so a small main window cannot undercut it.</summary>
     private const int MinimumExtent = 320;
 
-    /// <summary>
-    /// Successive windows are offset so the second does not land exactly on the first. The
-    /// step wraps after a handful, which is enough to keep a small pile distinguishable
-    /// without marching off the screen.
-    /// </summary>
-    private const int CascadeStep = 32;
-    private const int CascadeWrap = 8;
-
     private readonly Dictionary<Guid, DiagramWindow> _windows = [];
 
     /// <summary>
@@ -45,8 +38,6 @@ public sealed class DiagramWindowService(
     /// does not open a duplicate during the second a WebView takes to come up.
     /// </summary>
     private readonly HashSet<(Guid Document, string Hash)> _opening = [];
-
-    private int _cascade;
 
     public int OpenCount => _windows.Count;
 
@@ -139,7 +130,12 @@ public sealed class DiagramWindowService(
             if (opened is not null)
             {
                 opened.Dismissed -= OnDismissed;
-                _windows.Remove(opened.Id);
+
+                // Its slot was taken when Placement ran, just before the failure.
+                if (_windows.Remove(opened.Id))
+                {
+                    cascade.Release();
+                }
             }
         }
         finally
@@ -210,8 +206,12 @@ public sealed class DiagramWindowService(
             }
         }
 
+        foreach (DiagramWindow _ in _windows.Values)
+        {
+            cascade.Release();
+        }
+
         _windows.Clear();
-        _cascade = 0;
 
         Changed();
     }
@@ -233,6 +233,7 @@ public sealed class DiagramWindowService(
 
         if (_windows.Remove(closed.Id))
         {
+            cascade.Release();
             logger.LogDebug("A diagram window closed. {Count} still open.", _windows.Count);
             Changed();
         }
@@ -264,8 +265,7 @@ public sealed class DiagramWindowService(
     /// </summary>
     private RectInt32 Placement()
     {
-        int offset = CascadeStep * (_cascade % CascadeWrap);
-        _cascade++;
+        int offset = cascade.Take();
 
         if (window.Window?.AppWindow is not { } main)
         {
@@ -275,9 +275,9 @@ public sealed class DiagramWindowService(
         double scale = DisplayScale.Of(window.WindowHandle);
 
         return new RectInt32(
-            main.Position.X + CascadeStep + offset,
-            main.Position.Y + CascadeStep + offset,
-            Math.Min((int)(DefaultWidth * scale), Math.Max(MinimumExtent, main.Size.Width - CascadeStep)),
-            Math.Min((int)(DefaultHeight * scale), Math.Max(MinimumExtent, main.Size.Height - CascadeStep)));
+            main.Position.X + offset,
+            main.Position.Y + offset,
+            Math.Min((int)(DefaultWidth * scale), Math.Max(MinimumExtent, main.Size.Width - PopOutCascade.Step)),
+            Math.Min((int)(DefaultHeight * scale), Math.Max(MinimumExtent, main.Size.Height - PopOutCascade.Step)));
     }
 }

@@ -550,6 +550,7 @@
 
         var anchor = e.target.closest ? e.target.closest('a[href]') : null;
         var image = e.target.closest ? e.target.closest('img[src]') : null;
+        var openable = pane === 'Preview' ? openablePicture(e.target) : null;
         var href = anchor ? anchor.getAttribute('href') : '';
 
         var spelling = spellingAt(pane, e.clientX, e.clientY);
@@ -579,6 +580,9 @@
           // there is no address to paste anywhere.
           linkUrl: href.charAt(0) === '#' ? '' : absoluteUrl(href),
           imageUrl: image ? absoluteUrl(image.getAttribute('src')) : '',
+          // The same picture, as loaded, when it can open in a window of its own - what the
+          // Open Image items need. Empty on a linked, blocked or unloaded picture.
+          openableImage: openable ? (openable.currentSrc || openable.src) : '',
 
           // Empty when the pointer was not over a misspelling, which is how the host decides
           // whether to offer suggestions at all. Zero-based, like every other position the
@@ -3028,6 +3032,117 @@
     });
   });
 
+  // ------------------------------------------------------------ picture windows
+
+  /*
+    Double-clicking a picture opens it in its own window, as a diagram does
+    (docs/ImagePopout-Plan.md).
+
+    Only the address goes across, never a path: the host resolves it against the posting tab's
+    folder, so the page cannot name a file outside it. A web picture never gets here - the
+    preview does not load one, and it sits in a "not shown here" chip - and a linked picture
+    follows its link instead, because the first click of a double-click already has.
+  */
+  function openablePicture(target) {
+    var img = target && target.closest ? target.closest('img') : null;
+    if (!img || !els.preview.contains(img)) { return null; }
+
+    if (img.closest('a[href]') || img.closest('.mq-blocked-media') || img.closest('pre.mermaid')) { return null; }
+
+    // A picture that did not load has nothing to show; one that is still loading will be
+    // offered once it has.
+    if (!img.complete || img.naturalWidth === 0) { return null; }
+
+    return img;
+  }
+
+  els.preview.addEventListener('dblclick', function (e) {
+    // A comment wins, as it does over a diagram: its own handler opens it for editing.
+    if (e.target.closest && e.target.closest('mark.mq-comment')) { return; }
+
+    var img = openablePicture(e.target);
+    if (!img) { return; }
+
+    e.preventDefault();
+    var selection = window.getSelection();
+    if (selection) { selection.removeAllRanges(); }
+
+    hideImageHint();
+
+    post('imageActivated', {
+      documentId: state.activeTabId,
+      src: img.currentSrc || img.src,
+      shift: e.shiftKey
+    });
+  });
+
+  /*
+    The "Double-click to open" label over a hovered picture, the same pill a diagram shows.
+
+    A diagram draws its label with ::after, which an <img> never renders, and wrapping every
+    picture to carry one would put Marqora's markup into Copy as Rich Text, print and every
+    export, which all read the preview's DOM. So there is one label for the whole preview,
+    outside the document, placed over whichever picture the pointer is on. The outline and the
+    pointer are plain :hover rules on the picture itself (app.css), which add nothing to the
+    markup.
+
+    A picture smaller than the label - an icon in a line of text - gets the outline and the
+    pointer only: the label would cover more than the picture.
+  */
+  var imageHint = document.createElement('div');
+  imageHint.className = 'mq-image-hint';
+  imageHint.textContent = 'Double-click to open';
+  imageHint.setAttribute('aria-hidden', 'true');
+  imageHint.hidden = true;
+  document.body.appendChild(imageHint);
+
+  var IMAGE_HINT_MIN_WIDTH = 120;
+  var IMAGE_HINT_MIN_HEIGHT = 48;
+
+  function hideImageHint() {
+    // Hoisted, so a render that runs before this part of the file has would find no label.
+    if (!imageHint) { return; }
+
+    imageHint.hidden = true;
+    imageHint.classList.remove('mq-image-hint--on');
+  }
+
+  function showImageHint(img) {
+    var box = img.getBoundingClientRect();
+
+    if (box.width < IMAGE_HINT_MIN_WIDTH || box.height < IMAGE_HINT_MIN_HEIGHT) {
+      hideImageHint();
+      return;
+    }
+
+    var pane = els.previewPane.getBoundingClientRect();
+
+    imageHint.hidden = false;
+
+    // Top right of the visible part of the picture, as a diagram's sits at its top right.
+    var top = Math.max(box.top, pane.top) + 8;
+    var right = Math.min(box.right, pane.right);
+
+    imageHint.style.top = top + 'px';
+    imageHint.style.left = (right - imageHint.offsetWidth - 10) + 'px';
+
+    // A frame later, so the fade runs rather than the pill simply appearing.
+    window.requestAnimationFrame(function () { imageHint.classList.add('mq-image-hint--on'); });
+  }
+
+  els.preview.addEventListener('mouseover', function (e) {
+    var img = openablePicture(e.target);
+
+    if (img) {
+      showImageHint(img);
+    } else {
+      hideImageHint();
+    }
+  });
+
+  els.preview.addEventListener('mouseleave', hideImageHint);
+  els.previewPane.addEventListener('scroll', hideImageHint, { passive: true });
+
   els.preview.addEventListener('click', function (e) {
     // A comment wins over a link it sits on while a review is on: the reviewer is reading, and
     // following the link would take them away from the comment they just clicked. A click that
@@ -3151,6 +3266,9 @@
     // The link it named went with the old markup, and a pointer that has not moved sends no
     // mouseout to say so.
     hideLinkStatus();
+
+    // The picture it sat over went with the old markup; the next mouseover places it again.
+    hideImageHint();
 
     wrapWideTables();
     rewriteRelativeUrls();

@@ -200,6 +200,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly CheckBox _blockedImages;
     private readonly CheckBox _spellCheck;
     private readonly CheckBox _maximizeDiagrams;
+    private readonly CheckBox _maximizeImages;
     private readonly CheckBox _separateDiagramLabels;
     private readonly ComboBox _localLinks;
     private readonly ComboBox _headingNumbers;
@@ -457,6 +458,8 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         _maximizeDiagrams = BuildCheck("Maximize opened diagrams");
         Bind(_maximizeDiagrams, v => _vm.UpdateAsync(s => s with { MaximizeDiagramWindows = v }));
+        _maximizeImages = BuildCheck("Maximize opened images");
+        Bind(_maximizeImages, v => _vm.UpdateAsync(s => s with { MaximizeImageWindows = v }));
 
         _separateDiagramLabels = BuildCheck("Move overlapping flowchart labels apart");
         Bind(_separateDiagramLabels, v => _vm.UpdateAsync(s => s with { SeparateDiagramLabels = v }));
@@ -1223,18 +1226,21 @@ internal sealed class PreferencesWindow : PaletteWindow
         panel.Children.Add(_spellCheck);
 
         panel.Children.Add(Divider());
-        panel.Children.Add(Heading("DIAGRAMS"));
+        panel.Children.Add(Heading("DIAGRAMS AND PICTURES"));
         panel.Children.Add(_maximizeDiagrams);
+        panel.Children.Add(_maximizeImages);
 
         panel.Children.Add(Note(
-            "Double-clicking a diagram in the preview opens it in a window of its own. Off, "
-            + "that window opens beside the editor at a readable size; on, it opens maximized "
-            + "with the diagram fitted to it, which is what a second monitor is usually for.\n\n"
+            "Double-clicking a diagram or a picture in the preview opens it in a window of its "
+            + "own. Off, that window opens beside the editor at a readable size; on, it opens "
+            + "maximized with the diagram or picture fitted to it, which is what a second "
+            + "monitor is usually for.\n\n"
             + "Holding Shift while double-clicking gives you the other one. So this is which "
             + "window you get by default, not which windows you can have - whichever way it is "
             + "set, the other is a key away and neither needs a trip back here.\n\n"
             + "Right-clicking a diagram offers both outright, as Open in Window and Open "
-            + "Maximized. Those items ignore this setting: each one does what it says."));
+            + "Maximized, and a picture as Open Image and Open Image Maximized. Those items "
+            + "ignore these settings: each one does what it says."));
 
         panel.Children.Add(_separateDiagramLabels);
 
@@ -1911,6 +1917,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _blockedImages.IsChecked = s.ShowBlockedImages;
             _spellCheck.IsChecked = s.SpellCheckEnabled;
             _maximizeDiagrams.IsChecked = s.MaximizeDiagramWindows;
+            _maximizeImages.IsChecked = s.MaximizeImageWindows;
             _separateDiagramLabels.IsChecked = s.SeparateDiagramLabels;
             _localLinks.SelectedIndex = (int)s.LocalLinks;
 

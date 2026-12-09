@@ -1186,6 +1186,45 @@ a.mq-blocked-media {
   opacity: 1;
 }
 
+/*
+  A picture opens in its own window too (openablePicture in app.js), and says so the same way.
+  The outline and pointer are :hover rules on the picture itself, so nothing is added to the
+  markup that Copy as Rich Text and the exports read. A linked picture follows its link
+  instead and a blocked one is a chip, so neither is offered.
+
+  The label cannot be ::after - an <img> never renders one - so it is a single element outside
+  the document, placed by script, wearing the diagram label's look.
+*/
+.mq-preview img:not(a[href] img):not(.mq-blocked-media img) {
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 120ms ease;
+}
+
+.mq-preview img:not(a[href] img):not(.mq-blocked-media img):hover {
+  outline-color: var(--mq-accent);
+}
+
+.mq-image-hint {
+  position: fixed;
+  z-index: 15;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mq-accent);
+  color: var(--mq-bg);
+  font-family: var(--mq-font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.mq-image-hint[hidden] { display: none; }
+.mq-image-hint--on { opacity: 1; }
+
 .mq-preview pre.mermaid svg {
   max-width: 100%;
   height: auto;
@@ -2058,6 +2097,10 @@ a.mq-blocked-media {
   /* The hover badge is a screen affordance. A print taken with the pointer over a diagram
      carried it onto the page. */
   .mq-preview pre.mermaid[data-mq-diagram]::after { display: none; }
+
+  /* The same for a picture's: its label, and the outline it wears under the pointer. */
+  .mq-image-hint { display: none; }
+  .mq-preview img { outline: none !important; }
 
   .mq-comment-button { display: none; }
 }

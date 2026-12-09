@@ -71,6 +71,9 @@ internal static class MqStyles
     /// <summary>The glyph inside a <see cref="PanelButton"/>.</summary>
     public static Style PanelIcon => Style("MqPanelIconStyle");
 
+    /// <summary>The Link tier: reads as text, grows a hit target on hover. Wear it on a HandCursorButton.</summary>
+    public static Style PathLink => Style("MqPathLinkStyle");
+
     /// <summary>The gap between buttons in a row.</summary>
     public static double ButtonGroupSpacing => Number("MqButtonGroupSpacing");
 
@@ -97,6 +100,7 @@ internal static class MqStyles
         _ = TreeRow;
         _ = PanelButton;
         _ = PanelIcon;
+        _ = PathLink;
         _ = ButtonGroupSpacing;
         _ = FormRowHeight;
     }

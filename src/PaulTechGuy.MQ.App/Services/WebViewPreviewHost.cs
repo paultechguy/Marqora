@@ -188,6 +188,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public event EventHandler<DiagramActivatedEventArgs>? DiagramActivated;
 
+    public event EventHandler<ImageActivatedEventArgs>? ImageActivated;
+
     public event EventHandler<CommentRequestedEventArgs>? CommentRequested;
 
     public event EventHandler<CommentActivatedEventArgs>? CommentActivated;
@@ -1608,6 +1610,21 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 break;
             }
 
+            case "imageActivated":
+            {
+                // The address alone: what it names is decided by whoever holds the tab's folder,
+                // never by the page.
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid documentId)
+                    && ReadString(payload, "src") is { Length: > 0 } source)
+                {
+                    ImageActivated?.Invoke(
+                        this,
+                        new ImageActivatedEventArgs(documentId, source, ReadBool(payload, "shift", false)));
+                }
+
+                break;
+            }
+
             case "diagramUpdated":
             {
                 if (Guid.TryParse(ReadString(payload, "id"), out Guid updated)
@@ -1910,7 +1927,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                         spelling,
                         linkFinding,
                         diagram,
-                        ReadInt(payload, "sourceLine", -1)));
+                        ReadInt(payload, "sourceLine", -1),
+                        ReadString(payload, "openableImage") is { Length: > 0 } openable ? openable : null));
                 }
                 break;
 

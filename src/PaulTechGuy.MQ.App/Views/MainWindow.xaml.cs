@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
     private readonly IAppPaths _paths;
     private readonly ICheatsheetService _cheatsheet;
     private readonly IDiagramWindowService _diagramWindows;
+    private readonly IImageWindowService _imageWindows;
     private readonly IFindAllWindowService _findAll;
     private readonly IPreferencesDialogService _preferencesDialogs;
     private readonly ThemeCatalog _colorThemes;
@@ -82,6 +83,7 @@ public sealed partial class MainWindow : Window
         IAppPaths paths,
         ICheatsheetService cheatsheet,
         IDiagramWindowService diagramWindows,
+        IImageWindowService imageWindows,
         IFindAllWindowService findAll,
         IPreferencesDialogService preferencesDialogs,
         ThemeCatalog colorThemes,
@@ -97,6 +99,7 @@ public sealed partial class MainWindow : Window
         _paths = paths;
         _cheatsheet = cheatsheet;
         _diagramWindows = diagramWindows;
+        _imageWindows = imageWindows;
         _findAll = findAll;
         _preferencesDialogs = preferencesDialogs;
         _colorThemes = colorThemes;
@@ -887,6 +890,7 @@ public sealed partial class MainWindow : Window
             _previewHost.ContextMenuRequested += OnContextMenuRequested;
             _previewHost.ReferenceRequested += OnReferenceRequested;
             _previewHost.DiagramActivated += OnDiagramActivated;
+            _previewHost.ImageActivated += OnImageActivated;
             _previewHost.DiagramUpdated += OnDiagramUpdated;
             _previewHost.DiagramRemoved += OnDiagramRemoved;
             _previewHost.DiagramInvalid += OnDiagramInvalid;
@@ -1005,6 +1009,10 @@ public sealed partial class MainWindow : Window
     private void OnDiagramActivated(object? sender, DiagramActivatedEventArgs e) =>
         ViewModel.ShowDiagramCommand.Execute(e);
 
+    /// <summary>A picture was double-clicked in the preview; like a diagram, nothing here waits on its window.</summary>
+    private void OnImageActivated(object? sender, ImageActivatedEventArgs e) =>
+        ViewModel.ShowImageCommand.Execute(e);
+
     /// <summary>A watched diagram was edited and re-rendered; its window redraws in place.</summary>
     private void OnDiagramUpdated(object? sender, DiagramUpdatedEventArgs e) =>
         _diagramWindows.Update(e.DiagramId, e.Hash, e.Index, e.Svg, e.OutputSvg);
@@ -1089,6 +1097,7 @@ public sealed partial class MainWindow : Window
         // is also why they are not worth restoring next time: closing the editor closes them.
         _cheatsheet.Shutdown();
         _diagramWindows.Shutdown();
+        _imageWindows.Shutdown();
         _findAll.Shutdown();
         ViewModel.CloseBookmarksWindow();
         _preferencesDialogs.Shutdown();

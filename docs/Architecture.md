@@ -1433,6 +1433,9 @@ shows is read from where it is already kept (`AppVersion`, `AboutDialog`, `Proje
 *Preferences > Files > Show the splash screen* turns it off. Do not take it as the model for a
 seventh secondary window; it is not one.
 
+The pop-out windows for a diagram or a picture are not secondary windows either. They are the
+reader's own windows, in the taskbar and free of the editor; *Image windows* below says why.
+
 `BookmarksWindow` is the one that never goes stale, and so never has to say so. Its rows are not
 a snapshot: they are the bookmarks store, which the source pane reports into as the text moves,
 rebuilt at most every 250 ms and changed in place so the list does not jump while someone types.
@@ -1492,6 +1495,72 @@ document it happened to open over is the opposite thing wearing the same name.
 Real modality would be a first for the app, and it is not free: the owner has to be disabled and
 re-enabled around the window's whole lifetime, and an exception escaping in between leaves the
 main window permanently dead with no way back but killing the process.
+
+---
+
+## Image windows
+
+A picture in the preview opens in a window of its own on a double-click, or from **Open Image**
+and **Open Image Maximized** on the preview's right-click menu. The decisions and their reasons
+are in `docs/ImagePopout-Plan.md`; this is how the pieces fit.
+
+**Not a secondary window.** `ImageWindow`, like `DiagramWindow`, derives from `Window` and not
+from `PaletteWindow`. A pop-out is something the reader arranges, perhaps on a second monitor and
+behind the editor. It belongs in the taskbar and Alt+Tab, has no owner, and remembers no
+placement. Each opens cascaded from the main window (`PopOutCascade`, shared by both kinds) and
+sized to what it shows. `ImageWindow` shares the caption theming and
+the surface brush with the palettes, through `Views/WindowChrome.cs`, which `PaletteWindow` now
+calls too. `DiagramWindow` predates it and still themes itself.
+
+**From the preview to a picture.** The page posts `imageActivated` with the picture's address,
+and the host raises `IPreviewHost.ImageActivated`. `MainViewModel` hands the address to
+`Domain/PreviewPictures.Resolve`, which turns it into one `PreviewPicture`:
+- a file under `https://marqora.document/` becomes its path on disk;
+- a review's picture held in memory, or a `data:` address, becomes its bytes;
+- anything else (a web address, a link) becomes nothing, and no window opens.
+
+The picture's `Key` is the lowercase path, or a hash of the bytes. `ImageWindowService` keeps one
+window per key, so the same file double-clicked from any tab brings its existing window forward.
+
+**The preview never changes the source, and this adds nothing that does.** Neither menu item is
+registered with `Writes(...)`, and nothing on the window's own menu writes: the file is read,
+copied to the clipboard, or handed to another program.
+
+**One native image, its own view math.** The window shows plain pixels in one `Image` and
+applies its own scale and offset, rather than using a `ScrollViewer`, so that the wheel zooms
+toward the pointer and fitting is shrink-only. Real size is one picture pixel per screen pixel
+(`RealScale` is `1 / RasterizationScale`). A picture over 24 megapixels is first decoded at
+screen size and decoded in full only once it is zoomed past that. Actual Size by name (Ctrl+0,
+**100%** or the menu) also grows the window to fit the picture, within the work area; that is
+the one time an open window resizes itself.
+
+**SVG is drawn by a web view and shown natively.** `SvgImageSource` leaves out text and
+arrowheads, which is most of a labeled diagram, so `Views/SvgRasterizer` draws the drawing with
+the preview's engine. It holds a one-pixel, invisible `WebView2` that draws the SVG on a canvas
+and hands back PNG bytes. The window then shows those as it would a photo, and draws again at
+the shown size when the zoom settles. Three fences keep that engine off the network:
+- `SvgExternalReferences.Strip` removes every outside reference first;
+- the drawing is loaded as an image, which runs no script and loads nothing;
+- every request the web view makes is answered in `WebResourceRequested`, from memory for the
+  page, its script and the drawing, with a 403 for anything else. The page's content policy
+  names only those, and navigation and new windows are cancelled.
+
+**What the file records, and only that.** `Domain/ImageFactsReader` and `Domain/ExifReader` read
+each format's own fields from the bytes (PNG `pHYs`, `tRNS`, `acTL` and `eXIf`; JPEG JFIF and
+EXIF; GIF blocks; the BMP header; WebP chunks). They do not ask `BitmapDecoder`, which reports
+96 or 72 DPI for a file that records none and so cannot say when there is no DPI. The title
+shows the DPI only when the file has one. The info panel shows nothing that was not read from
+the file, and a location is shown as coordinates, never as a link.
+
+**Following the file.** A window with a file watches it through `IFileWatcherFactory`. A change
+is compared byte for byte, then decoded again. The zoom is kept when the size is the same, and
+the picture is refitted when it is not. A removal keeps the last picture, marks the title
+*(deleted)* and grays Open in Default App. A picture that cannot be decoded still opens, with
+its facts and the two file buttons.
+
+**Copy Image** goes through `ClipboardImage.SetAsync`, the same path as a copied diagram: one
+bitmap, flattened onto white, because a copy is output and output is light. A photo is turned
+first, so it pastes as it is shown. An SVG is drawn at its shown size, capped at 8192 pixels.
 
 ---
 

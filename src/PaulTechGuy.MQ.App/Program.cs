@@ -215,7 +215,9 @@ public static class Program
         builder.Services.AddSingleton<IFormatDialogService, FormatDialogService>();
         builder.Services.AddSingleton<IPreferencesDialogService, PreferencesDialogService>();
         builder.Services.AddSingleton<ICheatsheetService, CheatsheetService>();
+        builder.Services.AddSingleton<PopOutCascade>();
         builder.Services.AddSingleton<IDiagramWindowService, DiagramWindowService>();
+        builder.Services.AddSingleton<IImageWindowService, ImageWindowService>();
         builder.Services.AddSingleton<IFindAllWindowService, FindAllWindowService>();
         builder.Services.AddSingleton<IBookmarksWindowService, BookmarksWindowService>();
         builder.Services.AddSingleton<IExportReportService, ExportReportService>();
