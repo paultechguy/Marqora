@@ -264,15 +264,17 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// A card whose box holds words that have not been saved: a draft with text in it, or an
-    /// edit that changed something. The session does not hold those yet, so its own count of
-    /// what is unshared cannot see them - and a comment typed and never saved is still a comment
-    /// the reader would not want to lose without being asked.
+    /// edit that changed something - its words or its type. The session does not hold those yet,
+    /// so its own count of what is unshared cannot see them - and a comment typed and never saved
+    /// is still a comment the reader would not want to lose without being asked. A type changed
+    /// with the words left alone counts too: sharing then would send the old type while the
+    /// badge showed the new one.
     /// </summary>
     private ReviewCommentViewModel? UnsavedEdit() =>
         ReviewComments.FirstOrDefault(c =>
             c.IsEditing
             && c.EditText.Trim().Length > 0
-            && !string.Equals(c.EditText.Trim(), c.Note, StringComparison.Ordinal));
+            && (!string.Equals(c.EditText.Trim(), c.Note, StringComparison.Ordinal) || c.EditType != c.Type));
 
     /// <summary>What ending now would lose, as one sentence.</summary>
     private string LossDescription(ReviewSession review)
@@ -523,6 +525,8 @@ public sealed partial class MainViewModel
     /// </summary>
     public void HoverCard(ReviewCommentViewModel? card)
     {
+        _pointerCard = card;
+
         if (_review is null)
         {
             return;
@@ -537,6 +541,27 @@ public sealed partial class MainViewModel
         {
             _ = _host.HoverCommentAsync(_review.DocumentId, card?.Id);
         }
+    }
+
+    /// <summary>The card the pointer is on in the sidebar, if any. Not the preview's hover, which lights a card too.</summary>
+    private ReviewCommentViewModel? _pointerCard;
+
+    /// <summary>
+    /// Escape, pressed with the pointer on a card whose note is open, closes the note again -
+    /// wherever the keyboard is, since the pointer says which card is meant. Answers whether it
+    /// did, so the key is left for anything else that wants it when it did not. A card being
+    /// written is left alone: there Escape belongs to the box, and cancels.
+    /// </summary>
+    public bool CollapseHoveredNote()
+    {
+        if (_pointerCard is not { IsNoteExpanded: true, IsEditing: false } card
+            || !ReviewComments.Contains(card))
+        {
+            return false;
+        }
+
+        card.IsNoteExpanded = false;
+        return true;
     }
 
     private void OnCommentActivated(object? sender, CommentActivatedEventArgs e) => _ui.Post(() =>
@@ -568,16 +593,17 @@ public sealed partial class MainViewModel
 
         if (card.IsDraft)
         {
-            _review.Add(card.Anchor, text, card.Id);
+            _review.Add(card.Anchor, text, card.Id, card.EditType);
             card.IsDraft = false;
         }
         else
         {
-            _review.Update(card.Id, text);
+            _review.Update(card.Id, text, card.EditType);
         }
 
         card.Note = text;
         card.EditText = text;
+        card.Type = card.EditType;
         card.IsEditing = false;
         IsEndWarningVisible = false;
 
@@ -609,13 +635,49 @@ public sealed partial class MainViewModel
         else
         {
             card.EditText = card.Note;
+            card.EditType = card.Type;
             card.IsEditing = false;
+
+            // The badge took the type being chosen; it goes back to the one that was saved.
+            await PushReviewAsync().ConfigureAwait(true);
         }
 
         if (_host is not null)
         {
             await _host.FocusPaneAsync(EditorPane.Preview).ConfigureAwait(true);
         }
+    }
+
+    /// <summary>
+    /// The card's type chip, or Ctrl+1 to Ctrl+5 in its box.
+    ///
+    /// On a card being written, it changes the type the card will be saved with - Save commits
+    /// it, Cancel puts the old one back - and the badge in the preview takes it at once, so the
+    /// reader sees the color they chose. On a card being read it is the change itself, with no
+    /// Edit first: two clicks, and choosing again undoes it. That is a change to the review like
+    /// any other, so ending it asks.
+    /// </summary>
+    public async Task SetCommentTypeAsync(ReviewCommentViewModel? card, ReviewCommentType type)
+    {
+        if (card is null || _review is null || card.EditType == type && card.Type == type)
+        {
+            return;
+        }
+
+        if (card.IsEditing)
+        {
+            card.EditType = type;
+        }
+        else
+        {
+            _review.Update(card.Id, card.Note, type);
+            card.Type = type;
+            card.EditType = type;
+            IsEndWarningVisible = false;
+            RefreshReviewState();
+        }
+
+        await PushReviewAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -635,6 +697,7 @@ public sealed partial class MainViewModel
         }
 
         card.EditText = card.Note;
+        card.EditType = card.Type;
         card.IsEditing = true;
         ReviewCommentFocusRequested?.Invoke(this, card);
     }
@@ -701,7 +764,8 @@ public sealed partial class MainViewModel
             return;
         }
 
-        ReviewMark[] marks = [.. ReviewComments.Select(c => new ReviewMark(c.Id, c.Number, c.Anchor, c.IsDraft))];
+        // The type the card shows, so a type being chosen colors the badge before Save.
+        ReviewMark[] marks = [.. ReviewComments.Select(c => new ReviewMark(c.Id, c.Number, c.Anchor, c.IsDraft, c.EditType))];
 
         await _host.SetReviewAsync(_review.DocumentId, true, marks).ConfigureAwait(true);
     }
@@ -731,6 +795,15 @@ public sealed partial class MainViewModel
         IsReviewPanelVisible = _workspace.Active?.Id == review.DocumentId;
 
         string count = review.Count == 1 ? "1 comment" : $"{review.Count} comments";
+
+        // "12 comments · 2 Critical · 3 Important": the types that ask for attention, most urgent
+        // first. A review that is all Info - most of them - reads as it always has.
+        string tally = ReviewCommentTypes.Tally(review.Ordered.Select(c => c.Type));
+
+        if (tally.Length > 0)
+        {
+            count += " · " + tally;
+        }
 
         // A resumed review was last shared whenever its page was, which may be days ago - so
         // the date is given whenever it is not today.
@@ -788,7 +861,13 @@ public sealed partial class MainViewModel
     private static string ReviewMarkdown(ReviewSession review) =>
         CriticMarkupWriter.Write(
             review.SourceText,
-            [.. review.Ordered.Select(c => new CriticMarkupWriter.Note(c.Anchor.Line, c.Anchor.Start, c.Anchor.Quote, c.Note, c.Anchor.IsDiagram))]);
+            [.. review.Ordered.Select(c => new CriticMarkupWriter.Note(
+                c.Anchor.Line,
+                c.Anchor.Start,
+                c.Anchor.Quote,
+                c.Note,
+                c.Anchor.IsDiagram,
+                c.Type == ReviewCommentType.Info ? null : ReviewCommentTypes.Label(c.Type)))]);
 
     /// <summary>
     /// Whether there is a saved comment to send. Share and Copy stand grayed until there is -
@@ -835,8 +914,8 @@ public sealed partial class MainViewModel
             ConfirmResult share = await _dialogs.ConfirmAsync(
                 "Some comments aren't on the page",
                 missing == 1
-                    ? "1 comment's passage couldn't be found in the preview, so it would be left out of the page's margin. It stays in the page's source, and resuming the review brings it back."
-                    : $"{missing} comments' passages couldn't be found in the preview, so they would be left out of the page's margin. They stay in the page's source, and resuming the review brings them back.",
+                    ? "1 comment's passage couldn't be found in the preview, so it would be left out of the page's margin. It is still listed in full in the page's summary, it stays in the page's source, and resuming the review brings it back."
+                    : $"{missing} comments' passages couldn't be found in the preview, so they would be left out of the page's margin. They are still listed in full in the page's summary, they stay in the page's source, and resuming the review brings them back.",
                 primaryText: "Share Anyway").ConfigureAwait(true);
 
             if (share != ConfirmResult.Primary)
@@ -862,13 +941,19 @@ public sealed partial class MainViewModel
         }
 
         IReadOnlyList<ReviewComment> ordered = review.Ordered;
-        ReviewNote[] notes = [.. ordered.Select((c, i) => new ReviewNote(c.Id, i + 1, CommentMarkup.ToHtml(c.Note)))];
+        ReviewCommentType[] types = [.. ordered.Select(c => c.Type)];
+
+        // A label on every note only when there is more than one type to tell apart.
+        bool showLabels = types.Distinct().Count() > 1;
+
+        ReviewNote[] notes = [.. ordered.Select((c, i) => new ReviewNote(c.Id, i + 1, CommentMarkup.ToHtml(c.Note), c.Type, showLabels))];
 
         try
         {
             IsBusy = true;
 
-            string body = await _host.GetReviewHtmlAsync(review.DocumentId, notes).ConfigureAwait(true);
+            ReviewPageBody page = await _host.GetReviewHtmlAsync(review.DocumentId, notes).ConfigureAwait(true);
+            string body = page.Html;
 
             if (string.IsNullOrWhiteSpace(body))
             {
@@ -884,6 +969,14 @@ public sealed partial class MainViewModel
             string reviewed = now.ToString("MMM d, yyyy h:mm tt", CultureInfo.GetCultureInfo("en-US"));
             string stamp = ReviewPage.Stamp(fileName, reviewed, ReviewPage.ShortHash(review.SourceText), ordered.Count, ReviewPageWriter.LogoDataUri());
 
+            // Numbered as the notes are, and placed as the page itself says, not the preview's last report.
+            string summary = ReviewPage.Summary([.. notes.Select(n =>
+            {
+                ReviewComment comment = ordered[n.Number - 1];
+
+                return new ReviewSummaryEntry(n.Number, comment.Type, comment.Anchor.Quote, comment.Note, comment.Anchor.IsDiagram, page.Placed.Contains(comment.Id));
+            })]);
+
             var writeId = Guid.NewGuid();
             int shareCount = (snapshot?.ShareCount ?? 0) + 1;
             ReviewState state = ReviewState.For(review, fileName, writeId, shareCount, now, AppVersion.Current);
@@ -897,6 +990,8 @@ public sealed partial class MainViewModel
                 _settings.Current.PreviewMaxWidth,
                 stamp,
                 ordered.Count,
+                types,
+                summary,
                 markdown,
                 state,
                 _logger).ConfigureAwait(true);

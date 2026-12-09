@@ -3,6 +3,7 @@
 
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using PaulTechGuy.MQ.Domain;
 using Windows.UI;
 
 namespace PaulTechGuy.MQ.App.Views;
@@ -58,23 +59,38 @@ internal static class MqAccentBrushes
         // "Default" rather than "Dark" - see the note in App.xaml for why the dark dictionary
         // is keyed that way.
         Fill("Default", AccentColors.Dark);
+
+        // The review comment types, on the same terms: ReviewCommentTypes states them, App.xaml
+        // declares a brush per type per theme, and this hands one to the other.
+        foreach (ReviewCommentType type in ReviewCommentTypes.All)
+        {
+            string key = TypeBrushKey(type);
+
+            BrushIn("Light", key).Color = HexColor.Parse(ReviewCommentTypes.LightHex(type), nameof(ReviewCommentTypes));
+            BrushIn("Default", key).Color = HexColor.Parse(ReviewCommentTypes.DarkHex(type), nameof(ReviewCommentTypes));
+        }
     }
+
+    /// <summary>App.xaml's key for a comment type's brush: MqReviewTypeNeedsReplyBrush and so on.</summary>
+    public static string TypeBrushKey(ReviewCommentType type) => $"MqReviewType{type}Brush";
 
     private static void Fill(string theme, Color accent)
     {
-        ResourceDictionary dictionary = ThemeDictionary(theme);
-
         foreach (string key in Keys)
         {
-            if (dictionary[key] is not SolidColorBrush brush)
-            {
-                throw new InvalidOperationException(
-                    $"App.xaml's '{theme}' theme dictionary has no SolidColorBrush named '{key}'.");
-            }
-
             // The color only. Opacity is App.xaml's, and stays whatever the dictionary said.
-            brush.Color = accent;
+            BrushIn(theme, key).Color = accent;
         }
+    }
+
+    private static SolidColorBrush BrushIn(string theme, string key)
+    {
+        ResourceDictionary dictionary = ThemeDictionary(theme);
+
+        return dictionary.TryGetValue(key, out object? value) && value is SolidColorBrush brush
+            ? brush
+            : throw new InvalidOperationException(
+                $"App.xaml's '{theme}' theme dictionary has no SolidColorBrush named '{key}'.");
     }
 
     private static ResourceDictionary ThemeDictionary(string theme)

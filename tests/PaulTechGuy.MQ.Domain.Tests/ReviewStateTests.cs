@@ -198,8 +198,12 @@ public sealed class ReviewStateTests
     [Fact]
     public void A_newer_schema_with_unknown_fields_is_read()
     {
+        // Built from the constant, so the next schema does not break this test the way this one did.
+        string current = $"\"schemaVersion\":{ReviewState.CurrentSchemaVersion}";
+        string later = $"\"schemaVersion\":{ReviewState.CurrentSchemaVersion + 1}";
+
         string page = WithJson(StateOf(SessionWith()), j => j
-            .Replace("\"schemaVersion\":2", "\"schemaVersion\":3", StringComparison.Ordinal)
+            .Replace(current, later, StringComparison.Ordinal)
             .Replace("{\"format\"", "{\"reviewerColor\":\"teal\",\"format\"", StringComparison.Ordinal));
 
         ReviewState? read = ReviewState.TryDecode(page);
@@ -207,6 +211,69 @@ public sealed class ReviewStateTests
         read.ShouldNotBeNull();
         read.IsNewerSchema.ShouldBeTrue();
         read.Comments.Count.ShouldBe(2);
+    }
+
+    // ---- comment types
+
+    [Fact]
+    public void Every_type_comes_back_and_info_writes_no_type_at_all()
+    {
+        var session = new ReviewSession(Guid.NewGuid(), Source, Now);
+
+        foreach (ReviewCommentType type in ReviewCommentTypes.All)
+        {
+            session.Add(new ReviewAnchor(2, 0, (int)type, (int)type + 1, Source.Split('\n')[2][(int)type].ToString()), type.ToString(), type: type);
+        }
+
+        ReviewState state = StateOf(session);
+        ReviewState? read = ReviewState.TryDecode(Page(state));
+
+        read.ShouldNotBeNull();
+        ReviewSession.Restore(Guid.NewGuid(), read).Ordered
+            .Select(c => (c.Note, c.Type))
+            .ShouldBe(ReviewCommentTypes.All.Select(t => (t.ToString(), t)));
+
+        state.Comments.Single(c => c.Note == "Info").Type.ShouldBeNull();
+        state.Comments.Single(c => c.Note == "NeedsReply").Type.ShouldBe("needs-reply");
+    }
+
+    /// <summary>Types are cosmetic for a reader: they never raise the bar a page sets.</summary>
+    [Fact]
+    public void A_typed_comment_does_not_raise_the_reader_a_page_asks_for()
+    {
+        var session = new ReviewSession(Guid.NewGuid(), Source, Now);
+        session.Add(new ReviewAnchor(2, 0, 4, 10, "server"), "Which one?", type: ReviewCommentType.Critical);
+
+        StateOf(session).MinimumReader.ShouldBe(1);
+    }
+
+    /// <summary>A page shared before types existed carries none, and every comment comes back as Info.</summary>
+    [Fact]
+    public void A_page_without_types_resumes_as_info()
+    {
+        string page = WithJson(StateOf(SessionWith()), j => j
+            .Replace($"\"schemaVersion\":{ReviewState.CurrentSchemaVersion}", "\"schemaVersion\":2", StringComparison.Ordinal));
+
+        ReviewState? read = ReviewState.TryDecode(page);
+
+        read.ShouldNotBeNull();
+        ReviewSession.Restore(Guid.NewGuid(), read).Ordered.ShouldAllBe(c => c.Type == ReviewCommentType.Info);
+    }
+
+    /// <summary>A later Marqora's sixth type is not a reason to refuse the page: the comment comes back as Info.</summary>
+    [Fact]
+    public void An_unknown_type_resumes_as_info_rather_than_refusing_the_page()
+    {
+        var session = new ReviewSession(Guid.NewGuid(), Source, Now);
+        session.Add(new ReviewAnchor(2, 0, 4, 10, "server"), "Which one?", type: ReviewCommentType.Critical);
+
+        string page = WithJson(StateOf(session), j => j.Replace("\"type\":\"critical\"", "\"type\":\"praise\"", StringComparison.Ordinal));
+
+        ReviewState? read = ReviewState.TryDecode(page, out ReviewStateProblem problem);
+
+        problem.ShouldBe(ReviewStateProblem.None);
+        read.ShouldNotBeNull();
+        ReviewSession.Restore(Guid.NewGuid(), read).Ordered.ShouldHaveSingleItem().Type.ShouldBe(ReviewCommentType.Info);
     }
 
     /// <summary>What a later format sets on purpose when an earlier build must not read it.</summary>

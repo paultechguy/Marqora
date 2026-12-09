@@ -150,7 +150,14 @@ public sealed class ReviewPageTests
             // Every segment of a comment lights together, on hover and when jumped to.
             css.ShouldContain($":has(mark.mq-comment[data-note=\"{n}\"]:hover) mark.mq-comment[data-note=\"{n}\"]");
             css.ShouldContain($":has(#mq-mark-{n}:target) mark.mq-comment[data-note=\"{n}\"]");
+
+            // Arriving at the note or the passage flashes every segment of the passage.
+            css.ShouldContain($".mq-review:has(#mq-note-{n}:target) mark.mq-comment[data-note=\"{n}\"], .mq-review:has(#mq-mark-{n}:target) mark.mq-comment[data-note=\"{n}\"] {{ animation: mq-mark-flash 2.6s ease-in-out; }}");
         }
+
+        // The flash's keyframes exist only when motion is welcome; otherwise the passage stays lit.
+        ReviewPage.Css(0).ShouldContain("@media (prefers-reduced-motion: no-preference) {\n  @keyframes mq-mark-flash");
+        css.ShouldContain("@media (prefers-reduced-motion: reduce) {\n  .mq-review:has(#mq-mark-1:target)");
 
         ReviewPage.HoverCss(0).ShouldBeEmpty();
     }

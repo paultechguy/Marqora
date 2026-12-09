@@ -33,6 +33,8 @@ internal static class ReviewPageWriter
     /// <param name="sourceMarkdown">The reviewed source with its comments in CriticMarkup.</param>
     /// <param name="state">What resuming the review needs, written as the page's last element.</param>
     /// <param name="images">Where the document's pictures are: its folder, or the page a resumed review came from.</param>
+    /// <param name="types">Every comment's type, for the filter chips and their rules.</param>
+    /// <param name="summary">The summary of every comment by type, from <see cref="ReviewPage.Summary"/>.</param>
     public static async Task<IReadOnlyList<string>> WriteAsync(
         RenderedHtmlPackager packager,
         string outputPath,
@@ -42,12 +44,15 @@ internal static class ReviewPageWriter
         int measurePixels,
         string stamp,
         int commentCount,
+        IReadOnlyList<ReviewCommentType> types,
+        string summary,
         string sourceMarkdown,
         ReviewState state,
         ILogger logger,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(state);
 
         string styles = packager.ReadStyles(body);
@@ -70,11 +75,18 @@ internal static class ReviewPageWriter
         builder.AppendLine(HtmlPageLayout.PageCss(measurePixels));
         builder.AppendLine(DiagramViewer.CssFor(content));
         builder.AppendLine(ReviewPage.Css(measurePixels));
+        builder.AppendLine(ReviewPage.TypeCss(measurePixels));
         builder.AppendLine(ReviewPage.HoverCss(commentCount));
+
+        // After the hover rules, whose :target would otherwise light a filtered highlight back up.
+        builder.AppendLine(ReviewPage.FilterCss(types));
         builder.AppendLine("</style>");
         builder.AppendLine("</head>");
         builder.AppendLine("<body class=\"mq-review\">");
         builder.AppendLine(stamp);
+        builder.AppendLine(ReviewPage.FilterBar(types));
+        builder.AppendLine(ReviewPage.PrintNotice(types));
+        builder.AppendLine(summary);
         builder.AppendLine("<article class=\"mq-preview\">");
         builder.AppendLine(content);
         builder.AppendLine("</article>");

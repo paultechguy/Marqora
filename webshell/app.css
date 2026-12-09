@@ -1333,14 +1333,24 @@ a.mq-blocked-media {
   cursor: pointer;
 }
 
+/*
+  The number is in its comment type's color (--mq-comment-color, set on the mark by
+  markCommentType in app.js), on a small plate of the page's own color. The plate is not
+  decoration: the mark's teal wash goes from 12% for a draft to 40% while a comment is lit, and
+  no set of five colors that still look like five reads on all of them. On the plate, every type
+  meets 4.5:1 in both modes whatever the wash is doing (ReviewCommentColorsTests).
+*/
 .mq-preview mark.mq-comment[data-n]::after {
   content: attr(data-n);
   margin-left: 1px;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--mq-bg);
   font-size: 0.7em;
   font-weight: 700;
   line-height: 0;
   vertical-align: super;
-  color: var(--mq-accent);
+  color: var(--mq-comment-color, var(--mq-accent));
 }
 
 /*
@@ -1429,10 +1439,28 @@ a.mq-blocked-media {
 
 .mq-preview mark.mq-comment.mq-diagram-comment[data-n]::after {
   margin-left: 0;
+  padding: 0;
+  background: none;
   font-size: inherit;
   line-height: inherit;
   vertical-align: baseline;
   color: var(--mq-text);
+}
+
+/*
+  A diagram's badge keeps its number in the text color and carries its type as a dot before it,
+  ringed in the page color so the pill's wash - 40% while lit - never touches the color.
+*/
+.mq-preview mark.mq-comment.mq-diagram-comment[data-type]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--mq-comment-color);
+  box-shadow: 0 0 0 1px var(--mq-bg);
+  vertical-align: 1px;
 }
 
 .mq-preview mark.mq-comment.mq-diagram-comment.mq-comment-draft {

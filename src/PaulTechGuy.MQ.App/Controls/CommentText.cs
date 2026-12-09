@@ -21,8 +21,10 @@ namespace PaulTechGuy.MQ.App.Controls;
 /// Box). A RichTextBlock's text highlighters were tried for that first; they are placed by
 /// character index, and WinUI's count of an inline box and of the runs' boundaries slid the yellow
 /// several letters along whenever code came earlier on the line. A box has no position to get
-/// wrong. The comment is a stack of RichTextBlocks, one per line; a blank line between paragraphs
-/// becomes a small gap.
+/// wrong. The comment is one RichTextBlock with a paragraph per line, and a blank line between
+/// paragraphs becomes a small gap above the next. One block rather than a stack of them, so
+/// <see cref="MaxLines"/> can cut a long note after its first lines, with an ellipsis, and say
+/// that it did (<see cref="TrimmedChanged"/>).
 ///
 /// The colors are plain colors, not theme brushes looked up in code, which resolve against the
 /// operating system's theme rather than the one chosen in Marqora (see PaletteWindow.SurfaceBrush).
@@ -52,13 +54,39 @@ public sealed partial class CommentText : UserControl
 
     private static readonly Color CodeBorder = Color.FromArgb(0x55, 0x80, 0x80, 0x80);
 
-    private readonly StackPanel _lines = new() { Spacing = 0 };
+    public static readonly DependencyProperty MaxLinesProperty = DependencyProperty.Register(
+        nameof(MaxLines),
+        typeof(int),
+        typeof(CommentText),
+        new PropertyMetadata(0, (d, _) => ((CommentText)d)._block.MaxLines = ((CommentText)d).MaxLines));
+
+    /// <summary>The gap a blank line between paragraphs leaves.</summary>
+    private const double ParagraphGap = 6;
+
+    private readonly RichTextBlock _block = new()
+    {
+        TextWrapping = TextWrapping.Wrap,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        IsTextSelectionEnabled = true,
+    };
 
     public CommentText()
     {
-        Content = _lines;
+        Content = _block;
         IsTabStop = false;
+        _block.IsTextTrimmedChanged += (_, _) => TrimmedChanged?.Invoke(this, EventArgs.Empty);
+
+        // Also on every change of size. A note shown whole, then saved shorter and shown short
+        // again, is not cut either before or after, so its trimmed state never changes, and a
+        // listener that set its answer aside while the note was whole would never hear again.
+        SizeChanged += (_, _) => TrimmedChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>
+    /// Raised when the note starts or stops being cut short by <see cref="MaxLines"/>, and when
+    /// its size changes; read <see cref="IsTrimmed"/> for the answer.
+    /// </summary>
+    public event EventHandler? TrimmedChanged;
 
     /// <summary>The comment as written, markup and all.</summary>
     public string Markup
@@ -67,27 +95,40 @@ public sealed partial class CommentText : UserControl
         set => SetValue(MarkupProperty, value);
     }
 
+    /// <summary>How many lines to show, wrapped lines counted; 0 shows them all.</summary>
+    public int MaxLines
+    {
+        get => (int)GetValue(MaxLinesProperty);
+        set => SetValue(MaxLinesProperty, value);
+    }
+
+    /// <summary>Whether <see cref="MaxLines"/> is cutting the note short.</summary>
+    public bool IsTrimmed => _block.IsTextTrimmed;
+
     private void Rebuild()
     {
-        _lines.Children.Clear();
+        _block.Blocks.Clear();
 
         string text = (Markup ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        double gap = 0;
 
         foreach (string line in text.Split('\n'))
         {
             if (line.Trim().Length == 0)
             {
-                _lines.Children.Add(new Border { Height = 6 });
+                gap += ParagraphGap;
                 continue;
             }
 
-            _lines.Children.Add(BuildLine(line));
+            Paragraph paragraph = BuildLine(line);
+            paragraph.Margin = new Thickness(0, gap, 0, 0);
+            _block.Blocks.Add(paragraph);
+            gap = 0;
         }
     }
 
-    private static RichTextBlock BuildLine(string line)
+    private static Paragraph BuildLine(string line)
     {
-        var block = new RichTextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         var paragraph = new Paragraph();
 
         foreach (CommentSpan span in CommentMarkup.Parse(line))
@@ -108,9 +149,7 @@ public sealed partial class CommentText : UserControl
             paragraph.Inlines.Add(run);
         }
 
-        block.Blocks.Add(paragraph);
-
-        return block;
+        return paragraph;
     }
 
     private static void ApplyStyle(Run run, CommentStyle style)

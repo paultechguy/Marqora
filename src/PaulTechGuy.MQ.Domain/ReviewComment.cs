@@ -52,9 +52,9 @@ public enum ReviewAnchorKind
 }
 
 /// <summary>
-/// One comment a reviewer attached to a passage.
+/// One comment a reviewer attached to a passage, and what kind of remark it is.
 ///
-/// Immutable: editing a note replaces the record, so the session's revision count is the only
-/// thing that has to notice a change.
+/// Immutable: editing a note or its type replaces the record, so the session's revision count is
+/// the only thing that has to notice a change.
 /// </summary>
-public sealed record ReviewComment(Guid Id, ReviewAnchor Anchor, string Note);
+public sealed record ReviewComment(Guid Id, ReviewAnchor Anchor, string Note, ReviewCommentType Type = ReviewCommentType.Info);

@@ -23,6 +23,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Themes\PaulTechGuy.MQ.Themes.csproj" />
+
+    <!-- For the review comment types' colors, which are held to the same contrast formula. -->
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Domain\PaulTechGuy.MQ.Domain.csproj" />
   </ItemGroup>
 
 </Project>

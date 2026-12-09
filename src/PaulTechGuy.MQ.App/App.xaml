@@ -130,6 +130,17 @@
                                              Opacity="0.18" />
 
                             <!--
+                                A review card being written: its whole plate - box, chip and
+                                buttons - washed in the Windows accent, so the one card taking
+                                typing stands apart from the cards being read. The tab's tint,
+                                a step lighter, since a card is a larger area than a tab; the
+                                teal hover is a different color, so the two never look alike.
+                            -->
+                            <SolidColorBrush x:Key="MqReviewEditingBrush"
+                                             Color="{ThemeResource SystemAccentColorDark1}"
+                                             Opacity="0.12" />
+
+                            <!--
                                 The row picked out in a list that is navigated rather than
                                 edited: the outline, and the Find All results.
 
@@ -163,6 +174,19 @@
                             <SolidColorBrush x:Key="MqAccentBrush" />
                             <SolidColorBrush x:Key="MqListRowSelectedBrush" Opacity="0.22" />
                             <SolidColorBrush x:Key="MqListRowSelectedPointerOverBrush" Opacity="0.30" />
+
+                            <!--
+                                The review comment types' colors: the dot on a comment card's
+                                type chip and in its flyout. Declared without a Color for the
+                                teal's reason - ReviewCommentTypes in the Domain project states
+                                them once, for this, the preview and the shared page, and
+                                MqAccentBrushes fills them in at launch.
+                            -->
+                            <SolidColorBrush x:Key="MqReviewTypeInfoBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeSuggestionBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeNeedsReplyBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeImportantBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeCriticalBrush" />
 
                             <!--
                                 The chrome rules: the hairline under the tab strip, under the
@@ -232,6 +256,11 @@
                                              Color="{ThemeResource SystemAccentColorLight2}"
                                              Opacity="0.24" />
 
+                            <!-- A review card being written; see the Light dictionary. Heavier, as the tab's is. -->
+                            <SolidColorBrush x:Key="MqReviewEditingBrush"
+                                             Color="{ThemeResource SystemAccentColorLight2}"
+                                             Opacity="0.16" />
+
                             <!--
                                 The selected row - see the Light dictionary for whose color
                                 this is, and why the Color is missing from all three.
@@ -243,6 +272,13 @@
                             <SolidColorBrush x:Key="MqAccentBrush" />
                             <SolidColorBrush x:Key="MqListRowSelectedBrush" Opacity="0.30" />
                             <SolidColorBrush x:Key="MqListRowSelectedPointerOverBrush" Opacity="0.38" />
+
+                            <!-- The review comment types - see the Light dictionary. -->
+                            <SolidColorBrush x:Key="MqReviewTypeInfoBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeSuggestionBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeNeedsReplyBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeImportantBrush" />
+                            <SolidColorBrush x:Key="MqReviewTypeCriticalBrush" />
 
                             <!--
                                 The chrome rules - see the Light dictionary for what these are

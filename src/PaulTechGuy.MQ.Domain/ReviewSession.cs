@@ -62,7 +62,8 @@ public sealed class ReviewSession
                     comment.Quote,
                     comment.IsDiagram ? ReviewAnchorKind.Diagram : ReviewAnchorKind.Text),
                 comment.Note,
-                comment.Id);
+                comment.Id,
+                ReviewCommentTypes.Parse(comment.Type));
         }
 
         session.MarkShared(state.SharedUtc);
@@ -137,12 +138,13 @@ public sealed class ReviewSession
         return 0;
     }
 
-    public ReviewComment Add(ReviewAnchor anchor, string note, Guid? id = null)
+    /// <param name="type">What kind of remark it is; every comment starts as Info unless the reviewer chose otherwise.</param>
+    public ReviewComment Add(ReviewAnchor anchor, string note, Guid? id = null, ReviewCommentType type = ReviewCommentType.Info)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(note);
 
-        var comment = new ReviewComment(id ?? Guid.NewGuid(), anchor, note);
+        var comment = new ReviewComment(id ?? Guid.NewGuid(), anchor, note, type);
 
         _comments.Add(comment);
         Revision++;
@@ -150,19 +152,34 @@ public sealed class ReviewSession
         return comment;
     }
 
-    /// <summary>Replaces a comment's note. Returns false if there is no such comment or nothing changed.</summary>
-    public bool Update(Guid id, string note)
+    /// <summary>
+    /// Replaces a comment's note, and its type when one is given. Returns false if there is no
+    /// such comment or nothing changed.
+    ///
+    /// A type change on its own is a change like any other: it moves <see cref="Revision"/>, so
+    /// ending the review asks about it.
+    /// </summary>
+    /// <param name="type">The new type, or null to keep the one it has.</param>
+    public bool Update(Guid id, string note, ReviewCommentType? type = null)
     {
         ArgumentNullException.ThrowIfNull(note);
 
         int index = _comments.FindIndex(c => c.Id == id);
 
-        if (index < 0 || string.Equals(_comments[index].Note, note, StringComparison.Ordinal))
+        if (index < 0)
         {
             return false;
         }
 
-        _comments[index] = _comments[index] with { Note = note };
+        ReviewComment current = _comments[index];
+        ReviewCommentType newType = type ?? current.Type;
+
+        if (string.Equals(current.Note, note, StringComparison.Ordinal) && current.Type == newType)
+        {
+            return false;
+        }
+
+        _comments[index] = current with { Note = note, Type = newType };
         Revision++;
 
         return true;

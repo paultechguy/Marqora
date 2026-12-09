@@ -49,10 +49,17 @@ save lifecycle with a live data-loss bug, and this design has none of the three.
 2. **Comment.** The reader selects a passage in the preview. A small **Add comment** button appears
    above it; the button or Ctrl+Shift+M opens a card in the sidebar with its box focused.
    Ctrl+Enter or Save keeps the note - both wait for more than whitespace - and Escape cancels
-   it. Tab goes from the box to Save, then Cancel. Hovering a comment in the preview lights its
+   it. Tab goes from the box to the type chip, Save, then the X that cancels. Hovering a comment in the preview lights its
    card, and hovering a card lights its comment. Share Review... and Copy as Markdown stay grayed
    until there is a saved comment to send.
-   Double-clicking a comment in the preview opens its card for editing.
+   Double-clicking a comment in the preview opens its card for editing. A saved card shows the
+   first six lines of a long note, ending in an ellipsis, with **Show more** under it; **Show
+   less** closes it again. Leaving the box, by Save or Cancel, always shows the note short again,
+   even when Edit was chosen with the note open. Escape with the pointer on an open note closes
+   it too, wherever the keyboard is; the preview passes on an Escape it did not use as the
+   `escape` command. The box always holds the whole note. A card being written has its
+   background tinted in the Windows accent (`MqReviewEditingBrush`) and says "Editing" beside
+   its X, so it never looks like the teal hover.
 
    A diagram has no text to select, so a comment on one is about the whole diagram: **Comment on
    Diagram...** in its right-click menu, or the **Comment on diagram** button in its corner while
@@ -224,6 +231,48 @@ diagrams and page layout) with three additions from `ReviewPage`:
 
 The page is light, like every export.
 
+### Comment types
+
+> **Built 2026-12-08.** The decisions and the color measurements are in
+> `docs/ReviewCommentTypes-Plan.md`. The hand check is `docs/ReviewTypes-Checklist.md`.
+
+Every comment has one of five fixed types: Info (the default), Suggestion, Needs reply,
+Important and Critical. `ReviewCommentTypes` in the Domain project is the one place each type's
+label, token and two shades are written. Changing a type is a change to the review, like
+changing its words.
+
+- **Choosing.** A chip at the left of the card's last row, beside Edit or Save: a
+  `DropDownButton` in the Chrome tier, with a dot and the label. Cancel and Delete are the X and
+  the bin in the corner of the card's first line, which leaves the row room for the label. On a
+  card being written the chip sets the type Save will keep, and Cancel puts the old one back. A
+  pick from the flyout moves the keyboard to Save, or back to the box while Save is grayed. On a
+  saved card, choosing is the change itself. `Ctrl+1` to `Ctrl+5` in the box choose without
+  leaving it. They are taken before the window's tab shortcuts, and never with Alt down, because
+  Ctrl+Alt is AltGr. Tab runs box, chip, Save, then the X.
+- **The stripe.** A stripe in the type's color runs down each card's left edge. While a card is
+  being written it shows the type being chosen, as the chip does. The number keeps the accent.
+- **Colors.** The shades are opaque, not theme colors: a Critical has to read as red whatever
+  theme either person uses. `setTheme` posts the screen's shade to the shell. The sidebar's dot
+  uses App.xaml brushes that `MqAccentBrushes` fills at startup, and the page's stylesheet takes
+  the light shades from C#. A type color never sits directly on the teal wash. The number has a
+  plate in the page color, and a diagram's dot has a ring in the page color, so every shade meets
+  its contrast bar in every highlight state (`ReviewCommentColorsTests`).
+- **Never by color alone.** The type is named in words wherever its color appears: the chip's
+  label, a tooltip on each mark, a label pill on each note when the page holds more than one
+  type, and the summary's headings.
+- **The sidebar** counts rather than filters: "12 comments · 2 Critical · 3 Important", most
+  urgent first, with Info never counted.
+- **The page's filter** is a checkbox per type present, shown only when there are two or more,
+  with one `:has()` rule per type, as hover pairing already works. The ids are reached through
+  the bar, so an element in the document with the same id cannot hide a type. `autocomplete`
+  is off, so a reload never reopens the page filtered. Printed with types hidden, the page says
+  which ones it left out.
+- **The summary** is a closed `<details>`, grouped Critical first, with each note cut to 120
+  characters and a link to it. A comment the preview could not place is listed with its whole
+  note and no link. The preview reports which comments it placed with the page's HTML, so the
+  list is never built from an older report.
+- **CriticMarkup** writes `[Critical] ` in front of a typed note, and nothing for Info.
+
 ### CriticMarkup
 
 `CriticMarkupWriter` puts each comment beside its words: `{==passage==}{>>comment<<}`. Rendered
@@ -305,7 +354,14 @@ base64 JSON for the reason a Folio's payload is base64. `ReviewState` holds it:
 - `sessionId` - the review, across every page and sitting - and `writeId`, new on every share;
 - `shareCount`, `startedUtc`, `sharedUtc` (UTC, so a page does not say where its reviewer is);
 - `fileName` (the document's, never the tab's label), `sourceSha256` and `source`, exactly;
-- `comments`, each with its id, anchor and note.
+- `comments`, each with its id, anchor and note, and a `type` token unless it is Info.
+
+**Comment types are schema 3.** A typed comment carries `"type": "critical"` and the like. Info
+carries none, so a page with no types is unchanged. Types do not raise `minimumReader`: an
+earlier build ignores the field and resumes every comment as Info, which loses a label but
+nothing the reviewer wrote. A token this build does not know reads as Info for the same reason.
+Adding a sixth type must raise `CurrentSchemaVersion`, so that an older build never overwrites
+a page whose types it would flatten (`IsNewerSchema`).
 
 The CriticMarkup block cannot do this job. It is not reversible: comments that could not be
 placed inline become standalone notes, and its escaping of `<script` loses text.

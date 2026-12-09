@@ -11067,6 +11067,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     StatusText = "Paste an image into the source pane";
                     break;
 
+                // Escape that nothing in the page wanted, so the review sidebar can close the
+                // note under the pointer; see CollapseHoveredNote.
+                case "escape":
+                    CollapseHoveredNote();
+                    break;
+
                 case "saveAll" when SaveAllCommand.CanExecute(null):
                     await SaveAllCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;

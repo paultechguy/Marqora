@@ -35,6 +35,15 @@ public sealed record ReviewStateComment
 
     public const string DiagramKind = "diagram";
 
+    /// <summary>
+    /// The comment's type as its token (<see cref="ReviewCommentTypes.Token"/>); absent for
+    /// Info, which is every comment a page written before types existed carries. A token this
+    /// build does not know is read as Info rather than refusing the page - see
+    /// <see cref="ReviewState.CurrentSchemaVersion"/> for why that is safe.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Type { get; set; }
+
     [JsonIgnore]
     public bool IsDiagram => string.Equals(Kind, DiagramKind, StringComparison.Ordinal);
 }
@@ -81,8 +90,15 @@ public sealed record ReviewState
 {
     public const string FormatName = "marqora-review";
 
-    /// <summary>2 added <see cref="ReviewStateComment.Kind"/>, for comments on a whole diagram.</summary>
-    public const int CurrentSchemaVersion = 2;
+    /// <summary>
+    /// 2 added <see cref="ReviewStateComment.Kind"/>, for comments on a whole diagram. 3 added
+    /// <see cref="ReviewStateComment.Type"/>.
+    ///
+    /// Adding a comment type must raise this. An earlier build reads a token it does not know as
+    /// Info, and what stops it writing that loss over the page is <see cref="IsNewerSchema"/>,
+    /// which only fires if the number moved.
+    /// </summary>
+    public const int CurrentSchemaVersion = 3;
 
     /// <summary>The reader version this build is; a page whose <see cref="MinimumReader"/> is higher is refused.</summary>
     public const int ReaderVersion = 2;
@@ -193,6 +209,7 @@ public sealed record ReviewState
                 Quote = c.Anchor.Quote,
                 Note = c.Note,
                 Kind = c.Anchor.IsDiagram ? ReviewStateComment.DiagramKind : null,
+                Type = c.Type == ReviewCommentType.Info ? null : ReviewCommentTypes.Token(c.Type),
             })],
         };
     }

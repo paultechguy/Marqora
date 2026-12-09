@@ -158,6 +158,7 @@ internal static class KeyboardShortcuts
             new("Comment text: bold, italic, underline", "Ctrl+B / Ctrl+I / Ctrl+U"),
             new("Comment text: highlight", "Ctrl+Shift+H"),
             new("Comment text: inline code", "Ctrl+`"),
+            new("Comment type: Info, Suggestion, Needs reply, Important, Critical", "Ctrl+1 to Ctrl+5"),
             new("Edit a comment", "Double-click it in the preview"),
         ]),
 

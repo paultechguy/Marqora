@@ -60,6 +60,14 @@ glyph shows, and the arrow opens the choices. Use one only when the last choice 
 clicks want; when every click needs a choice, it is an `MqDropDownStyle` button. A
 split button never commits a dialog, so it is never accented.
 
+**A review card's type chip is Chrome, though it sits on a card.** It is a `DropDownButton` in
+`MqDropDownStyle`, at the left of the card's last row, with one command button at the right:
+Edit on a card being read, Save on one being written. A card is too narrow for the chip beside
+two command buttons, so Cancel and Delete are icons in the corner of the card's first line, in
+the Panel-header tier a side panel's own X uses. That is the one place a card's cancel is not a
+command button at the end of its row, and Escape still cancels. The chip sets a value rather
+than committing anything, so it is never accented. Save stays the card's commit.
+
 ### Three heights, and each has a job
 
 This is the part that has to be argued rather than asserted, because "one height everywhere" is

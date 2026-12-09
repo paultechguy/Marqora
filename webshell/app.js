@@ -3320,6 +3320,7 @@
       var mark = document.createElement('mark');
       mark.className = comment.draft ? 'mq-comment mq-comment-draft' : 'mq-comment';
       mark.setAttribute('data-comment', comment.id);
+      markCommentType(mark, comment);
       target.parentNode.insertBefore(mark, target);
       mark.appendChild(target);
       marks.push(mark);
@@ -3330,6 +3331,22 @@
     }
 
     return marks.length > 0;
+  }
+
+  /*
+    A comment's type, on the element that shows it: data-type for the stylesheet, which colors the
+    number by it, and the label as the tooltip, so the type is named in words and never told by
+    color alone. The host sends both; this side names no type of its own.
+  */
+  //
+  // The color reaches the stylesheet as --mq-comment-color, pointed at the type's own property,
+  // which setTheme fills: one rule in app.css reads it, and no type is named there either.
+  function markCommentType(element, comment) {
+    if (!comment.type) { return; }
+
+    element.setAttribute('data-type', comment.type);
+    element.style.setProperty('--mq-comment-color', 'var(--mq-comment-' + comment.type + ')');
+    if (comment.typeLabel) { element.title = comment.typeLabel; }
   }
 
   /*
@@ -3388,7 +3405,8 @@
     var mark = document.createElement('mark');
     mark.className = 'mq-comment mq-diagram-comment' + (comment.draft ? ' mq-comment-draft' : '');
     mark.setAttribute('data-comment', comment.id);
-    mark.title = 'Comment on this diagram';
+    markCommentType(mark, comment);
+    mark.title = comment.typeLabel ? comment.typeLabel + ' comment on this diagram' : 'Comment on this diagram';
     if (comment.number) { mark.setAttribute('data-n', String(comment.number)); }
     holder.appendChild(mark);
 
@@ -3663,19 +3681,44 @@
 
   // The note's words arrive as HTML from CommentMarkup.ToHtml on the host - encoded there, with
   // its five styles already turned into elements - so the markup has one reader, not two.
-  function buildNote(number, html) {
+  //
+  // The note carries its type for the page's filter and colors, and - only when the page holds
+  // more than one type, which the host decides - the type's label as a small pill after the
+  // number. On a page that is all Info, a pill on every note would tell nobody anything.
+  function buildNote(entry) {
+    var number = entry.number;
     var note = document.createElement('span');
     note.className = 'mq-sidenote';
     note.id = 'mq-note-' + number;
+    if (entry.type) { note.setAttribute('data-type', entry.type); }
 
     var back = document.createElement('a');
     back.className = 'mq-sidenote-number';
     back.href = '#mq-mark-' + number;
     back.textContent = String(number);
     note.appendChild(back);
-    back.insertAdjacentHTML('afterend', String(html || ''));
+
+    var after = back;
+
+    if (entry.showLabel && entry.typeLabel) {
+      var label = document.createElement('span');
+      label.className = 'mq-type-label';
+      label.textContent = entry.typeLabel;
+      note.appendChild(label);
+      after = label;
+    }
+
+    after.insertAdjacentHTML('afterend', String(entry.html || ''));
 
     return note;
+  }
+
+  /// The type on a page's comment reference or pill, as markCommentType puts it on a mark.
+  function typeReference(reference, entry) {
+    if (!entry.type) { return; }
+
+    reference.setAttribute('data-type', entry.type);
+    if (entry.typeLabel) { reference.title = entry.typeLabel; }
   }
 
   /*
@@ -3684,8 +3727,11 @@
 
     Built from a copy, so the live preview is untouched. Refused - an empty answer - for any
     document but the one on screen, because the live preview is the only one there is.
+
+    Every comment it finds a mark for has its id pushed onto placed, so the host's summary can
+    say which ones the margin does not carry.
   */
-  function buildReviewHtml(documentId, notes) {
+  function buildReviewHtml(documentId, notes, placed) {
     if (documentId !== state.activeTabId || !activeReview()) { return ''; }
 
     var clone = outputMarkup(withoutBlockedChips(els.preview));
@@ -3696,11 +3742,13 @@
       var marks = clone.querySelectorAll('mark.mq-comment[data-comment="' + CSS.escape(entry.id) + '"]');
       if (marks.length === 0) { return; }
 
+      if (placed) { placed.push(entry.id); }
+
       var number = entry.number;
 
       var diagram = marks[0].closest('pre.mermaid');
       if (diagram) {
-        pageDiagramComment(diagram, marks[0], number, entry.html);
+        pageDiagramComment(diagram, marks[0], entry);
         return;
       }
 
@@ -3717,9 +3765,10 @@
       reference.className = 'mq-comment-ref';
       reference.href = '#mq-note-' + number;
       reference.textContent = String(number);
+      typeReference(reference, entry);
       last.appendChild(reference);
 
-      placeNote(last, buildNote(number, entry.html));
+      placeNote(last, buildNote(entry));
     });
 
     // Anything still carrying a comment id was not in the list the host sent: not a comment.
@@ -3741,7 +3790,8 @@
     outer one early. The note floats into the margin from just before that row, as one hosted
     before a table does.
   */
-  function pageDiagramComment(diagram, mark, number, html) {
+  function pageDiagramComment(diagram, mark, entry) {
+    var number = entry.number;
     var refs = diagram.previousElementSibling;
 
     if (!refs || !refs.classList.contains('mq-diagram-refs')) {
@@ -3755,6 +3805,7 @@
     mark.removeAttribute('title');
     mark.setAttribute('data-note', String(number));
     mark.id = 'mq-mark-' + number;
+    if (entry.typeLabel) { mark.title = entry.typeLabel; }
 
     var reference = document.createElement('a');
     reference.className = 'mq-comment-ref';
@@ -3765,7 +3816,7 @@
 
     var holder = document.createElement('div');
     holder.className = 'mq-note-host';
-    holder.appendChild(buildNote(number, html));
+    holder.appendChild(buildNote(entry));
     refs.parentNode.insertBefore(holder, refs);
   }
 
@@ -4973,6 +5024,21 @@
         runShortcut(entry);
         return;
       }
+    });
+
+    /*
+      Escape that nothing in the page used is told to the host, which closes the review note
+      under the pointer if one is open (CollapseHoveredNote) and otherwise does nothing. Only
+      told, never taken: no preventDefault, and nothing here acts on it. Bubble phase and not
+      while the editor holds focus, for the same reasons as the listener above, and not when
+      something on the page has already answered the key.
+    */
+    window.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) { return; }
+      if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) { return; }
+      if (state.editor && state.editor.hasWidgetFocus && state.editor.hasWidgetFocus()) { return; }
+
+      post('command', { name: 'escape' });
     });
   }
 
@@ -7735,6 +7801,17 @@
         document.documentElement.style.setProperty('--mq-accent-print', p.accentPrint);
       }
 
+      /*
+        The review comment types' colors (ReviewCommentTypes on the host), as --mq-comment-<token>,
+        in the shade for the theme on screen. One shade only: print hides every badge, and the
+        shared page takes its colors from the host's stylesheet, not from here.
+      */
+      if (p.commentTypes) {
+        Object.keys(p.commentTypes).forEach(function (token) {
+          document.documentElement.style.setProperty('--mq-comment-' + token, p.commentTypes[token]);
+        });
+      }
+
       if (state.monaco) {
         defineThemes(state.monaco);
         state.monaco.editor.setTheme(monacoThemeName());
@@ -8002,9 +8079,12 @@
     requestReviewHtml: function (p) {
       // The shared page is read away from the app, so its diagrams are the light drawings.
       whenOutputReady().then(function () {
+        var placed = [];
+
         post('reviewHtml', {
           requestId: p.requestId,
-          html: buildReviewHtml(p.documentId, p.notes || [])
+          html: buildReviewHtml(p.documentId, p.notes || [], placed),
+          placed: placed
         });
       });
     },

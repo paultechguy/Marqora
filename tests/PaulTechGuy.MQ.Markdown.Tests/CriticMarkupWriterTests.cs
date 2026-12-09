@@ -223,4 +223,32 @@ public sealed class CriticMarkupWriterTests
     public void A_line_past_the_end_is_clamped() =>
         Write("a\nb\n", new Note(40, 0, "b", "Clamped."))
             .ShouldBe("a\n{==b==}{>>Clamped.<<}\n");
+
+    // ------------------------------------------------------------------ types
+
+    /// <summary>A typed comment names its type first, in words an AI or a person reads as they stand.</summary>
+    [Fact]
+    public void A_typed_inline_note_leads_with_its_label() =>
+        Write("Intro.\n\nThe server is the source of truth here.\n", new Note(2, 14, "source of truth", "Contradicts goal 2.", Label: "Critical"))
+            .ShouldBe("Intro.\n\nThe server is the {==source of truth==}{>>[Critical] Contradicts goal 2.<<} here.\n");
+
+    [Fact]
+    public void A_typed_standalone_note_leads_with_its_label() =>
+        Write("Run `npm install foo` now.\n", new Note(0, 8, "install", "Pin the version.", Label: "Needs reply"))
+            .ShouldBe("Run `npm install foo` now.\n\n{>>[Needs reply] On \"install\": Pin the version.<<}\n");
+
+    [Fact]
+    public void A_typed_diagram_note_leads_with_its_label() =>
+        Write(
+            "Intro.\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\nMore.\n",
+            new Note(2, 0, "flowchart", "B should branch to D.", IsDiagram: true, Label: "Important"))
+            .ShouldBe("Intro.\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\n{>>[Important] On diagram (flowchart, line 3): B should branch to D.<<}\n\nMore.\n");
+
+    /// <summary>In a table row the label rides on the row with the note, which is still escaped.</summary>
+    [Fact]
+    public void A_typed_note_in_a_table_cell_stays_on_the_row() =>
+        Write(
+            "| Item | Budget |\n|---|---|\n| Photos | 50 MB |\n",
+            new Note(2, 6, "50 MB", "Too small | see photos.", Label: "Suggestion"))
+            .ShouldBe("| Item | Budget |\n|---|---|\n| Photos | {==50 MB==}{>>[Suggestion] Too small \\| see photos.<<} |\n");
 }

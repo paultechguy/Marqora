@@ -597,6 +597,12 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 selectionText = MatchColors.ForegroundHex,
                 accent = AccentColors.HexFor(effectiveTheme),
                 accentPrint = AccentColors.LightHex,
+
+                // The review comment types' colors, from the one place they are written. The
+                // screen's shade only: print hides every badge.
+                commentTypes = ReviewCommentTypes.All.ToDictionary(
+                    ReviewCommentTypes.Token,
+                    type => ReviewCommentTypes.HexFor(type, effectiveTheme)),
             });
     }
 
@@ -818,6 +824,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 quote = c.Anchor.Quote,
                 kind = c.Anchor.IsDiagram ? "diagram" : "text",
                 draft = c.Draft,
+                type = ReviewCommentTypes.Token(c.Type),
+                typeLabel = ReviewCommentTypes.Label(c.Type),
             }).ToArray(),
         });
 
@@ -832,17 +840,17 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     public Task CommentOnDiagramAsync(int diagramIndex) => SendAsync("commentOnDiagram", new { index = diagramIndex });
 
     /// <summary>Outstanding review-page requests, matched by id like the HTML ones above.</summary>
-    private readonly Dictionary<Guid, TaskCompletionSource<string>> _reviewRequests = [];
+    private readonly Dictionary<Guid, TaskCompletionSource<ReviewPageBody>> _reviewRequests = [];
 
-    public async Task<string> GetReviewHtmlAsync(Guid documentId, IReadOnlyList<ReviewNote> notes)
+    public async Task<ReviewPageBody> GetReviewHtmlAsync(Guid documentId, IReadOnlyList<ReviewNote> notes)
     {
         if (!IsReady)
         {
-            return string.Empty;
+            return ReviewPageBody.Empty;
         }
 
         var id = Guid.NewGuid();
-        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<ReviewPageBody>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         _reviewRequests[id] = completion;
 
@@ -852,7 +860,15 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             {
                 requestId = id,
                 documentId,
-                notes = notes.Select(n => new { id = n.Id, number = n.Number, html = n.Html }).ToArray(),
+                notes = notes.Select(n => new
+                {
+                    id = n.Id,
+                    number = n.Number,
+                    html = n.Html,
+                    type = ReviewCommentTypes.Token(n.Type),
+                    typeLabel = ReviewCommentTypes.Label(n.Type),
+                    showLabel = n.ShowLabel,
+                }).ToArray(),
             }).ConfigureAwait(true);
 
             Task finished = await Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(10)))
@@ -861,7 +877,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             if (finished != completion.Task)
             {
                 _logger.LogWarning("The preview did not return the review page within ten seconds.");
-                return string.Empty;
+                return ReviewPageBody.Empty;
             }
 
             return await completion.Task.ConfigureAwait(true);
@@ -1634,9 +1650,22 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
             case "reviewHtml":
                 if (Guid.TryParse(ReadString(payload, "requestId"), out Guid reviewId)
-                    && _reviewRequests.TryGetValue(reviewId, out TaskCompletionSource<string>? reviewPending))
+                    && _reviewRequests.TryGetValue(reviewId, out TaskCompletionSource<ReviewPageBody>? reviewPending))
                 {
-                    reviewPending.TrySetResult(ReadString(payload, "html"));
+                    HashSet<Guid> placed = [];
+
+                    if (payload.TryGetProperty("placed", out JsonElement placedIds) && placedIds.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (JsonElement each in placedIds.EnumerateArray())
+                        {
+                            if (each.ValueKind == JsonValueKind.String && Guid.TryParse(each.GetString(), out Guid placedId))
+                            {
+                                placed.Add(placedId);
+                            }
+                        }
+                    }
+
+                    reviewPending.TrySetResult(new ReviewPageBody(ReadString(payload, "html"), placed));
                 }
                 break;
 

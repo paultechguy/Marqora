@@ -2919,16 +2919,26 @@
 
                     <StackPanel>
                         <TextBlock Text="Comments" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.ReviewStatus, Mode=OneWay}"
+                        <!-- Trimmed to one line; the whole line is a hover away while it is cut, and only then. See OnReviewStatusTrimmedChanged. -->
+                        <TextBlock x:Name="ReviewStatusText"
+                                   Text="{x:Bind ViewModel.ReviewStatus, Mode=OneWay}"
                                    Style="{StaticResource MqCaptionTextStyle}"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextTrimming="CharacterEllipsis"
+                                   IsTextTrimmedChanged="OnReviewStatusTrimmedChanged" />
                     </StackPanel>
 
+                    <!--
+                        The scroller reaches into the panel's right padding, and its content stops
+                        where the padding begins: the scroll bar sits over the padding rather than
+                        over the cards' right edge, where it hid a hovered card's outline. The cards
+                        keep their full width, which the type chip's row needs.
+                    -->
                     <ScrollViewer x:Name="ReviewScroller"
                                   Grid.Row="1"
+                                  Margin="0,0,-12,0"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Spacing="8">
+                        <StackPanel Spacing="8" Margin="0,0,12,0">
 
                             <TextBlock Style="{StaticResource MqCaptionTextStyle}"
                                        TextWrapping="Wrap"
@@ -2949,6 +2959,7 @@
                                             same wherever the app says it.
                                         -->
                                         <Grid Tag="{x:Bind}"
+                                              LosingFocus="OnReviewCardLosingFocus"
                                               Tapped="OnReviewCardTapped"
                                               PointerEntered="OnReviewCardPointerEntered"
                                               PointerExited="OnReviewCardPointerExited">
@@ -2956,26 +2967,100 @@
                                                     BorderThickness="1"
                                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+
+                                            <!--
+                                                A card being written: its plate washed in the Windows accent, round
+                                                the box, the chip and the buttons alike (MqReviewEditingBrush), and
+                                                "Editing" by the X in its first line.
+                                            -->
+                                            <Border CornerRadius="6"
+                                                    Background="{ThemeResource MqReviewEditingBrush}"
+                                                    IsHitTestVisible="False"
+                                                    Visibility="{x:Bind IsEditing, Mode=OneWay}" />
+
                                             <Border CornerRadius="6"
                                                     BorderThickness="2"
                                                     BorderBrush="{ThemeResource MqAccentBrush}"
                                                     Background="{ThemeResource MqListRowSelectedBrush}"
                                                     IsHitTestVisible="False"
                                                     Visibility="{x:Bind IsHighlighted, Mode=OneWay}" />
-                                            <StackPanel Spacing="6" Margin="10,8">
 
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <!--
+                                                The type's stripe down the card's left edge, in the color the
+                                                chip's dot shows - the type being written, while a card is. Five
+                                                layers with one showing, like the dot, so every brush stays a
+                                                ThemeResource and none is chosen in code. A left border on the
+                                                card's own radius, so the stripe follows its rounded corners.
+                                            -->
+                                            <Border CornerRadius="6" BorderThickness="4,0,0,0" IsHitTestVisible="False" BorderBrush="{ThemeResource MqReviewTypeInfoBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Info'), Mode=OneWay}" />
+                                            <Border CornerRadius="6" BorderThickness="4,0,0,0" IsHitTestVisible="False" BorderBrush="{ThemeResource MqReviewTypeSuggestionBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Suggestion'), Mode=OneWay}" />
+                                            <Border CornerRadius="6" BorderThickness="4,0,0,0" IsHitTestVisible="False" BorderBrush="{ThemeResource MqReviewTypeNeedsReplyBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'NeedsReply'), Mode=OneWay}" />
+                                            <Border CornerRadius="6" BorderThickness="4,0,0,0" IsHitTestVisible="False" BorderBrush="{ThemeResource MqReviewTypeImportantBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Important'), Mode=OneWay}" />
+                                            <Border CornerRadius="6" BorderThickness="4,0,0,0" IsHitTestVisible="False" BorderBrush="{ThemeResource MqReviewTypeCriticalBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Critical'), Mode=OneWay}" />
+
+                                            <StackPanel Spacing="6" Margin="14,8,10,8">
+
+                                                <!--
+                                                    Number, passage, and the corner button: the bin on a card being
+                                                    read, the X on one being written. Panel-header tier, as a side
+                                                    panel's own X is, so it does not outweigh the passage. Escape
+                                                    cancels too.
+                                                -->
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="Editing"
+                                                               Style="{StaticResource MqCaptionTextStyle}"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                               VerticalAlignment="Top"
+                                                               Margin="0,3,0,0"
+                                                               Visibility="{x:Bind IsEditing, Mode=OneWay}" />
+
                                                     <TextBlock Text="{x:Bind Number, Mode=OneWay}"
                                                                FontWeight="SemiBold"
                                                                Foreground="{ThemeResource MqAccentBrush}" />
-                                                    <TextBlock Text="{x:Bind Quote}"
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{x:Bind Quote}"
                                                                FontStyle="Italic"
                                                                Style="{StaticResource MqCaptionTextStyle}"
                                                                MaxLines="2"
                                                                TextWrapping="Wrap"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               MaxWidth="270" />
-                                                </StackPanel>
+                                                               TextTrimming="CharacterEllipsis" />
+
+                                                    <Button Grid.Column="3"
+                                                            Style="{StaticResource MqPanelButtonStyle}"
+                                                            VerticalAlignment="Top"
+                                                            Visibility="{x:Bind IsViewing, Mode=OneWay}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReviewDeleteClick"
+                                                            ToolTipService.ToolTip="Delete comment"
+                                                            AutomationProperties.Name="Delete comment">
+                                                        <FontIcon Glyph="&#xE74D;"
+                                                                  Style="{StaticResource MqPanelIconStyle}"
+                                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </Button>
+
+                                                    <Button Grid.Column="3"
+                                                            Style="{StaticResource MqPanelButtonStyle}"
+                                                            VerticalAlignment="Top"
+                                                            Visibility="{x:Bind IsEditing, Mode=OneWay}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReviewCancelClick"
+                                                            PreviewKeyDown="OnReviewSaveKeyDown"
+                                                            ToolTipService.ToolTip="Cancel (Esc)"
+                                                            AutomationProperties.Name="Cancel">
+                                                        <FontIcon Glyph="&#xE711;"
+                                                                  Style="{StaticResource MqPanelIconStyle}"
+                                                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </Button>
+                                                </Grid>
 
                                                 <!--
                                                     The passage is not where the comment says, nor anywhere else on
@@ -2989,53 +3074,138 @@
                                                            TextWrapping="Wrap"
                                                            Visibility="{x:Bind IsMissing, Mode=OneWay}" />
 
-                                                <!-- Reading face. -->
-                                                <StackPanel Spacing="4" Visibility="{x:Bind IsViewing, Mode=OneWay}">
-                                                    <controls:CommentText Markup="{x:Bind Note, Mode=OneWay}" />
-                                                    <StackPanel Orientation="Horizontal"
-                                                                HorizontalAlignment="Right"
-                                                                Spacing="{StaticResource MqButtonGroupSpacing}">
-                                                        <Button Content="Edit"
-                                                                Style="{StaticResource MqCommandButtonStyle}"
-                                                                Tag="{x:Bind}"
-                                                                Click="OnReviewEditClick" />
-                                                        <Button Content="Delete Comment"
-                                                                Style="{StaticResource MqCommandButtonStyle}"
-                                                                Tag="{x:Bind}"
-                                                                Click="OnReviewDeleteClick" />
-                                                    </StackPanel>
+                                                <!--
+                                                    Reading face. A long note shows its first six lines, ending in
+                                                    an ellipsis, with Show more under it; Show less closes it again.
+                                                    The link appears only on a note that is cut, which only layout
+                                                    can tell: see OnCommentTextTrimmedChanged. Link tier, so it reads
+                                                    as text beside the card's command button.
+                                                -->
+                                                <StackPanel Spacing="2" Visibility="{x:Bind IsViewing, Mode=OneWay}">
+                                                    <controls:CommentText Markup="{x:Bind Note, Mode=OneWay}"
+                                                                          MaxLines="{x:Bind NoteMaxLines, Mode=OneWay}"
+                                                                          Tag="{x:Bind}"
+                                                                          TrimmedChanged="OnCommentTextTrimmedChanged" />
+                                                    <!--
+                                                        Set apart from the note it sits under: smaller, semibold, in
+                                                        the card number's accent, with a chevron pointing the way the
+                                                        card will go. The color is on the words, not the button, as
+                                                        the recent-file card's folder link does it.
+                                                    -->
+                                                    <controls:HandCursorButton Style="{StaticResource MqPathLinkStyle}"
+                                                                               Visibility="{x:Bind ShowsMoreLink, Mode=OneWay}"
+                                                                               Tag="{x:Bind}"
+                                                                               Click="OnCommentMoreClick">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <TextBlock Text="{x:Bind MoreLabel, Mode=OneWay}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{ThemeResource MqAccentBrush}"
+                                                                       VerticalAlignment="Center" />
+                                                            <FontIcon Glyph="{x:Bind MoreGlyph, Mode=OneWay}"
+                                                                      FontSize="10"
+                                                                      Foreground="{ThemeResource MqAccentBrush}"
+                                                                      VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </controls:HandCursorButton>
                                                 </StackPanel>
 
-                                                <!-- Writing face. Ctrl+Enter saves and Escape cancels; see OnReviewBoxKeyDown. -->
-                                                <StackPanel Spacing="6" Visibility="{x:Bind IsEditing, Mode=OneWay}">
-                                                    <TextBox x:Name="ReviewBox"
-                                                             Text="{x:Bind EditText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                             PlaceholderText="Write a comment"
-                                                             ToolTipService.ToolTip="**bold** (Ctrl+B)   *italic* (Ctrl+I)   ++underline++ (Ctrl+U)   ==highlight== (Ctrl+Shift+H)   `code` (Ctrl+`)"
-                                                             AcceptsReturn="True"
-                                                             TextWrapping="Wrap"
-                                                             MinHeight="64"
-                                                             MaxHeight="240"
-                                                             Tag="{x:Bind}"
-                                                             PreviewKeyDown="OnReviewBoxKeyDown" />
-                                                    <StackPanel Orientation="Horizontal"
-                                                                HorizontalAlignment="Right"
-                                                                Spacing="{StaticResource MqButtonGroupSpacing}">
-                                                        <Button Content="Save"
-                                                                Style="{StaticResource MqCommandButtonStyle}"
-                                                                IsEnabled="{x:Bind CanSave, Mode=OneWay}"
-                                                                Tag="{x:Bind}"
-                                                                Click="OnReviewSaveClick"
-                                                                PreviewKeyDown="OnReviewSaveKeyDown"
-                                                                ToolTipService.ToolTip="Save (Ctrl+Enter)" />
-                                                        <Button Content="Cancel"
-                                                                Style="{StaticResource MqCommandButtonStyle}"
-                                                                Tag="{x:Bind}"
-                                                                Click="OnReviewCancelClick"
-                                                                PreviewKeyDown="OnReviewSaveKeyDown"
-                                                                ToolTipService.ToolTip="Cancel (Esc)" />
-                                                    </StackPanel>
-                                                </StackPanel>
+                                                <!-- Writing face. Ctrl+Enter saves, Escape cancels, Ctrl+1 to Ctrl+5 set the type; see OnReviewBoxKeyDown. -->
+                                                <TextBox x:Name="ReviewBox"
+                                                         Visibility="{x:Bind IsEditing, Mode=OneWay}"
+                                                         Text="{x:Bind EditText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         PlaceholderText="Write a comment"
+                                                         ToolTipService.ToolTip="**bold** (Ctrl+B)   *italic* (Ctrl+I)   ++underline++ (Ctrl+U)   ==highlight== (Ctrl+Shift+H)   `code` (Ctrl+`)   Type: Ctrl+1 to Ctrl+5"
+                                                         AcceptsReturn="True"
+                                                         TextWrapping="Wrap"
+                                                         MinHeight="64"
+                                                         MaxHeight="240"
+                                                         Tag="{x:Bind}"
+                                                         PreviewKeyDown="OnReviewBoxKeyDown" />
+
+                                                <!--
+                                                    The type chip at the left, and the face's one command at the
+                                                    right: Edit on a card being read, Save on one being written.
+                                                    Cancel and Delete are the X and the bin in the first line's
+                                                    corner, which is what leaves this row room for the chip: a card
+                                                    has about 280px, and two command buttons took 200 of it. One chip
+                                                    for both faces: on a card being read, choosing a type is the
+                                                    change itself; on one being written, it is what Save will keep.
+                                                    Chrome tier (MqDropDownStyle) - it sets a value rather than
+                                                    committing, so it never wears the accent. The dot is five dots,
+                                                    one showing; ReviewTypeView says why. MainWindow.Review.cs finds
+                                                    this row as the panel holding the chip.
+                                                -->
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <DropDownButton Style="{StaticResource MqDropDownStyle}"
+                                                                    HorizontalAlignment="Left"
+                                                                    Tag="{x:Bind}"
+                                                                    ToolTipService.ToolTip="{x:Bind TypeName, Mode=OneWay}"
+                                                                    AutomationProperties.Name="{x:Bind TypeName, Mode=OneWay}"
+                                                                    PreviewKeyDown="OnReviewTypeKeyDown">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Grid VerticalAlignment="Center">
+                                                                <Ellipse Width="8" Height="8" Fill="{ThemeResource MqReviewTypeInfoBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Info'), Mode=OneWay}" />
+                                                                <Ellipse Width="8" Height="8" Fill="{ThemeResource MqReviewTypeSuggestionBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Suggestion'), Mode=OneWay}" />
+                                                                <Ellipse Width="8" Height="8" Fill="{ThemeResource MqReviewTypeNeedsReplyBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'NeedsReply'), Mode=OneWay}" />
+                                                                <Ellipse Width="8" Height="8" Fill="{ThemeResource MqReviewTypeImportantBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Important'), Mode=OneWay}" />
+                                                                <Ellipse Width="8" Height="8" Fill="{ThemeResource MqReviewTypeCriticalBrush}" Visibility="{x:Bind views:ReviewTypeView.Dot(EditType, 'Critical'), Mode=OneWay}" />
+                                                            </Grid>
+                                                            <TextBlock Text="{x:Bind TypeLabel, Mode=OneWay}" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <DropDownButton.Flyout>
+                                                            <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OnReviewTypeFlyoutOpening" Closed="OnReviewTypeFlyoutClosed">
+                                                                <RadioMenuFlyoutItem Text="Info" Tag="Info" GroupName="ReviewType" Click="OnReviewTypeClick">
+                                                                    <RadioMenuFlyoutItem.Icon>
+                                                                        <PathIcon Data="M0,5 A5,5 0 1 1 10,5 A5,5 0 1 1 0,5 Z" Foreground="{ThemeResource MqReviewTypeInfoBrush}" />
+                                                                    </RadioMenuFlyoutItem.Icon>
+                                                                </RadioMenuFlyoutItem>
+                                                                <RadioMenuFlyoutItem Text="Suggestion" Tag="Suggestion" GroupName="ReviewType" Click="OnReviewTypeClick">
+                                                                    <RadioMenuFlyoutItem.Icon>
+                                                                        <PathIcon Data="M0,5 A5,5 0 1 1 10,5 A5,5 0 1 1 0,5 Z" Foreground="{ThemeResource MqReviewTypeSuggestionBrush}" />
+                                                                    </RadioMenuFlyoutItem.Icon>
+                                                                </RadioMenuFlyoutItem>
+                                                                <RadioMenuFlyoutItem Text="Needs reply" Tag="NeedsReply" GroupName="ReviewType" Click="OnReviewTypeClick">
+                                                                    <RadioMenuFlyoutItem.Icon>
+                                                                        <PathIcon Data="M0,5 A5,5 0 1 1 10,5 A5,5 0 1 1 0,5 Z" Foreground="{ThemeResource MqReviewTypeNeedsReplyBrush}" />
+                                                                    </RadioMenuFlyoutItem.Icon>
+                                                                </RadioMenuFlyoutItem>
+                                                                <RadioMenuFlyoutItem Text="Important" Tag="Important" GroupName="ReviewType" Click="OnReviewTypeClick">
+                                                                    <RadioMenuFlyoutItem.Icon>
+                                                                        <PathIcon Data="M0,5 A5,5 0 1 1 10,5 A5,5 0 1 1 0,5 Z" Foreground="{ThemeResource MqReviewTypeImportantBrush}" />
+                                                                    </RadioMenuFlyoutItem.Icon>
+                                                                </RadioMenuFlyoutItem>
+                                                                <RadioMenuFlyoutItem Text="Critical" Tag="Critical" GroupName="ReviewType" Click="OnReviewTypeClick">
+                                                                    <RadioMenuFlyoutItem.Icon>
+                                                                        <PathIcon Data="M0,5 A5,5 0 1 1 10,5 A5,5 0 1 1 0,5 Z" Foreground="{ThemeResource MqReviewTypeCriticalBrush}" />
+                                                                    </RadioMenuFlyoutItem.Icon>
+                                                                </RadioMenuFlyoutItem>
+                                                            </MenuFlyout>
+                                                        </DropDownButton.Flyout>
+                                                    </DropDownButton>
+
+                                                    <Button Grid.Column="1"
+                                                            Content="Edit"
+                                                            Style="{StaticResource MqCommandButtonStyle}"
+                                                            Visibility="{x:Bind IsViewing, Mode=OneWay}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReviewEditClick" />
+
+                                                    <Button Grid.Column="1"
+                                                            Content="Save"
+                                                            Style="{StaticResource MqCommandButtonStyle}"
+                                                            Visibility="{x:Bind IsEditing, Mode=OneWay}"
+                                                            IsEnabled="{x:Bind CanSave, Mode=OneWay}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReviewSaveClick"
+                                                            PreviewKeyDown="OnReviewSaveKeyDown"
+                                                            ToolTipService.ToolTip="Save (Ctrl+Enter)" />
+                                                </Grid>
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>

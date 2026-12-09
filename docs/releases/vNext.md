@@ -41,7 +41,54 @@ Bookmarks are kept by Marqora, in a file of its own, and never written into your
 they do not appear in a print, a PDF, a Word file or anything else you export. To start fresh
 each session instead, turn off **Keep bookmarks between sessions** in Preferences > Files.
 
+## Comment types in reviews
+
+A review comment now says how much it matters. Each one is **Info** unless you choose otherwise,
+or **Suggestion**, **Needs reply**, **Important** or **Critical**. Choose from the small chip on
+the comment's card, or press **Ctrl+1** to **Ctrl+5** while writing, without leaving the box. A
+saved comment's type changes from the same chip in two clicks. Picking a type moves the keyboard
+on to Save, since the type is usually the last thing you choose.
+
+The type shows wherever the comment does. Each card carries a stripe in its type's color down its
+left edge, its number in the preview takes the type's color, the sidebar's heading counts the
+ones that need attention ("12 comments · 2 Critical · 3 Important"), and Copy as Markdown writes
+it in front of the note, as `[Critical]`.
+
+The shared page goes further, and still runs no script. When a review holds more than one type,
+a row of checkboxes at the top shows or hides each type, so an author can read the Critical
+comments first and the rest after. A closed **All comments, by type** list sits under it, and
+clicking any line of it takes you to that comment, whose passage flashes so the eye finds it. The
+list also gives in full any comment whose passage could not be placed in the margin. A page
+printed with some types hidden says which ones were left out.
+
+A page shared with this release and resumed in an earlier one opens with every comment as Info.
+
+## A tidier comments pane
+
+The cards in the comments pane take less room and are easier to work through.
+
+- **Cancel and Delete moved to the card's corner**, as an X on a card being written and a bin on
+  a saved one. That leaves the bottom row to the type and one button, Save or Edit, and no card
+  grows taller for having a type. Escape still cancels.
+- **Long comments are cut to six lines** on their card, ending in "…", with **Show more** under
+  them and **Show less** to close them again. Escape with the pointer on an open comment closes
+  it too, and a comment always comes back short after you edit it. The box you write in still
+  holds the whole comment.
+- **The card you are writing stands out**, tinted in your Windows accent color and marked
+  "Editing", so it is never mistaken for one you are only reading or pointing at.
+- **The counts under Comments show in full on hover** when the pane is too narrow for the whole
+  line.
+
 ## Fixes
+
+**The arrow keys no longer leave a comment you are writing.** Up on the first line of a
+comment's box, or an arrow key on its buttons, used to move the keyboard to the next card,
+leaving the comment half-written and unsaved with nothing to say so. Now the keyboard stays on
+the card until you save, cancel, press Tab or click elsewhere.
+
+**The comments pane's scroll bar no longer covers the cards.** With enough comments to scroll,
+the scroll bar sat over the right edge of the cards and hid the outline a card shows when the
+pointer is on it. It now runs beside them.
 
 **Emoji stay out of the contents page.** A PDF or printout's table of contents now lists a
 heading without its emoji, so "🚀 Launch plan" is listed as "Launch plan". The heading itself

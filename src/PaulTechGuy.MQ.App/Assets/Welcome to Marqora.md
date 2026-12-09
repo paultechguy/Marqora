@@ -309,6 +309,11 @@ selected words with a key:
 | ==Highlight== | `==highlight==`  | `Ctrl+Shift+H`      |
 | `Code`        | `` `code` ``     | `` Ctrl+` ``        |
 
+Every comment has a type: **Info** unless you say otherwise, or **Suggestion**, **Needs reply**,
+**Important** or **Critical**. Pick one from the chip at the bottom left of the card, or press
+`Ctrl+1` to `Ctrl+5` while you type. The comment's number takes the type's color, and the
+sidebar's heading counts the ones that need attention.
+
 When you are done, **Share Review...** saves one read-only page for the author: the document as
 you read it, each comment highlighted with its note in the margin, and a line at the top saying
 which version you reviewed. It opens in any browser without Marqora. **Copy as Markdown** puts

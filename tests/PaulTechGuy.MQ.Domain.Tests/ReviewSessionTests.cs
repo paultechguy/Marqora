@@ -148,4 +148,52 @@ public sealed class ReviewSessionTests
 
         session.Find(one.Id).ShouldBe(one with { Note = "after" });
     }
+
+    // ---- types
+
+    [Fact]
+    public void A_comment_is_info_unless_given_a_type()
+    {
+        ReviewSession session = NewSession();
+
+        session.Add(At(2, 0), "plain").Type.ShouldBe(ReviewCommentType.Info);
+        session.Add(At(3, 0), "loud", type: ReviewCommentType.Critical).Type.ShouldBe(ReviewCommentType.Critical);
+    }
+
+    /// <summary>Retyping alone is a change, so ending the review asks about it.</summary>
+    [Fact]
+    public void Changing_only_the_type_is_a_change()
+    {
+        ReviewSession session = NewSession();
+        ReviewComment one = session.Add(At(2, 0), "same");
+        session.MarkShared(Now);
+
+        session.Update(one.Id, "same", ReviewCommentType.Important).ShouldBeTrue();
+
+        session.Find(one.Id)!.Type.ShouldBe(ReviewCommentType.Important);
+        session.HasUnshared.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Updating_the_note_without_a_type_keeps_the_type()
+    {
+        ReviewSession session = NewSession();
+        ReviewComment one = session.Add(At(2, 0), "before", type: ReviewCommentType.Suggestion);
+
+        session.Update(one.Id, "after").ShouldBeTrue();
+
+        session.Find(one.Id)!.Type.ShouldBe(ReviewCommentType.Suggestion);
+    }
+
+    [Fact]
+    public void The_same_note_and_type_is_not_a_change()
+    {
+        ReviewSession session = NewSession();
+        ReviewComment one = session.Add(At(2, 0), "same", type: ReviewCommentType.NeedsReply);
+        int revision = session.Revision;
+
+        session.Update(one.Id, "same", ReviewCommentType.NeedsReply).ShouldBeFalse();
+
+        session.Revision.ShouldBe(revision);
+    }
 }

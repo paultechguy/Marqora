@@ -162,10 +162,83 @@ public static partial class ReviewPage
               vertical-align: baseline;
             }
 
-            .mq-review .mq-preview mark.mq-comment:target { background: var(--mq-review-mark-hot); }
-            .mq-review .mq-sidenote:target,
+            /*
+              The passage's flash, run from HoverCss's rules. Made to be seen from across the page,
+              not merely noticed up close: a soft fade from a light tint was too easy to miss. Two
+              pulses of near-solid teal with a ring around every line of the passage, then a
+              slow fade back to the highlight's own wash. The ring wraps each line separately
+              (box-decoration-break), so a passage across a line break is outlined on both lines.
+
+              Defined only when motion is welcome; without it the rules name an animation that
+              does not exist, and nothing moves.
+            */
+            .mq-review .mq-preview mark.mq-comment {
+              -webkit-box-decoration-break: clone;
+              box-decoration-break: clone;
+            }
+
+            @media (prefers-reduced-motion: no-preference) {
+              @keyframes mq-mark-flash {
+                0%, 12% {
+                  background: color-mix(in srgb, var(--mq-review-accent) 85%, transparent);
+                  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mq-review-accent) 85%, transparent);
+                }
+
+                24% {
+                  background: var(--mq-review-mark);
+                  box-shadow: 0 0 0 3px transparent;
+                }
+
+                36%, 50% {
+                  background: color-mix(in srgb, var(--mq-review-accent) 85%, transparent);
+                  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mq-review-accent) 85%, transparent);
+                }
+
+                100% {
+                  background: var(--mq-review-mark);
+                  box-shadow: 0 0 0 3px transparent;
+                }
+              }
+            }
+
             .mq-review .mq-sidenote:hover { background: var(--mq-review-note-hot); }
-            .mq-review .mq-sidenote:target { outline: 2px solid var(--mq-review-accent); }
+
+            /*
+              A note reached by a link - from its number in the text, or from the summary - lights
+              up and fades back, so the eye lands on it without the page staying marked. Only on
+              arriving: following the same link a second time changes no :target, so it does not
+              flash again. With reduced motion asked for, the note stays lit instead.
+            */
+            @keyframes mq-note-flash {
+              0%, 12%, 36%, 50% {
+                background: color-mix(in srgb, var(--mq-review-accent) 40%, #ffffff);
+                outline-color: var(--mq-review-accent);
+              }
+
+              24% {
+                background: var(--mq-review-note);
+                outline-color: transparent;
+              }
+
+              100% {
+                background: var(--mq-review-note);
+                outline-color: transparent;
+              }
+            }
+
+            /* The same two pulses and the same length as the passage's flash, so the two read as one. */
+            .mq-review .mq-sidenote:target {
+              outline: 3px solid transparent;
+              animation: mq-note-flash 2.6s ease-in-out;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+              .mq-review .mq-sidenote:target {
+                animation: none;
+                background: var(--mq-review-note-hot);
+                outline-color: var(--mq-review-accent);
+              }
+            }
 
             @media (max-width: 62rem) {
               .mq-review .mq-preview { padding-right: 0; }
@@ -193,6 +266,11 @@ public static partial class ReviewPage
     /// </summary>
     public static string HoverCss(int count)
     {
+        if (count <= 0)
+        {
+            return string.Empty;
+        }
+
         var builder = new StringBuilder();
 
         for (int n = 1; n <= count; n++)
@@ -203,8 +281,23 @@ public static partial class ReviewPage
             // The comment lit whole: one passage across bold or code words is several marks, and
             // :hover or :target on its own would light only the one under the pointer or the first.
             builder.Append(CultureInfo.InvariantCulture, $".mq-review:has(mark.mq-comment[data-note=\"{n}\"]:hover) mark.mq-comment[data-note=\"{n}\"] {{ background: var(--mq-review-mark-hot); }}\n");
-            builder.Append(CultureInfo.InvariantCulture, $".mq-review:has(#mq-mark-{n}:target) mark.mq-comment[data-note=\"{n}\"] {{ background: var(--mq-review-mark-hot); }}\n");
+
+            // Arriving at a comment - its note from the summary or its number in the text, or its
+            // passage from the note's number - flashes the whole passage and fades it back
+            // (mq-mark-flash, in Css), so the eye finds every word that was commented on.
+            builder.Append(CultureInfo.InvariantCulture, $".mq-review:has(#mq-note-{n}:target) mark.mq-comment[data-note=\"{n}\"], .mq-review:has(#mq-mark-{n}:target) mark.mq-comment[data-note=\"{n}\"] {{ animation: mq-mark-flash 2.6s ease-in-out; }}\n");
         }
+
+        // With reduced motion asked for there is no flash (the keyframes are not defined), and a
+        // passage jumped to stays lit instead, as it did before the flash.
+        builder.Append("@media (prefers-reduced-motion: reduce) {\n");
+
+        for (int n = 1; n <= count; n++)
+        {
+            builder.Append(CultureInfo.InvariantCulture, $"  .mq-review:has(#mq-mark-{n}:target) mark.mq-comment[data-note=\"{n}\"] {{ background: var(--mq-review-mark-hot); }}\n");
+        }
+
+        builder.Append("}\n");
 
         return builder.ToString();
     }

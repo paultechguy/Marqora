@@ -394,14 +394,32 @@ public sealed class BookmarkArrivedEventArgs(Guid documentId, string id) : Event
     public string Id { get; } = id;
 }
 
-/// <summary>One comment as the preview draws it: where, what number, and whether it is still being written.</summary>
-public sealed record ReviewMark(Guid Id, int Number, ReviewAnchor Anchor, bool Draft);
+/// <summary>
+/// One comment as the preview draws it: where, what number, whether it is still being written,
+/// and its type, which colors its number.
+/// </summary>
+public sealed record ReviewMark(Guid Id, int Number, ReviewAnchor Anchor, bool Draft, ReviewCommentType Type = ReviewCommentType.Info);
 
 /// <summary>
-/// One comment as the review page carries it: its number, and what it says as HTML from
-/// <see cref="CommentMarkup.ToHtml"/> - built here so the page does not parse the markup a second time.
+/// One comment as the review page carries it: its number, its type, and what it says as HTML
+/// from <see cref="CommentMarkup.ToHtml"/> - built here so the page does not parse the markup a
+/// second time.
 /// </summary>
-public sealed record ReviewNote(Guid Id, int Number, string Html);
+/// <param name="ShowLabel">
+/// Whether the note shows its type's label. Only when the page holds two or more types: on a
+/// page that is all Info, which most are, a label on every note would tell nobody anything.
+/// </param>
+public sealed record ReviewNote(Guid Id, int Number, string Html, ReviewCommentType Type = ReviewCommentType.Info, bool ShowLabel = false);
+
+/// <summary>
+/// A review page's body as the shell built it, and which comments it found a place for. A
+/// comment missing from <paramref name="Placed"/> has no note in the margin; the page's summary
+/// carries it instead.
+/// </summary>
+public sealed record ReviewPageBody(string Html, IReadOnlySet<Guid> Placed)
+{
+    public static ReviewPageBody Empty { get; } = new(string.Empty, new HashSet<Guid>());
+}
 
 /// <summary>
 /// What a PDF export did: which engine wrote the file, and what the PDF lost that the
@@ -908,9 +926,10 @@ public interface IPreviewHost
     /// The preview as the reviewer sees it, made into a review page's body: each comment's
     /// number a link to its note, each note placed in the margin, drafts left out. Empty when
     /// the document is not the one on screen or the shell did not answer, which the caller must
-    /// treat as a failure rather than write out.
+    /// treat as a failure rather than write out. It also says which comments it placed: that is
+    /// the page itself answering, firmer than the last report the preview made.
     /// </summary>
-    Task<string> GetReviewHtmlAsync(Guid documentId, IReadOnlyList<ReviewNote> notes);
+    Task<ReviewPageBody> GetReviewHtmlAsync(Guid documentId, IReadOnlyList<ReviewNote> notes);
 
     /// <summary>
     /// One rendered diagram as PNG bytes, or null when it could not be produced.

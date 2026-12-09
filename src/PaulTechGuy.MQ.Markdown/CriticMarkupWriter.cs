@@ -42,7 +42,13 @@ public static class CriticMarkupWriter
     /// as <paramref name="Quote"/>. Never placed inline: it goes after the closing fence, naming
     /// the diagram by its type and the line it starts on, and the fence is left as it was.
     /// </param>
-    public readonly record struct Note(int Line, int Start, string Quote, string Text, bool IsDiagram = false);
+    /// <param name="Label">
+    /// The comment's type as a reader names it ("Critical"), written in square brackets before
+    /// the comment, or null to write none. A string rather than the type itself because this
+    /// library references nothing; the caller passes null for Info, so a review that never
+    /// touched a type copies out exactly as one did before types existed.
+    /// </param>
+    public readonly record struct Note(int Line, int Start, string Quote, string Text, bool IsDiagram = false, string? Label = null);
 
     /// <summary>
     /// Characters that mark text up rather than being part of it: emphasis, strikethrough and
@@ -89,7 +95,7 @@ public static class CriticMarkupWriter
                 && Locate(source, lineStarts, lines, line, blockEnd, note) is { } found
                 && !inline.Any(r => found.Start < r.End && r.Start < found.End))
             {
-                inline.Add((found.Start, found.End, order, InlineNote(note.Text, lines[line])));
+                inline.Add((found.Start, found.End, order, Prefix(note) + InlineNote(note.Text, lines[line])));
                 continue;
             }
 
@@ -103,7 +109,7 @@ public static class CriticMarkupWriter
                 : "\"" + Flatten(note.Quote) + "\"";
 
             string text = newline + newline
-                + "{>>On " + subject + ": " + Standalone(note.Text, newline) + "<<}"
+                + "{>>" + Prefix(note) + "On " + subject + ": " + Standalone(note.Text, newline) + "<<}"
                 + (followedByText ? newline : string.Empty);
 
             standalone.Add((position, order, text));
@@ -462,6 +468,13 @@ public static class CriticMarkupWriter
 
         return line.TrimStart().StartsWith('|') ? text.Replace("|", "\\|", StringComparison.Ordinal) : text;
     }
+
+    /// <summary>
+    /// "[Critical] " before a typed comment, and nothing before one without a label. Flattened and
+    /// sanitized like a quote, because a label is a word and must not close the markup.
+    /// </summary>
+    private static string Prefix(Note note) =>
+        string.IsNullOrWhiteSpace(note.Label) ? string.Empty : "[" + Flatten(note.Label) + "] ";
 
     /// <summary>A note on a line of its own keeps its paragraphs.</summary>
     private static string Standalone(string note, string newline) =>

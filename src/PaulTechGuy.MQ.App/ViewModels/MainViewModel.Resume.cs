@@ -301,7 +301,7 @@ public sealed partial class MainViewModel
 
         foreach (ReviewComment comment in session.Ordered)
         {
-            InsertInReadingOrder(new ReviewCommentViewModel(comment.Id, comment.Anchor, comment.Note, isDraft: false));
+            InsertInReadingOrder(new ReviewCommentViewModel(comment.Id, comment.Anchor, comment.Note, isDraft: false, comment.Type));
         }
 
         Renumber();
