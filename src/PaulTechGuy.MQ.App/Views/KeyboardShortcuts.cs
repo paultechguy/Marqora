@@ -125,6 +125,19 @@ internal static class KeyboardShortcuts
             new("Decrease list indent", "Shift+Tab or Ctrl+["),
         ]),
 
+        // Inside a pipe table only, and only with Table editing keys on in Preferences; outside
+        // a table each key keeps the meaning it has everywhere else.
+        new("Tables",
+        [
+            new("Next cell, adding a row after the last", "Tab"),
+            new("Previous cell", "Shift+Tab"),
+            new("Cell below, adding a row after the last; on an empty last row, leave the table", "Enter"),
+            new("Line break inside a cell", "Shift+Enter"),
+            new("Insert a row below", "Ctrl+Enter"),
+            new("Move the row up or down", "Alt+Up or Alt+Down"),
+            new("Move the column left or right", "Alt+Left or Alt+Right"),
+        ]),
+
         new("View",
         [
             new("Source only", "Alt+1"),
@@ -170,7 +183,8 @@ internal static class KeyboardShortcuts
 
     /// <summary>
     /// The groups that answer to a quick-filter term, in the order they are declared, with
-    /// any group nothing survives in left out entirely.
+    /// any group nothing survives in left out entirely. A term found in a group's name keeps the
+    /// whole group.
     ///
     /// A group is rebuilt around its surviving rows rather than emptied, so a filtered list
     /// keeps the shape of the unfiltered one: the headings still standing say what the rows
@@ -188,6 +202,14 @@ internal static class KeyboardShortcuts
 
         foreach (ShortcutGroup group in Groups)
         {
+            // A term naming the group keeps all of it: "table" finds the table keys, though
+            // none of them says "table", because Tab and Enter mean that only inside one.
+            if (group.Name.Contains(needle, StringComparison.OrdinalIgnoreCase))
+            {
+                kept.Add(group);
+                continue;
+            }
+
             IReadOnlyList<Shortcut> matches = [.. group.Shortcuts.Where(s => Matches(s, needle))];
 
             if (matches.Count > 0)

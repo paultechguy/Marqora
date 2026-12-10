@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Markdown;
 
 namespace PaulTechGuy.MQ.Editing;
 
@@ -46,18 +47,32 @@ internal static class BlockInsert
             body => TextRange.At(new TextPosition(body + 1, 0)));
     }
 
-    public static EditResult Table(EditContext context)
+    /// <summary>The largest table Insert Table makes, so a slip of the keyboard cannot make a huge one.</summary>
+    public const int MaxTableColumns = 20;
+
+    /// <inheritdoc cref="MaxTableColumns"/>
+    public const int MaxTableRows = 100;
+
+    /// <summary>The table put in when no size is asked for: three columns, one row.</summary>
+    public static EditResult Table(EditContext context) => Table(context, 3, 1);
+
+    /// <summary>
+    /// A table <paramref name="columns"/> wide with <paramref name="rows"/> empty rows under the
+    /// header, lined up as it goes in, so the table keys can carry on from it straight away.
+    /// </summary>
+    public static EditResult Table(EditContext context, int columns, int rows)
     {
         TextRange selection = Selections.Normalize(context);
+        int width = Math.Clamp(columns, 1, MaxTableColumns);
+        int height = Math.Clamp(rows, 1, MaxTableRows);
 
-        // Deliberately loose: Format Document's table rule lines the columns up properly,
-        // so there is no point doing it twice.
-        string[] block =
+        List<IReadOnlyList<string>> cells =
         [
-            "| Column 1 | Column 2 | Column 3 |",
-            "| --- | --- | --- |",
-            "|  |  |  |",
+            [.. Enumerable.Range(1, width).Select(c => $"Column {c}")],
+            .. Enumerable.Range(0, height).Select(_ => (IReadOnlyList<string>)[.. Enumerable.Repeat(string.Empty, width)]),
         ];
+
+        IReadOnlyList<string> block = MarkdownTable.Write(string.Empty, cells, []);
 
         // Leave the first heading selected so it can be typed straight over.
         return Insert(

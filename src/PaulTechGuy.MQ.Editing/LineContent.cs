@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.RegularExpressions;
+using PaulTechGuy.MQ.Markdown;
 
 namespace PaulTechGuy.MQ.Editing;
 
@@ -195,7 +196,7 @@ internal static partial class LineContents
 
     private static bool HasPipe(string text) => PipePositions(text).Count > 0;
 
-    /// <summary>The cells of a table row, each trimmed, split at every pipe a backslash does not escape.</summary>
+    /// <summary>The cells of a table row, each trimmed, split at every pipe the table model splits at.</summary>
     private static List<Stretch> Cells(string text)
     {
         List<int> pipes = PipePositions(text);
@@ -228,24 +229,12 @@ internal static partial class LineContents
         return cells;
     }
 
-    private static List<int> PipePositions(string text)
-    {
-        List<int> pipes = [];
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\\')
-            {
-                i++;
-            }
-            else if (text[i] == '|')
-            {
-                pipes.Add(i);
-            }
-        }
-
-        return pipes;
-    }
+    /// <summary>
+    /// The pipes that split a row, as the table model reads them: a backslash escapes one, and a
+    /// code span keeps its own, which is how Marqora's renderer draws the row.
+    /// </summary>
+    private static List<int> PipePositions(string text) =>
+        MarkdownTable.ReadRow(text) is { } row ? [.. row.Pipes] : [];
 
     private static int SkipSpaces(string text, int at)
     {

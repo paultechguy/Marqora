@@ -36,6 +36,24 @@ public interface IMarkdownEditor
     EditResult ApplyColor(ColorKind kind, string? name, EditContext context);
 
     /// <summary>
+    /// Carries out a table command on the pipe table the caret is in, or the one holding
+    /// <paramref name="tableLine"/> when given. Every command but <see cref="TableCommand.Align"/>
+    /// comes back with the table lined up and the caret in the cell it acted on. Align changes
+    /// only spaces and returns no selection, so the caret stays wherever the user has put it
+    /// since. Needs <see cref="EditContextScope.Document"/>: whether a line is a table at all
+    /// depends on the fences and quotes above it. A caret outside a table, or a command the table
+    /// cannot take, comes back as <see cref="EditResult.Refused"/> with the reason.
+    /// </summary>
+    EditResult ApplyTable(TableCommand command, EditContext context, int? tableLine = null);
+
+    /// <summary>
+    /// Puts in an empty pipe table <paramref name="columns"/> wide with <paramref name="rows"/>
+    /// rows under its header, lined up, on lines of its own, with the first heading selected so
+    /// it can be typed over. Sizes past the limits are brought within them.
+    /// </summary>
+    EditResult InsertTable(EditContext context, int columns, int rows);
+
+    /// <summary>
     /// The format painter's copy: the shared document colors at the caret's colored phrase, or
     /// at the first character of text in the selection. Plain text, an author's own span, and a
     /// code, front matter, math or HTML block are refused with the reason, so a copy never

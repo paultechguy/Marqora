@@ -338,6 +338,16 @@ public class ColorTests
     }
 
     [Fact]
+    public void A_pipe_inside_a_code_span_stays_in_its_cell()
+    {
+        // Marqora's renderer keeps the pipe in the code span, so the cell is one cell.
+        string table = "«| a | `b|c` |\n|---|---|»";
+
+        Color(table, Text, "red").ShouldBe(
+            $"| {Red}a{End} | {Red}`b|c`{End} |\n|---|---|");
+    }
+
+    [Fact]
     public void A_hard_break_backslash_stays_outside_the_span()
     {
         Color("«line\\»\nnext", Text, "red").ShouldBe($"{Red}line{End}\\\nnext");

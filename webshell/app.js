@@ -177,6 +177,9 @@
     sourceFontBase: SOURCE_BASE_FONT_PX,
     continueLists: true,
     repeatListNumbers: false,
+    tableEditingKeys: true,
+    alignTablesAsYouType: true,
+    pasteTabularAsTable: false,
     separateDiagramLabels: true,
 
     /*
@@ -505,7 +508,23 @@
       var target = e.target;
       if (target && target.closest && target.closest('.monaco-inputbox, input, textarea')) { return; }
 
-      if (data.getData('text/plain')) { return; }
+      var plain = data.getData('text/plain');
+
+      /*
+        Spreadsheet cells, with "Paste spreadsheet cells as a table" on. Only a guess here - two
+        or more lines and a tab in the first - so the host reads the clipboard and decides, and
+        pastes the text as it is when the cells are not a grid. Never inside a table or a code
+        block, where a table would be the wrong thing to make.
+      */
+      if (plain && state.pasteTabularAsTable && looksLikeCells(plain)
+        && state.editor && state.editor.hasTextFocus() && !editorIsReadOnly() && !caretInCodeOrTable()) {
+        e.preventDefault();
+        e.stopPropagation();
+        post('command', { name: 'pasteTabular' });
+        return;
+      }
+
+      if (plain) { return; }
 
       var items = data.items || [];
       var hasImage = false;
@@ -5592,6 +5611,11 @@
       emitStats();
       highlightActiveBlock(e.position.lineNumber - 1);
 
+      // The caret arriving in a table cell, however it got there - a click, an arrow, Insert Table
+      // selecting the first heading: remember the cell's text, so leaving it by Tab or Enter can
+      // tell whether it was edited. Typing stays in the same cell and keeps what was remembered.
+      noteCaretCell(e.position);
+
       /*
         The caret is what the preview is anchored on while it is on screen, and a caret moved
         without scrolling - a click, an arrow within the pane, and every caret in a document
@@ -5636,7 +5660,10 @@
     // result or a suggestion still works.
     var authoringKey = 'editorTextFocus && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode';
 
-    state.editor.addCommand(monaco.KeyCode.Enter, continueList, authoringKey);
+    // Inside a table Enter is the table's, with the table keys on; see "tables" below.
+    state.editor.addCommand(monaco.KeyCode.Enter, function () {
+      if (!tableEnter()) { continueList(); }
+    }, authoringKey);
 
     /*
       Tab and Shift+Tab change list depth, and do whatever they always did everywhere else.
@@ -5654,11 +5681,40 @@
       declines costs nothing, so single-line non-list is the only case that falls through.
     */
     state.editor.addCommand(monaco.KeyCode.Tab, function () {
-      indentList('md.increaseIndent', 'tab');
+      if (!tableTab(1)) { indentList('md.increaseIndent', 'tab'); }
     }, authoringKey);
 
     state.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Tab, function () {
-      indentList('md.decreaseIndent', 'outdent');
+      if (!tableTab(-1)) { indentList('md.decreaseIndent', 'outdent'); }
+    }, authoringKey);
+
+    /*
+      The rest of the table keys. Each hands the key back to what it did before when the caret
+      is not in a table: a new line, Monaco's insert-line-below and line moves. Alt+Left and
+      Alt+Right have no meaning outside a table, so there they do nothing, as before.
+    */
+    state.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, function () {
+      if (!tableLineBreak()) { state.editor.trigger('keyboard', 'type', { text: '\n' }); }
+    }, authoringKey);
+
+    state.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
+      if (!tableRowBelow()) { state.editor.trigger('keyboard', 'editor.action.insertLineAfter', {}); }
+    }, authoringKey);
+
+    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.UpArrow, function () {
+      if (!tableMoveRow(true)) { state.editor.trigger('keyboard', 'editor.action.moveLinesUpAction', {}); }
+    }, authoringKey);
+
+    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.DownArrow, function () {
+      if (!tableMoveRow(false)) { state.editor.trigger('keyboard', 'editor.action.moveLinesDownAction', {}); }
+    }, authoringKey);
+
+    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.LeftArrow, function () {
+      tableMoveColumn(true);
+    }, authoringKey);
+
+    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.RightArrow, function () {
+      tableMoveColumn(false);
     }, authoringKey);
 
     /*
@@ -6231,6 +6287,365 @@
     }
 
     post('command', { name: command });
+  }
+
+  // ---- tables
+
+  /*
+    The table keys: inside a pipe table, Tab and Shift+Tab move between cells, Enter moves down a
+    row, Shift+Enter writes a line break in the cell, Ctrl+Enter adds a row below, and Alt with an
+    arrow moves a row or a column. Outside a table every one of them does what it did before.
+
+    Moving is done here and at once, and so is everything the key itself writes - an empty row,
+    a <br> - at the caret as it stands, the way a paste is. Those are the keys people type straight
+    after, and as a round trip to the host the first letter typed would change the document under
+    the request, which the version check then drops: the row would never appear and the letters
+    would land in the cell before. Everything else that changes a table's text is computed by the
+    host from its own table model (MarkdownTable), and table-cells.js reads tables by the same rules.
+
+    Lining a table up is the host's too, asked for as the caret leaves a cell whose text changed.
+    It comes back as edits to the spaces around cells and no selection, so the caret, a selected
+    cell or a bookmark stays where it is by then. Moving through a table that was not edited
+    never asks, so a table nobody typed in is never rewritten, and a read-only document never
+    asks at all.
+  */
+
+  // The cell the caret came into, and its text then: what "the cell changed" is measured from.
+  var tableEntry = null;
+
+  function tableKeysOn() {
+    return state.tableEditingKeys && !!window.mqTableCells;
+  }
+
+  function editorIsReadOnly() {
+    var editor = state.editor;
+
+    return !editor || editor.getOption(state.monaco.editor.EditorOption.readOnly);
+  }
+
+  /*
+    The table the caret is in, read fresh, with the row and cell it is on. Null for anything the
+    keys do not act on: no table, more than one cursor, a selection over several lines.
+  */
+  function tableHere() {
+    var editor = state.editor;
+    var model = editor && editor.getModel();
+
+    if (!model || !tableKeysOn()) { return null; }
+
+    var selections = editor.getSelections();
+
+    if (!selections || selections.length !== 1 || selections[0].startLineNumber !== selections[0].endLineNumber) {
+      return null;
+    }
+
+    var selection = selections[0];
+    var index = selection.positionLineNumber - 1;
+    var table = window.mqTableCells.tableAt(
+      function (i) { return model.getLineContent(i + 1); }, model.getLineCount(), index);
+
+    if (!table) { return null; }
+
+    var rowIndex = index - table.header;
+    var row = table.rows[rowIndex];
+
+    return {
+      editor: editor,
+      model: model,
+      table: table,
+      rowIndex: rowIndex,
+      row: row,
+      cell: window.mqTableCells.cellAt(row, selection.positionColumn - 1),
+      readOnly: editorIsReadOnly()
+    };
+  }
+
+  // Remembers the cell the caret is in and its text, for cellChanged.
+  function noteTableCell(model, lineNumber, cellIndex) {
+    var row = window.mqTableCells && window.mqTableCells.readRow(model.getLineContent(lineNumber));
+
+    tableEntry = row
+      ? { model: model, line: lineNumber, cell: cellIndex, text: (row.cells[cellIndex] || {}).text }
+      : null;
+  }
+
+  // The same for a caret that moved by any other way. A move within the remembered cell keeps it.
+  function noteCaretCell(position) {
+    var model = state.editor && state.editor.getModel();
+    var text = model ? model.getLineContent(position.lineNumber) : '';
+
+    if (!model || !tableKeysOn() || text.indexOf('|') < 0) {
+      tableEntry = null;
+      return;
+    }
+
+    var row = window.mqTableCells.readRow(text);
+
+    if (!row) { tableEntry = null; return; }
+
+    var cell = window.mqTableCells.cellAt(row, position.column - 1);
+
+    if (tableEntry && tableEntry.model === model && tableEntry.line === position.lineNumber && tableEntry.cell === cell) {
+      return;
+    }
+
+    noteTableCell(model, position.lineNumber, cell);
+  }
+
+  // Whether the caret's cell holds different text from when the caret came into it.
+  function cellChanged(here) {
+    if (!tableEntry || tableEntry.model !== here.model || tableEntry.line !== here.row.line + 1
+      || tableEntry.cell !== here.cell) {
+      return false;
+    }
+
+    var cell = here.row.cells[here.cell];
+
+    return !!cell && cell.text !== tableEntry.text;
+  }
+
+  // Asks the host to line the table up, unless the preference is off or nothing may be written.
+  function requestTableAlign(header) {
+    if (!state.alignTablesAsYouType || editorIsReadOnly()) { return; }
+
+    post('command', { name: 'table.Align@' + header });
+  }
+
+  // Puts the caret in a cell: its text selected, or just inside it when it is empty.
+  function selectTableCell(editor, model, lineNumber, cellIndex) {
+    var row = window.mqTableCells.readRow(model.getLineContent(lineNumber));
+
+    if (!row) { return; }
+
+    var index = Math.max(0, Math.min(cellIndex, row.cells.length - 1));
+    var cell = row.cells[index];
+    var monaco = state.monaco;
+    var selection = cell.text
+      ? new monaco.Selection(lineNumber, cell.textStart + 1, lineNumber, cell.textEnd + 1)
+      : new monaco.Selection(lineNumber, Math.min(cell.start + 1, cell.end) + 1, lineNumber, Math.min(cell.start + 1, cell.end) + 1);
+
+    editor.setSelection(selection);
+    editor.revealPositionInCenterIfOutsideViewport(selection.getPosition());
+    noteTableCell(model, lineNumber, index);
+  }
+
+  /*
+    An empty row as wide as the header's cells, so a lined-up table stays lined up without the
+    host. Written with the header's own prefix: its indent and quote markers.
+  */
+  function emptyTableRow(table) {
+    var header = table.rows[0];
+    var columns = window.mqTableCells.columnCount(table);
+    var text = header.prefix + '|';
+
+    for (var c = 0; c < columns; c++) {
+      var cell = header.cells[c];
+
+      text += new Array(Math.max(3, cell ? cell.end - cell.start : 5) + 1).join(' ') + '|';
+    }
+
+    return text;
+  }
+
+  // Puts an empty row in under line `afterLine` (one-based) and the caret in its cell `cellIndex`.
+  function insertTableRow(here, afterLine, cellIndex) {
+    var editor = here.editor;
+    var model = here.model;
+    var end = model.getLineMaxColumn(afterLine);
+
+    editor.pushUndoStop();
+    editor.executeEdits('marqora-table', [{
+      range: new state.monaco.Range(afterLine, end, afterLine, end),
+      text: model.getEOL() + emptyTableRow(here.table),
+      forceMoveMarkers: false
+    }]);
+    editor.pushUndoStop();
+
+    selectTableCell(editor, model, afterLine + 1, cellIndex);
+  }
+
+  // Tab and Shift+Tab. True when the key was the table's.
+  function tableTab(step) {
+    var here = tableHere();
+
+    if (!here) { return false; }
+
+    var table = here.table;
+    var changed = cellChanged(here);
+    var order = [];
+
+    // Every cell, row by row, without the divider.
+    table.rows.forEach(function (row, r) {
+      if (r === 1) { return; }
+
+      for (var c = 0; c < row.cells.length; c++) { order.push({ row: r, cell: c }); }
+    });
+
+    var rowIndex = here.rowIndex === 1 ? 0 : here.rowIndex;
+    var at = -1;
+
+    for (var i = 0; i < order.length; i++) {
+      if (order[i].row === rowIndex && order[i].cell === Math.min(here.cell, table.rows[rowIndex].cells.length - 1)) { at = i; }
+    }
+
+    var next = at + step;
+
+    if (next >= 0 && next < order.length) {
+      var target = order[next];
+
+      selectTableCell(here.editor, here.model, table.rows[target.row].line + 1, target.cell);
+    } else if (next >= order.length && !here.readOnly) {
+      // Past the last cell: a new row, and the caret in its first cell.
+      insertTableRow(here, table.last + 1, 0);
+    }
+
+    if (changed) { requestTableAlign(table.header); }
+
+    return true;
+  }
+
+  // Enter. True when the key was the table's.
+  function tableEnter() {
+    var here = tableHere();
+
+    if (!here) { return false; }
+
+    var table = here.table;
+    var changed = cellChanged(here);
+    var isLast = here.row.line === table.last;
+    var isBody = here.rowIndex >= 2;
+
+    if (isBody && isLast && here.row.cells.every(function (c) { return !c.text; })) {
+      // An empty last row: Enter leaves the table. The row becomes the blank line a table needs
+      // after it, and the caret goes there.
+      if (!here.readOnly) {
+        var line = here.row.line + 1;
+
+        here.editor.pushUndoStop();
+        here.editor.executeEdits('marqora-table', [{
+          range: new state.monaco.Range(line, 1, line, here.model.getLineMaxColumn(line)),
+          text: '',
+          forceMoveMarkers: true
+        }]);
+        here.editor.pushUndoStop();
+        here.editor.setSelection(new state.monaco.Selection(line, 1, line, 1));
+        tableEntry = null;
+      }
+
+      return true;
+    }
+
+    if (isLast || (here.rowIndex <= 1 && table.rows.length === 2)) {
+      if (!here.readOnly) { insertTableRow(here, table.last + 1, here.cell); }
+    } else {
+      var target = here.rowIndex <= 1 ? table.rows[2] : table.rows[here.rowIndex + 1];
+
+      selectTableCell(here.editor, here.model, target.line + 1, here.cell);
+    }
+
+    if (changed) { requestTableAlign(table.header); }
+
+    return true;
+  }
+
+  // Shift+Enter: a line break inside the cell. True when the key was the table's.
+  function tableLineBreak() {
+    var here = tableHere();
+
+    if (!here || here.rowIndex === 1) { return false; }
+
+    if (!here.readOnly) {
+      here.editor.pushUndoStop();
+      here.editor.executeEdits('marqora-table', [{
+        range: here.editor.getSelection(),
+        text: '<br>',
+        forceMoveMarkers: true
+      }]);
+      here.editor.pushUndoStop();
+    }
+
+    return true;
+  }
+
+  // Ctrl+Enter: an empty row below this one, or the first body row from the header.
+  function tableRowBelow() {
+    var here = tableHere();
+
+    if (!here) { return false; }
+
+    if (!here.readOnly) {
+      var after = here.rowIndex <= 1 ? here.table.divider + 1 : here.row.line + 1;
+
+      insertTableRow(here, after, here.cell);
+    }
+
+    return true;
+  }
+
+  /*
+    Alt+Up and Alt+Down move a body row with the editor's own line move, which carries a
+    bookmark with the line, and never above the divider or out of the table.
+  */
+  function tableMoveRow(up) {
+    var here = tableHere();
+
+    if (!here) { return false; }
+
+    var first = here.table.divider + 1;
+    var canMove = here.rowIndex >= 2 && !here.readOnly
+      && (up ? here.row.line > first : here.row.line < here.table.last);
+
+    if (canMove) {
+      here.editor.trigger('keyboard', up ? 'editor.action.moveLinesUpAction' : 'editor.action.moveLinesDownAction', {});
+    }
+
+    return true;
+  }
+
+  // Two or more lines with a tab in the first: what cells copied from a spreadsheet look like.
+  function looksLikeCells(text) {
+    var lines = String(text).replace(/\r?\n$/, '').split(/\r?\n/);
+
+    return lines.length >= 2 && lines[0].indexOf('\t') >= 0;
+  }
+
+  // Whether the caret is in a table, or inside a fenced code block, counting fences from the top.
+  function caretInCodeOrTable() {
+    var model = state.editor && state.editor.getModel();
+    var position = state.editor && state.editor.getPosition();
+
+    if (!model || !position) { return false; }
+
+    var getLine = function (i) { return model.getLineContent(i + 1); };
+
+    if (window.mqTableCells && window.mqTableCells.tableAt(getLine, model.getLineCount(), position.lineNumber - 1)) {
+      return true;
+    }
+
+    var fence = null;
+
+    for (var n = 1; n < position.lineNumber; n++) {
+      var rule = /^\s{0,3}(```+|~~~+)/.exec(model.getLineContent(n));
+
+      if (!rule) { continue; }
+
+      if (fence === null) { fence = rule[1].charAt(0); } else if (rule[1].charAt(0) === fence) { fence = null; }
+    }
+
+    return fence !== null;
+  }
+
+  // Alt+Left and Alt+Right: the host moves the column, alignment and all.
+  function tableMoveColumn(left) {
+    var here = tableHere();
+
+    if (!here) { return false; }
+
+    if (!here.readOnly) {
+      post('command', { name: left ? 'table.MoveColumnLeft' : 'table.MoveColumnRight' });
+    }
+
+    return true;
   }
 
   /*
@@ -8371,6 +8786,9 @@
 
       state.continueLists = p.continueLists !== false;
       state.repeatListNumbers = p.repeatListNumbers === true;
+      state.tableEditingKeys = p.tableEditingKeys !== false;
+      state.alignTablesAsYouType = p.alignTablesAsYouType !== false;
+      state.pasteTabularAsTable = p.pasteTabularAsTable === true;
 
       // Only on a change: a redraw is from the cache, but it still walks every diagram.
       var separateLabels = p.separateDiagramLabels !== false;

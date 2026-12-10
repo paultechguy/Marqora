@@ -214,6 +214,7 @@ would rather not reach for the mouse.
 | 🔖  | **Bookmarks**                            | `Ctrl+F2` marks a line, `F2` jumps between marks, and `Alt+F2` carries on into your other files. A window lists every bookmark in every file. Kept by Marqora, never written into your documents                                        |
 | 🧭  | **Outline panel**                        | Every heading beside the document, highlighting whichever section you are reading. `Alt+Shift+4` puts the keyboard in it, and the arrow keys walk the document from there. Docked, or tucked on the window's edge until you want it   |
 | 🧹  | **One-key document formatting**          | Sixteen independently switchable tidy-up rules, `Shift+Alt+F` to run them, `Ctrl+Z` to take the whole thing back. Never changes a single rendered word                                                                                   |
+| 📋  | **Table editing**                        | `Tab` and `Enter` move between cells, `Alt`+arrows move rows and columns, and the table lines itself up as you leave a cell you changed. Insert at a chosen size, sort by a column, paste from Excel                                     |
 | 📊  | **Mermaid 11 diagrams**                  | Flowcharts, sequence, class, state and the rest, rendered inline, re-themed with the app and cached so typing stays fast                                                                                                                 |
 | ∑   | **KaTeX math**                           | Inline and display math, laid out properly, exported the same way it looks                                                                                                                                                               |
 | 🌈  | **Rich markdown**                        | Tables, footnotes, task lists, definition lists, YAML front matter, auto-links, emoji, and syntax-highlighted code in *both* panes                                                                                                       |
@@ -698,6 +699,27 @@ $SEL
 Without a `$SEL` a snippet behaves exactly as it always has, which is why none of the ones that
 ship with Marqora carry one except the callouts — a captured paragraph inside a Mermaid fence is
 not a diagram. Write `$$SEL` or `$$0` for a literal one.
+
+**Tables**
+
+A pipe table is edited in the source pane the way a table should be. With the caret in one:
+
+| Key                      | What it does                                                           |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `Tab` / `Shift+Tab`      | Next or previous cell, its text selected; `Tab` in the last adds a row |
+| `Enter`                  | Down a row in the same column; on an empty last row, out of the table  |
+| `Shift+Enter`            | A line break inside the cell (`<br>`)                                  |
+| `Ctrl+Enter`             | An empty row below                                                     |
+| `Alt+Up` / `Alt+Down`    | Move the row, never above the header                                   |
+| `Alt+Left` / `Alt+Right` | Move the column, its alignment going with it                           |
+
+The table lines itself up as you leave a cell you changed; one you only move through is never
+touched. `Format > Table` and the source pane's right-click menu insert, delete and move rows
+and columns, set a column's alignment, and sort the rows by the caret's column — numbers as
+numbers, empty cells last. `Insert > Table...` asks for a size, and `Edit > Paste as Table`
+turns cells copied from a spreadsheet into a table. Outside a table every key does what it
+always did. `Preferences > Editor > Tables` switches the keys and the lining up off, and can
+make plain `Ctrl+V` paste spreadsheet cells as a table too.
 
 **Formatting**
 

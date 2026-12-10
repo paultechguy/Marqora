@@ -189,6 +189,9 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly CheckBox _continueLists;
     private readonly CheckBox _repeatListNumbers;
     private readonly CheckBox _autoCloseBrackets;
+    private readonly CheckBox _tableEditingKeys;
+    private readonly CheckBox _alignTablesAsYouType;
+    private readonly CheckBox _pasteTabularAsTable;
     private readonly NumberBox _wrapColumn;
 
     private readonly CheckBox _selectFirstResult;
@@ -406,6 +409,22 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         _autoCloseBrackets = BuildCheck("Close brackets and quotes automatically");
         Bind(_autoCloseBrackets, v => _vm.UpdateAsync(s => s with { AutoCloseBrackets = v }));
+
+        // Both table boxes exist before either is bound, for the reason the list pair gives.
+        _tableEditingKeys = BuildCheck("Move between table cells with Tab and Enter");
+        _alignTablesAsYouType = BuildCheck("Line up a table when leaving a cell you changed");
+
+        Bind(_tableEditingKeys, v =>
+        {
+            UpdateEnabledState();
+
+            return _vm.UpdateAsync(s => s with { TableEditingKeys = v });
+        });
+
+        Bind(_alignTablesAsYouType, v => _vm.UpdateAsync(s => s with { AlignTablesAsYouType = v }));
+
+        _pasteTabularAsTable = BuildCheck("Paste spreadsheet cells as a table");
+        Bind(_pasteTabularAsTable, v => _vm.UpdateAsync(s => s with { PasteTabularAsTable = v }));
 
         // The formatter's wrap width lives inside FormatRules rather than beside TabSize, so
         // it is written through the nested record. Formatting is the null-safe reader, which
@@ -1159,6 +1178,18 @@ internal sealed class PreferencesWindow : PaletteWindow
             "These four also appear on the View menu, where they can be flipped without "
             + "coming here. Both routes change the same setting."));
 
+        panel.Children.Add(Divider());
+        panel.Children.Add(Heading("TABLES"));
+        panel.Children.Add(_tableEditingKeys);
+        panel.Children.Add(_alignTablesAsYouType);
+        panel.Children.Add(_pasteTabularAsTable);
+
+        panel.Children.Add(Note(
+            "Inside a table, Tab and Shift+Tab move between cells, Enter moves down a row, "
+            + "Shift+Enter breaks a line in the cell and Ctrl+Enter adds a row. Outside a table "
+            + "the keys work as they always do. Edit > Paste as Table converts copied cells "
+            + "whatever the third box says."));
+
         // Its own section rather than another row under TYPING, because "Word wrap" three
         // rows above is soft wrapping that only changes what the pane looks like, and this
         // one rewrites the file. Sitting them together invites the wrong reading of both.
@@ -1907,6 +1938,9 @@ internal sealed class PreferencesWindow : PaletteWindow
             _continueLists.IsChecked = s.ContinueLists;
             _repeatListNumbers.IsChecked = s.RepeatListNumbers;
             _autoCloseBrackets.IsChecked = s.AutoCloseBrackets;
+            _tableEditingKeys.IsChecked = s.TableEditingKeys;
+            _alignTablesAsYouType.IsChecked = s.AlignTablesAsYouType;
+            _pasteTabularAsTable.IsChecked = s.PasteTabularAsTable;
             _wrapColumn.Value = s.Formatting.WrapColumn;
             _selectFirstResult.IsChecked = s.FindSelectFirstResult;
 
@@ -2075,6 +2109,9 @@ internal sealed class PreferencesWindow : PaletteWindow
         // Enter is left alone entirely when lists do not continue, so there is nothing for
         // the repeat to act on.
         _repeatListNumbers.IsEnabled = _continueLists.IsChecked ?? false;
+
+        // Lining up runs as the caret leaves a cell by Tab or Enter, which only the table keys do.
+        _alignTablesAsYouType.IsEnabled = _tableEditingKeys.IsChecked ?? false;
 
         // Kept while sync is off, so turning it back on finds the same choice; grayed because
         // with the panes independent there is nothing for the preview to follow.

@@ -124,6 +124,12 @@ Three promises hold whatever you switch on: it never changes what the document r
 never touches the inside of a code block or your front matter, and `Ctrl+Z` takes the whole
 reformat back in one step.
 
+**Tables you can type in.** With the caret in a table, `Tab` and `Shift+Tab` move between cells
+and `Enter` moves down a row; `Tab` in the last cell, or `Enter` on the last row, adds another.
+`Alt` and the arrow keys move a row or a column, and the table lines itself up as you leave a
+cell you changed. `Format > Table` and a right-click insert, delete and sort, `Insert > Table...`
+asks for a size, and `Edit > Paste as Table` turns cells copied from a spreadsheet into one.
+
 **Problems, underlined.** A dead link renders exactly like a live one, so Marqora checks them
 for you — missing files, missing images, and anchors that point at no heading — along with the
 small style slips the formatter would fix.
@@ -406,6 +412,7 @@ page whenever you want it.
 | Heading numbers, this tab | `Alt+5`                          | Number from heading 1 / 2 / 3  | `Alt+Shift+1` to `3`            |
 | Start / end commenting    | `Ctrl+Shift+R`                   | Comment on the selection       | `Ctrl+Shift+M`                  |
 | Text color, last picked   | `Ctrl+Shift+J`                   | Background, last picked        | `Ctrl+Shift+G`                  |
+| Table: next cell or row   | `Tab` / `Enter` in a table       | Table: move a row or column    | `Alt` + an arrow key            |
 
 Those are the keys; the syntax is one more. `Ctrl+F1` opens the Markdown cheatsheet — every
 construct on this page and a few that are not, each one's markup sitting beside its result, with

@@ -34,6 +34,9 @@ public static class ShellPreferences
             continueLists = preferences.ContinueLists,
             repeatListNumbers = preferences.RepeatListNumbers,
             autoCloseBrackets = preferences.AutoCloseBrackets,
+            tableEditingKeys = preferences.TableEditingKeys,
+            alignTablesAsYouType = preferences.AlignTablesAsYouType,
+            pasteTabularAsTable = preferences.PasteTabularAsTable,
             separateDiagramLabels = preferences.SeparateDiagramLabels,
 
             // By name, as the settings file keeps it. Only the live preview has a source pane to

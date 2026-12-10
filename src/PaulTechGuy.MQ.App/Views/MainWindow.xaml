@@ -624,6 +624,13 @@
                                         KeyboardAcceleratorTextOverride="Ctrl+V" />
 
                         <!--
+                            Cells copied from a spreadsheet, as a pipe table at the caret. Ctrl+V
+                            does the same when Preferences asks for it; this does it either way.
+                        -->
+                        <MenuFlyoutItem Text="Paste as Table"
+                                        Command="{x:Bind ViewModel.PasteAsTableCommand}" />
+
+                        <!--
                             With the other clipboard commands rather than with the exports:
                             it copies, it does not produce a file. The rendered document
                             rather than the source, which is what the wording has to carry.
@@ -1057,10 +1064,9 @@
                                         KeyboardAcceleratorTextOverride="Ctrl+Shift+K"
                                         ToolTipService.ToolTip="Fence the selection, or start an empty block" />
 
-                        <MenuFlyoutItem Text="Table"
-                                        Command="{x:Bind ViewModel.ApplyMarkdownCommand}"
-                                        CommandParameter="Table"
-                                        />
+                        <MenuFlyoutItem Text="Table..."
+                                        Command="{x:Bind ViewModel.InsertTableCommand}"
+                                        ToolTipService.ToolTip="Choose a size, then type into the first heading" />
 
                         <MenuFlyoutItem Text="Horizontal Rule"
                                         Command="{x:Bind ViewModel.ApplyMarkdownCommand}"
@@ -1239,6 +1245,82 @@
                         </MenuFlyoutItem>
 
                         <MenuFlyoutSeparator />
+
+                        <!--
+                            Format > Table: the commands for the table at the caret. The source
+                            pane's right-click offers the same submenu when a table was clicked,
+                            and never the preview's: see "The preview never changes the source"
+                            in CLAUDE.md.
+
+                            Always here, grayed when the caret is outside a table or the
+                            document is read-only, for the reason Diagram Layout below gives.
+                            The shortcuts shown are labels: the keys work inside a table only,
+                            and the source pane owns them there.
+                        -->
+                        <MenuFlyoutSubItem Text="Table"
+                                           IsEnabled="{x:Bind ViewModel.CanEditTable, Mode=OneWay}">
+                            <MenuFlyoutItem Text="Align Table"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="Align" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Insert Row Above"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="InsertRowAbove" />
+                            <MenuFlyoutItem Text="Insert Row Below"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="InsertRowBelow"
+                                            KeyboardAcceleratorTextOverride="Ctrl+Enter" />
+                            <MenuFlyoutItem Text="Delete Row"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="DeleteRow" />
+                            <MenuFlyoutItem Text="Move Row Up"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="MoveRowUp"
+                                            KeyboardAcceleratorTextOverride="Alt+Up" />
+                            <MenuFlyoutItem Text="Move Row Down"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="MoveRowDown"
+                                            KeyboardAcceleratorTextOverride="Alt+Down" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Insert Column Left"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="InsertColumnLeft" />
+                            <MenuFlyoutItem Text="Insert Column Right"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="InsertColumnRight" />
+                            <MenuFlyoutItem Text="Delete Column"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="DeleteColumn" />
+                            <MenuFlyoutItem Text="Move Column Left"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="MoveColumnLeft"
+                                            KeyboardAcceleratorTextOverride="Alt+Left" />
+                            <MenuFlyoutItem Text="Move Column Right"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="MoveColumnRight"
+                                            KeyboardAcceleratorTextOverride="Alt+Right" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutSubItem Text="Column Alignment">
+                                <MenuFlyoutItem Text="Default"
+                                                Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                                CommandParameter="AlignColumnNone" />
+                                <MenuFlyoutItem Text="Left"
+                                                Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                                CommandParameter="AlignColumnLeft" />
+                                <MenuFlyoutItem Text="Center"
+                                                Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                                CommandParameter="AlignColumnCenter" />
+                                <MenuFlyoutItem Text="Right"
+                                                Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                                CommandParameter="AlignColumnRight" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutItem Text="Sort Ascending"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="SortAscending" />
+                            <MenuFlyoutItem Text="Sort Descending"
+                                            Command="{x:Bind ViewModel.ApplyTableCommand}"
+                                            CommandParameter="SortDescending" />
+                        </MenuFlyoutSubItem>
 
                         <!--
                             The diagram the caret is in, laid out the other way. The same

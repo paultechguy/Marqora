@@ -50,10 +50,24 @@ public class LinkAndBlockTests
     public void A_table_arrives_with_the_first_heading_selected()
     {
         Edits.Run(Edits.Caret(string.Empty, 0, 0), MarkdownEditCommand.Table)
-            .ShouldBe("| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n");
+            .ShouldBe("| Column 1 | Column 2 | Column 3 |\n| -------- | -------- | -------- |\n|          |          |          |\n");
 
         Edits.Selected(Edits.Caret(string.Empty, 0, 0), MarkdownEditCommand.Table)
             .ShouldBe("Column 1");
+    }
+
+    [Fact]
+    public void A_table_of_a_chosen_size_comes_lined_up_and_within_the_limits()
+    {
+        EditContext empty = Edits.Caret(string.Empty, 0, 0);
+
+        Edits.RunInsertTable(empty, 2, 3)
+            .ShouldBe("| Column 1 | Column 2 |\n| -------- | -------- |\n|          |          |\n|          |          |\n|          |          |\n");
+
+        Edits.RunInsertTable(empty, 0, 0)
+            .ShouldBe("| Column 1 |\n| -------- |\n|          |\n");
+
+        Edits.RunInsertTable(empty, 99, 1).Split('\n')[0].Split('|').Length.ShouldBe(22);
     }
 
     [Fact]

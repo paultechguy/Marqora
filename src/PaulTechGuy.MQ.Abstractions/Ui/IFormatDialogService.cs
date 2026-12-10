@@ -18,6 +18,9 @@ public readonly record struct FormatChoice(FormatOptions Rules, bool SelectionOn
 /// <param name="Style">The separator to write, and to remember.</param>
 public readonly record struct HeadingNumberChoice(HeadingNumbering Start, HeadingNumberStyle Style);
 
+/// <summary>The size chosen for a new table: columns, and rows under the header.</summary>
+public readonly record struct TableSize(int Columns, int Rows);
+
 /// <summary>Shows the formatter's rule list and hands back what the user chose.</summary>
 public interface IFormatDialogService
 {
@@ -64,5 +67,13 @@ public interface IFormatDialogService
     /// </summary>
     Task<ListNumbering?> RequestListNumberingAsync(
         OrderedListSummary list,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asks how many columns and rows a new table should have, opening on
+    /// <paramref name="suggested"/>. Returns null if the user cancelled.
+    /// </summary>
+    Task<TableSize?> RequestTableSizeAsync(
+        TableSize suggested,
         CancellationToken cancellationToken = default);
 }

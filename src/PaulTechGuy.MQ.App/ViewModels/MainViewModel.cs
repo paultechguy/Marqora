@@ -204,6 +204,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
@@ -348,6 +352,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanAlterText))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyPropertyChangedFor(nameof(CanUndo))]
@@ -503,6 +511,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
@@ -7020,6 +7032,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             DataPackageView view = Clipboard.GetContent();
 
+            // Cells copied from a spreadsheet, when Preferences asks for them as a table. Before the
+            // picture test: Excel puts a picture of the cells on the clipboard beside their text.
+            if (_settings.Current.PasteTabularAsTable
+                && await TryPasteTableAsync(view, requireGrid: true, documentId).ConfigureAwait(true))
+            {
+                return;
+            }
+
             // Images first. A clipboard carrying a picture usually carries some text alongside
             // it - a browser copy puts HTML and a URL there too - and pasting the URL of a
             // screenshot instead of the screenshot is not what anyone meant.
@@ -10256,6 +10276,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(FormatAllDocumentsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
+    [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
@@ -11090,6 +11114,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     StatusText = "Paste an image into the source pane";
                     break;
 
+                // Ctrl+V of what looks like spreadsheet cells, with the preference on. The shell only
+                // guesses; the paste decides, and pastes plain text when the cells are not a grid.
+                case "pasteTabular":
+                    await PasteFromClipboardAsync().ConfigureAwait(true);
+                    break;
+
                 // Escape that nothing in the page wanted, so the review sidebar can close the
                 // note under the pointer; see CollapseHoveredNote.
                 case "escape":
@@ -11279,6 +11309,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 // "md.color.text:red".
                 case not null when command.StartsWith("md.color.", StringComparison.Ordinal):
                     await ApplyColorCommand.ExecuteAsync(command["md.color.".Length..]).ConfigureAwait(true);
+                    break;
+
+                // The table keys' requests: lining a table up as the caret leaves an edited cell,
+                // and the commands Monaco forwards from inside a table. Not under "md.", whose
+                // catch-all below would hand them to ApplyMarkdownCommand.
+                case not null when command.StartsWith("table.", StringComparison.Ordinal):
+                    await ApplyTableCommand.ExecuteAsync(command["table.".Length..]).ConfigureAwait(true);
                     break;
 
                 // The format painter's keys. Not under "md.": a copy is a read, not a markdown
@@ -11560,6 +11597,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // direction without the caret moving at all.
         RefreshCaretDiagram();
         RefreshCaretNumberedList();
+        RefreshCaretTable();
 
         // The caret is what the outline follows while the source pane is the one in use.
         // Monaco counts lines from one and every line inside this app is counted from zero.

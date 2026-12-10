@@ -31,6 +31,10 @@ internal static class Edits
     public static string Run(EditContext context, MarkdownEditCommand command) =>
         Apply(context, Editor.Apply(command, context));
 
+    /// <summary>The document after Insert Table with a size.</summary>
+    public static string RunInsertTable(EditContext context, int columns, int rows) =>
+        Apply(context, Editor.InsertTable(context, columns, rows));
+
     /// <summary>The document after a color command.</summary>
     public static string RunColor(EditContext context, ColorKind kind, string? name) =>
         Apply(context, Editor.ApplyColor(kind, name, context));
@@ -50,6 +54,18 @@ internal static class Edits
 
         return new EditContext(Apply(context, result).Split('\n'), 0, result.Selection ?? context.Selection);
     }
+
+    /// <summary>What a table command decided, unapplied.</summary>
+    public static EditResult Table(EditContext context, TableCommand command, int? tableLine = null) =>
+        Editor.ApplyTable(command, context, tableLine);
+
+    /// <summary>The document after a table command.</summary>
+    public static string RunTable(EditContext context, TableCommand command, int? tableLine = null) =>
+        Apply(context, Editor.ApplyTable(command, context, tableLine));
+
+    /// <summary>The text a table command left selected.</summary>
+    public static string SelectedAfterTable(EditContext context, TableCommand command) =>
+        Selected(context, Editor.ApplyTable(command, context, null));
 
     /// <summary>What the format painter's copy reads at the caret or selection.</summary>
     public static ColorReading ReadColors(EditContext context) =>

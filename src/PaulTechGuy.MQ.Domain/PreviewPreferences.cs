@@ -59,6 +59,15 @@ public sealed record PreviewPreferences
     /// <inheritdoc cref="AppSettings.RepeatListNumbers"/>
     public bool RepeatListNumbers { get; init; }
 
+    /// <inheritdoc cref="AppSettings.TableEditingKeys"/>
+    public bool TableEditingKeys { get; init; } = true;
+
+    /// <inheritdoc cref="AppSettings.AlignTablesAsYouType"/>
+    public bool AlignTablesAsYouType { get; init; } = true;
+
+    /// <inheritdoc cref="AppSettings.PasteTabularAsTable"/>
+    public bool PasteTabularAsTable { get; init; }
+
     /// <summary>Close a bracket, quote or emphasis marker as it is typed.</summary>
     public bool AutoCloseBrackets { get; init; } = true;
 
@@ -87,6 +96,9 @@ public sealed record PreviewPreferences
             ContinueLists = settings.ContinueLists,
             RepeatListNumbers = settings.RepeatListNumbers,
             AutoCloseBrackets = settings.AutoCloseBrackets,
+            TableEditingKeys = settings.TableEditingKeys,
+            AlignTablesAsYouType = settings.AlignTablesAsYouType,
+            PasteTabularAsTable = settings.PasteTabularAsTable,
             SeparateDiagramLabels = settings.SeparateDiagramLabels,
             ScrollFollow = settings.ScrollFollow,
         };

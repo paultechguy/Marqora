@@ -154,6 +154,13 @@ public sealed partial class MainWindow
     /// </summary>
     private MenuFlyoutSubItem? _diagramLayoutItem;
 
+    /// <summary>
+    /// Table: the commands of Format &gt; Table, shown only when the click was in a table. Every
+    /// item writes, so a read-only document grays them all. Here and never on the preview's menu,
+    /// for the reason Diagram Layout gives.
+    /// </summary>
+    private MenuFlyoutSubItem? _tableItem;
+
     private RadioMenuFlyoutItem? _layoutDownItem;
 
     private RadioMenuFlyoutItem? _layoutAcrossItem;
@@ -245,6 +252,9 @@ public sealed partial class MainWindow
             if (_insertReferenceItem is not null) { _insertReferenceItem.IsEnabled = ViewModel.CanInsertReference; }
 
             FitDiagramLayoutItems(e.SourceLine, writable);
+
+            // Shown only on a click in a table: the right-click menu is fitted to what was clicked.
+            Show(_tableItem, ViewModel.TableAt(e.SourceLine));
 
             NoteReferenceContext(e);
         }
@@ -674,6 +684,11 @@ public sealed partial class MainWindow
         // really is one - an item that does nothing is worse than no item.
         _pasteImageItem = Writes(Edit("Paste Image", "paste", string.Empty));
         menu.Items.Add(_pasteImageItem);
+
+        var pasteAsTable = new MenuFlyoutItem { Text = "Paste as Table" };
+        pasteAsTable.Click += (_, _) => ViewModel.PasteAsTableCommand.Execute(null);
+        menu.Items.Add(Writes(pasteAsTable));
+
         menu.Items.Add(NeedsContent(Edit("Select All", "selectAll", "Ctrl+A")));
         menu.Items.Add(new MenuFlyoutSeparator());
 
@@ -741,6 +756,33 @@ public sealed partial class MainWindow
         _diagramLayoutItem.Items.Add(_layoutAcrossItem);
         menu.Items.Add(_diagramLayoutItem);
 
+        _tableItem = new MenuFlyoutSubItem { Text = "Table", Visibility = Visibility.Collapsed };
+        _tableItem.Items.Add(TableItem("Align Table", "Align"));
+        _tableItem.Items.Add(new MenuFlyoutSeparator());
+        _tableItem.Items.Add(TableItem("Insert Row Above", "InsertRowAbove"));
+        _tableItem.Items.Add(TableItem("Insert Row Below", "InsertRowBelow", "Ctrl+Enter"));
+        _tableItem.Items.Add(TableItem("Delete Row", "DeleteRow"));
+        _tableItem.Items.Add(TableItem("Move Row Up", "MoveRowUp", "Alt+Up"));
+        _tableItem.Items.Add(TableItem("Move Row Down", "MoveRowDown", "Alt+Down"));
+        _tableItem.Items.Add(new MenuFlyoutSeparator());
+        _tableItem.Items.Add(TableItem("Insert Column Left", "InsertColumnLeft"));
+        _tableItem.Items.Add(TableItem("Insert Column Right", "InsertColumnRight"));
+        _tableItem.Items.Add(TableItem("Delete Column", "DeleteColumn"));
+        _tableItem.Items.Add(TableItem("Move Column Left", "MoveColumnLeft", "Alt+Left"));
+        _tableItem.Items.Add(TableItem("Move Column Right", "MoveColumnRight", "Alt+Right"));
+        _tableItem.Items.Add(new MenuFlyoutSeparator());
+
+        var alignment = new MenuFlyoutSubItem { Text = "Column Alignment" };
+        alignment.Items.Add(TableItem("Default", "AlignColumnNone"));
+        alignment.Items.Add(TableItem("Left", "AlignColumnLeft"));
+        alignment.Items.Add(TableItem("Center", "AlignColumnCenter"));
+        alignment.Items.Add(TableItem("Right", "AlignColumnRight"));
+        _tableItem.Items.Add(alignment);
+
+        _tableItem.Items.Add(TableItem("Sort Ascending", "SortAscending"));
+        _tableItem.Items.Add(TableItem("Sort Descending", "SortDescending"));
+        menu.Items.Add(_tableItem);
+
         _sourceMenu = menu;
         return menu;
 
@@ -771,6 +813,16 @@ public sealed partial class MainWindow
             item.Click += (_, _) => ViewModel.ApplyColorCommand.Execute(parameter);
 
             return Writes(NeedsContent(item));
+        }
+
+        MenuFlyoutItem TableItem(string text, string command, string accelerator = "")
+        {
+            var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = accelerator };
+
+            // Acts at the caret, which the right-click put where the table was clicked.
+            item.Click += (_, _) => ViewModel.ApplyTableCommand.Execute(command);
+
+            return Writes(item);
         }
 
         RadioMenuFlyoutItem LayoutItem(string text, DiagramDirection direction)

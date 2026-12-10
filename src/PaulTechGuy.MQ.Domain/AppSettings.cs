@@ -590,6 +590,31 @@ public sealed record AppSettings
     /// </summary>
     public bool RepeatListNumbers { get; set; }
 
+    /// <summary>
+    /// Inside a pipe table, Tab and Shift+Tab move between cells, Enter moves down a row,
+    /// Shift+Enter writes a line break in the cell, Ctrl+Enter adds a row below, and Alt with an
+    /// arrow moves a row or a column. Outside a table every one of those keys keeps the meaning it
+    /// has everywhere else.
+    ///
+    /// Its own switch because it changes what Tab and Enter do. On by default: none of the keys
+    /// writes on its own, only when someone presses it to add a row or a break.
+    /// </summary>
+    public bool TableEditingKeys { get; set; } = true;
+
+    /// <summary>
+    /// Line a table up when the caret leaves a cell whose text was changed, by Tab, Shift+Tab or
+    /// Enter. Only that table, and never one merely moved through. Format Document still lines up
+    /// every table in the file whatever this says. Subordinate to <see cref="TableEditingKeys"/>.
+    /// </summary>
+    public bool AlignTablesAsYouType { get; set; } = true;
+
+    /// <summary>
+    /// Turn cells copied from a spreadsheet into a pipe table when they are pasted with Ctrl+V.
+    /// Off by default: a paste is otherwise text in, text out, and Edit &gt; Paste as Table does
+    /// the conversion when it is asked for.
+    /// </summary>
+    public bool PasteTabularAsTable { get; set; }
+
     /// <summary>Close a bracket, quote or emphasis marker as it is typed.</summary>
     public bool AutoCloseBrackets { get; set; } = true;
 

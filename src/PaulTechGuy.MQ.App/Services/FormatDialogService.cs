@@ -89,4 +89,27 @@ public sealed class FormatDialogService(WindowContext window, ILogger<FormatDial
             return null;
         }
     }
+
+    public async Task<TableSize?> RequestTableSizeAsync(
+        TableSize suggested,
+        CancellationToken cancellationToken = default)
+    {
+        if (window.XamlRoot is null)
+        {
+            logger.LogWarning("Cannot show the table size dialog: no window is available yet.");
+            return null;
+        }
+
+        try
+        {
+            var dialog = new TableSizeDialog(suggested).AnchorTo(window.Root);
+
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog.Size : null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The table size dialog failed.");
+            return null;
+        }
+    }
 }

@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace PaulTechGuy.MQ.Formatting;
+namespace PaulTechGuy.MQ.Markdown;
 
 /// <summary>
 /// How many columns a string occupies in a monospaced editor.
@@ -20,7 +20,7 @@ namespace PaulTechGuy.MQ.Formatting;
 /// otherwise. Ambiguous-width characters (☐, →, —) are one, which is how a Western monospace
 /// font draws them.
 /// </summary>
-internal static class DisplayWidth
+public static class DisplayWidth
 {
     private const int EmojiVariationSelector = 0xFE0F;
 

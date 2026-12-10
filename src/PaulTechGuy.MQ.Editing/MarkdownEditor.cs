@@ -63,6 +63,20 @@ public sealed class MarkdownEditor : IMarkdownEditor
         return context.Lines.Count == 0 ? EditResult.None : ColorSpan.Apply(context, kind, name);
     }
 
+    public EditResult ApplyTable(TableCommand command, EditContext context, int? tableLine = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.Lines.Count == 0 ? EditResult.Refused(TableEdits.NotInTable) : TableEdits.Apply(command, context, tableLine);
+    }
+
+    public EditResult InsertTable(EditContext context, int columns, int rows)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return BlockInsert.Table(context, columns, rows);
+    }
+
     public ColorReading ReadColors(EditContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

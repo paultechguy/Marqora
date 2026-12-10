@@ -1313,6 +1313,81 @@ have grown or shrunk.
 
 ---
 
+## Tables
+
+Pipe tables are edited in the source pane: keys that move between cells, menu commands that
+add, delete, move, align and sort rows and columns, a table insert with a size, and a paste
+that turns spreadsheet cells into a table. The preview takes no part, as with every other edit.
+
+### Markdig decides what a table is
+
+There is one table model, `MarkdownTable` in `PaulTechGuy.MQ.Markdown`, and its rule is that a
+block is a table exactly when the preview draws one. That is Markdig's reading, which differs
+from the GFM specification in places that matter to an editor: a line of text straight after
+the last row turns the *whole* block into a paragraph rather than ending the table; a row
+with more cells than the header adds a column; a header and divider of different widths are
+still a table; and a table may sit inside a quote or a list. A pipe inside a code span does not
+split a cell, and an unclosed backtick is a literal, so a pipe after one does.
+
+`TableModelOracleTests` holds the model to that: it parses each case with the app's own
+Markdig pipeline and compares tables, lines and cell texts, and it runs over
+`UltimateMarkdownContent.md` to show the model never finds a table the preview does not draw.
+Code fences (quoted ones included), front matter, indented code, math and HTML blocks are kept
+out before a line is looked at.
+
+Format Document's table rule, the table commands and the color command's cell boundaries all
+read tables through this one model, so they cannot disagree about where a cell ends.
+
+### Commands are computed from the whole document
+
+`TableEdits` carries out a command on the table at the caret: it reads the grid, changes it,
+lines the result up and writes back only the lines that changed, as per-line edits. A table's
+meaning depends on the fences and quotes above it, so table commands ask the shell for the
+whole document rather than the lines around the selection. A command the table cannot take
+(deleting the header, moving the first column left) is refused with the reason, which the
+status bar shows.
+
+Align is the exception in how it writes. It changes only the spaces between pipes and returns
+no selection, so Monaco's own marker tracking carries the caret, a selection or a bookmark
+through the edit. That is what lets the table line itself up while someone is typing in it.
+
+### The keys run in the shell, against the live text
+
+Tab, Enter, Shift+Enter, Ctrl+Enter and Alt with an arrow are handled in `app.js`, and moving
+between cells never leaves the page. What a key itself writes - an empty row, a `<br>` - is
+written there too, at the caret as it stands. A round trip to the host would race the next
+keystroke: the letter typed straight after Tab would change the document under the request,
+the version check would drop the request, and the row would never appear.
+
+The shell reads tables with `webshell/table-cells.js`, a port of the model's reading rules. Two
+readers of one format drift, so `table-cells-fixture.json` records the C# model's answers for a
+set of cases, a test fails when the model changes and the fixture does not, and
+`build/Test-TableCells.ps1` runs the JavaScript reader over the same cases. The port has no
+HTML-block or math rules; it reads the lines the caret is on, where those do not arise in
+practice, and anything that writes goes back through the C# model.
+
+Alt+Left and Alt+Right, and the align as the caret leaves a changed cell, are host commands:
+the shell posts `table.<Command>@<header line>` and the host computes the edit from its model.
+A cell's text is remembered as the caret enters it, by a click, an arrow or a table key, and
+the align is asked for only when that text has changed, so moving through a table that was
+not edited never rewrites it.
+
+Outside a table each key falls through to what it did before - list continuation, list
+indent, Monaco's line moves. On a read-only document the keys still move between cells, and
+nothing that writes is sent.
+
+### Paste as Table
+
+`TabularPaste` reads tab-separated text as spreadsheets put it on the clipboard: a quoted cell
+can hold tabs, line breaks and doubled quotes. The first row becomes the header, line breaks
+in a cell become `<br>`, and pipes are escaped. Edit > Paste as Table accepts any text with a
+row in it. When the preference turns the same thing on for Ctrl+V, the paste asks for a real
+grid - two rows, two columns, every row as wide - because a line of prose that happens to hold
+a tab must stay prose; it also runs before the image check, since Excel puts a picture of the
+cells beside their text. The shell only guesses (two lines and a tab) and lets the host decide.
+
+---
+
 ## The outline panel
 
 The rows are a flat `ListView` of the visible headings, for the folder panel's reasons (below).

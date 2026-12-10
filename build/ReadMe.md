@@ -19,9 +19,9 @@ dot-sourced by the others rather than invoked.
 
 Run these before you commit. `Add-FileHeaders.ps1`, `Set-AmericanSpelling.ps1`,
 `Update-ThemeSlotTable.ps1` and `Update-HomepageThemes.ps1` rewrite what they own when run
-with no arguments; `Test-ButtonStandards.ps1`, `Test-NetworkClaim.ps1`, `Test-NoPlans.ps1`
-and `Test-WebShell.ps1` only ever report, and their `-Check` changes the exit code rather than
-the output.
+with no arguments; `Test-ButtonStandards.ps1`, `Test-NetworkClaim.ps1`, `Test-NoPlans.ps1`,
+`Test-TableCells.ps1` and `Test-WebShell.ps1` only ever report, and their `-Check` changes the
+exit code rather than the output.
 
 | Script | What it does |
 |---|---|
@@ -32,6 +32,7 @@ the output.
 | `Test-NoPlans.ps1` | Checks that no planning document is in the tree and that nothing names one: a file ending -Plan.md, -Exploration.md, -Handoff.md, -Requirements.md, -Feasibility.md or -Checklist.md, bar the few listed as not plans. Plans are kept outside the repository. Reads only what git would publish. A release gate. |
 | `Update-HomepageThemes.ps1` | Rewrites the color theme swatches on `docs\index.html` from the theme files in `src\PaulTechGuy.MQ.Themes\Themes\`: each theme's heading color and five accents, light and dark, in the app's own order (Default first, then by name). Only the block between the `theme-strip` markers is written. Run it after adding a theme; `-Check` reports a stale page and exits non-zero. |
 | `Update-ThemeSlotTable.ps1` | Rewrites the slot table and the JSON skeleton in `docs\ColorThemes-Authoring.md` from the color theme slot list in `src\PaulTechGuy.MQ.Themes\ThemeSlots.cs`. The generating is done by `AuthoringDocumentTests`, which reads the list as the compiler sees it, so there is no second copy of it here; this runs those tests with the write switch set. `-Check` only reports. |
+| `Test-TableCells.ps1` | Checks that the shell's table reader, `webshell\table-cells.js`, reads every case in `tests\PaulTechGuy.MQ.Markdown.Tests\table-cells-fixture.json` the way the C# table model does. The fixture holds the model's own answers and a test fails when it falls out of date; `MQ_REWRITE_TABLE_FIXTURE=1` on that test rewrites it. Needs Node.js; without it the script says so and exits 0. |
 | `Test-WebShell.ps1` | Checks that the preview shell's JavaScript parses and that every name it uses exists: `node --check` for syntax, then eslint's `no-undef` for names, over the webshell folder with the vendor bundle excluded. The shell is the one part of the tree the C# compiler cannot see, and a name reached from the wrong scope is a ReferenceError that waits until the line runs. Needs Node.js; without it the script says so and exits 0. Fetches `eslint@9` through `npx` on the first run and serves it from the npx cache after that. |
 
 `Set-AmericanSpelling.ps1` reads `.cs`, `.xaml`, `.js`, `.css`, `.html`, `.json` and `.md`.
@@ -110,6 +111,7 @@ of the run unless `-KeepStaging` is passed.
 | `Test-ButtonStandards.ps1` | — | — | — | reads `src\PaulTechGuy.MQ.App\`, `webshell\` |
 | `Test-NetworkClaim.ps1` | — | — | — | reads the whole tree; writes nothing |
 | `Test-NoPlans.ps1` | — | — | — | reads the files git would publish; writes nothing |
+| `Test-TableCells.ps1` | — | — | — | reads `webshell\table-cells.js` and the fixture; writes nothing |
 | `Test-WebShell.ps1` | — | — | — | reads `webshell\`, vendor excluded; writes nothing |
 | `Update-HomepageThemes.ps1` | — | — | — | reads `src\PaulTechGuy.MQ.Themes\Themes\`; rewrites one marked block in `docs\index.html` |
 | `Update-ThemeSlotTable.ps1` | — | — | — | rewrites two marked blocks in `docs\ColorThemes-Authoring.md` |
