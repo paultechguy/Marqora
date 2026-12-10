@@ -28,7 +28,7 @@ using Windows.System;
 namespace PaulTechGuy.MQ.App.Views;
 
 /// <summary>
-/// One picture from the preview, in a window of its own (docs/ImagePopout-Plan.md).
+/// One picture from the preview, in a window of its own.
 ///
 /// Built in code, like the diagram window, and like it an ordinary unowned top-level window -
 /// in the taskbar and Alt+Tab, free to go behind the editor - so it derives from

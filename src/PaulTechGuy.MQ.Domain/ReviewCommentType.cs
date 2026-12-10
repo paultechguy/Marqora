@@ -12,8 +12,7 @@ namespace PaulTechGuy.MQ.Domain;
 /// Called a type rather than a kind because <see cref="ReviewAnchorKind"/> already has that word,
 /// and so does the resume block's <c>"kind": "diagram"</c>. The order is the menu's order and the
 /// digit of the Ctrl+1 to Ctrl+5 shortcut, and it ranks how much attention a comment asks for -
-/// not severity, since Needs reply is a request rather than a grade. docs/ReviewCommentTypes-Plan.md
-/// has the design.
+/// not severity, since Needs reply is a request rather than a grade.
 /// </summary>
 public enum ReviewCommentType
 {

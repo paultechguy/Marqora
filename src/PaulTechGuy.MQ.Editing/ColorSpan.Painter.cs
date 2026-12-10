@@ -6,7 +6,7 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Editing;
 
 /// <summary>
-/// The format painter's two halves (docs/TextColor-Plan.md, section 8): reading the colors at
+/// The format painter's two halves: reading the colors at
 /// the cursor, and painting a pair of them on. The painting is the color command with both
 /// kinds set at once; the reading uses the same lines, spans and group rule the command does,
 /// so what is copied from a phrase is what a recolor of that phrase would have changed.

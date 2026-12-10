@@ -9,7 +9,7 @@ using static PaulTechGuy.MQ.Editing.Tests.MarkedText;
 namespace PaulTechGuy.MQ.Editing.Tests;
 
 /// <summary>
-/// One span for the lines of one paragraph (docs/TextColor-Plan.md, section 9). Markdown reads a
+/// One span for the lines of one paragraph. Markdown reads a
 /// line break inside a paragraph as a space, and a span per line left that space uncolored: a
 /// background showed a white gap at every break. ¦ marks the caret, « and » a selection.
 /// </summary>

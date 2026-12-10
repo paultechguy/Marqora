@@ -16,7 +16,7 @@ namespace PaulTechGuy.MQ.Imaging;
 /// than", in the app and in marqora-cli alike.
 ///
 /// Moved out of the app's ClipboardImage, unchanged, so that a library and a console program can
-/// reach it (docs/CLI-Implementation-Plan.md, WP-M1-15). Windows Imaging needs the Windows SDK and
+/// reach it. Windows Imaging needs the Windows SDK and
 /// nothing of WinUI, so this project carries no Windows App SDK reference.
 /// </summary>
 public static class WicImaging

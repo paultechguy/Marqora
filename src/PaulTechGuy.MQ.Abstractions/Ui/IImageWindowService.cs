@@ -6,7 +6,7 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Abstractions.Ui;
 
 /// <summary>
-/// The windows pictures from the preview open in, one per picture (docs/ImagePopout-Plan.md).
+/// The windows pictures from the preview open in, one per picture.
 /// </summary>
 public interface IImageWindowService
 {

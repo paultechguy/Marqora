@@ -12,7 +12,7 @@ using PaulTechGuy.MQ.Editing;
 namespace PaulTechGuy.MQ.App.ViewModels;
 
 /// <summary>
-/// Bookmarks (docs/Bookmarks-Plan.md, WP-4): the commands, putting a document's bookmarks back as
+/// Bookmarks: the commands, putting a document's bookmarks back as
 /// its tab is made, and what the source pane reports.
 ///
 /// The source pane knows where a bookmark is now, because it moves them with the text; the store

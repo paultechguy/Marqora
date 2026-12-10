@@ -49,7 +49,7 @@ internal sealed record BookmarkMarkRow(string Key, Bookmark Mark, bool IsMissing
 }
 
 /// <summary>
-/// Every bookmark, in every file, in one list (docs/Bookmarks-Plan.md, WP-6).
+/// Every bookmark, in every file, in one list.
 ///
 /// Files are listed in the order each got its first bookmark, and each file's bookmarks from the
 /// top down: the order Next and Previous Bookmark in All Files move in, so the keys go where the

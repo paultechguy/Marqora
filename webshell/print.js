@@ -6,8 +6,8 @@
   that way), the page setup and a title. This lays the document out into pages with Paged.js
   and answers 'rendered' with what it measured, or 'failed' with why.
 
-  Every PDF and printout Marqora makes comes through here (docs/Export-Alignment-Plan.md, D2
-  and §6): the document's, the cheatsheet's and a diagram pop-out's. The furniture - cover
+  Every PDF and printout Marqora makes comes through here:
+  the document's, the cheatsheet's and a diagram pop-out's. The furniture - cover
   page, contents with page numbers, running header and page number - is the shared export
   layout Word reads too, which the host sends; footnotes go to the foot of the page they are
   called on, numbered as the document numbers them.
@@ -161,7 +161,7 @@
   /*
     The cover page, from the host's cover fields: the title, then whatever of subtitle, date,
     version and author the front matter gave. An unfilled line is left out, which is where
-    this departs from Word's template (docs/Export-Alignment-Plan.md, §6.4: Word follows).
+    this departs from Word's template.
   */
   function buildCover(cover) {
     var section = document.createElement('section');
@@ -605,7 +605,7 @@
 
   /*
     The paper spec, as the laid-out pages actually draw it: one element of each kind, measured
-    with getComputedStyle (docs/Export-Alignment-Plan.md, §8, the third check). The host holds
+    with getComputedStyle. The host holds
     each against PaperSpec and logs what drifted - a rule in app.css that outranks the spec's
     custom property, or a property Paged.js rewrote, shows here and nowhere else.
 

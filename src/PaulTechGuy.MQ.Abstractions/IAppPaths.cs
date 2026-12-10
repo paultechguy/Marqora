@@ -36,7 +36,7 @@ public interface IAppPaths
     string DocumentPinsFilePath { get; }
 
     /// <summary>
-    /// The bookmarked lines of every file (docs/Bookmarks-Plan.md, D1).
+    /// The bookmarked lines of every file.
     ///
     /// Its own file beside the pins rather than a key in the settings: bookmarks move as lines are
     /// typed above them, and the settings are rewritten whole. Like the pins it belongs to the

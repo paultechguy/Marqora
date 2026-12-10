@@ -638,7 +638,7 @@ Three decisions worth keeping:
 3. **Print and PDF are a view of their own, laid out by Paged.js, fed the print markup.** This
    reverses an earlier decision - that print is the live page, not the HTML export printed in
    a hidden view - and keeps every reason that one was made, because what the hidden view is
-   given is not the HTML export (docs/Export-Alignment-Plan.md, §6.1):
+   given is not the HTML export:
    - It is fed `requestPrintHtml`: the preview's own markup through `outputMarkup`, with the
      light drawings, laid-out math and the "not shown" chips. The export's restored remote
      pictures never reach it, and `print.html` carries the shell's content policy verbatim, so
@@ -791,7 +791,6 @@ can be half off the edge of the row.
 
 Text and background color are the one place a document *does* carry color: the author writes
 it, as `<span class="mq-red">`, `<span class="mq-bg-yellow">`, or both classes on one span.
-`docs/TextColor-Plan.md` has the decisions, D1 to D8, and the numbers behind them.
 
 **They are theme slots, but shared ones.** The sixteen colors, nine text and seven background,
 are slots in `ThemeSlots.cs` marked `Shared`. Their values live once, in
@@ -1258,8 +1257,7 @@ the rest, in a data folder of its own under `%TEMP%\Marqora-cli` named for the p
 start time, swept when a run that was killed left one behind. The PDF engine prints in that same
 browser rather than starting a second. The host counts any request its page makes outside
 `marqora.assets` and `marqora.document`; the shell's content policy is what keeps that count at
-zero, as it keeps the preview offline. The whole design, the spike that proved it and the
-records of every comparison are in `docs/CLI-Implementation-Plan.md`.
+zero, as it keeps the preview offline.
 
 ---
 
@@ -1501,8 +1499,8 @@ main window permanently dead with no way back but killing the process.
 ## Image windows
 
 A picture in the preview opens in a window of its own on a double-click, or from **Open Image**
-and **Open Image Maximized** on the preview's right-click menu. The decisions and their reasons
-are in `docs/ImagePopout-Plan.md`; this is how the pieces fit.
+and **Open Image Maximized** on the preview's right-click menu. This is how the pieces
+fit.
 
 **Not a secondary window.** `ImageWindow`, like `DiagramWindow`, derives from `Window` and not
 from `PaletteWindow`. A pop-out is something the reader arranges, perhaps on a second monitor and

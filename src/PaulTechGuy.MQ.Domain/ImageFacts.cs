@@ -7,8 +7,8 @@ using System.Globalization;
 namespace PaulTechGuy.MQ.Domain;
 
 /// <summary>
-/// What a picture's bytes say about it, for an image window's title and info panel
-/// (docs/ImagePopout-Plan.md, section 4.5). Every member is null when the file does not record
+/// What a picture's bytes say about it, for an image window's title and info panel.
+/// Every member is null when the file does not record
 /// it, and that is the point: nothing here is a default dressed up as a fact.
 /// </summary>
 /// <param name="Format">PNG, JPEG, GIF, BMP, WebP, AVIF or SVG; null for bytes that are none of these.</param>

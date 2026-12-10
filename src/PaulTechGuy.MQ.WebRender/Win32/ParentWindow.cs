@@ -7,7 +7,7 @@ namespace PaulTechGuy.MQ.WebRender.Win32;
 
 /// <summary>
 /// The kinds of window a headless WebView2 can be given to belong to. The spike tries each and
-/// records which one lays out (docs/CLI-Implementation-Plan.md, §9.1): Chromium stops producing
+/// records which one lays out: Chromium stops producing
 /// animation frames for a page it believes is hidden, and Paged.js steps its layout on them.
 /// </summary>
 public enum ParentWindowKind

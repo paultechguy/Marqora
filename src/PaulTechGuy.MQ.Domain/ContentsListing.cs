@@ -6,7 +6,7 @@ namespace PaulTechGuy.MQ.Domain;
 /// <summary>
 /// What an exported document's contents listing says and which headings it lists - one rule
 /// for Word's contents field and the PDF's contents page, so the two cannot list different
-/// headings under different titles (docs/Export-Alignment-Plan.md, §6.3).
+/// headings under different titles.
 /// </summary>
 public static class ContentsListing
 {

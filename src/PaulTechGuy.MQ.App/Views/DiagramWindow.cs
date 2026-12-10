@@ -695,8 +695,8 @@ public sealed partial class DiagramWindow : Window
                 return;
             }
 
-            // Through the paged engine, as a document's PDF is (docs/Export-Alignment-Plan.md,
-            // §6.6), the light drawing held to one page. No cover, contents or header: a
+            // Through the paged engine, as a document's PDF is,
+            // the light drawing held to one page. No cover, contents or header: a
             // diagram on its own page is the whole of it.
             await PagedJobs.ExportPdfAsync(
                 WinRT.Interop.WindowNative.GetWindowHandle(this),

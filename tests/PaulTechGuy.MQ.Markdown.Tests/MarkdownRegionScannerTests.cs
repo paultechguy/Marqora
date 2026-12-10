@@ -139,7 +139,7 @@ public sealed class MarkdownRegionScannerTests
 
     // --------------------------------------------------------- math and HTML blocks
 
-    // The color command asks for these as well (docs/TextColor-Plan.md, D6). Every case has
+    // The color command asks for these as well. Every case has
     // its partner with the flag off, which is what the four older callers still see.
 
     [Fact]

@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Domain;
 
 /// <summary>
-/// What bookmarks are filed under (docs/Bookmarks-Plan.md, D2): a file's normalized path, or for a
+/// What bookmarks are filed under: a file's normalized path, or for a
 /// document with no file yet, its id. An untitled document's bookmarks live only as long as its
 /// tab and are never written to disk; Save As files them under the new path (D12).
 /// </summary>

@@ -10,7 +10,7 @@ namespace PaulTechGuy.MQ.Themes.Tests;
 
 /// <summary>
 /// The shared document colors: the text and background colors an author picks, one file for
-/// every theme (docs/TextColor-Plan.md, D1 and D3).
+/// every theme.
 ///
 /// The slot rules in ShippedThemeTests already hold each text color to the page and body text
 /// to each background, because the shared slots carry contrast rules like any other. What is

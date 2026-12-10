@@ -5,8 +5,7 @@
 .DESCRIPTION
     Two exports of the same document never compare equal as bytes: a PDF carries the moment it
     was made. Compared as pictures they can, so each page of both is rendered to a PNG by
-    ConvertTo-PdfPages.ps1, and the pairs are compared pixel by pixel
-    (docs/CLI-Implementation-Plan.md, WP-M2-01).
+    ConvertTo-PdfPages.ps1, and the pairs are compared pixel by pixel.
 
     A pixel differs when any of its color channels differs by more than -ChannelTolerance out of
     255. A page differs when more than -PixelTolerance of its pixels do. The defaults are small:

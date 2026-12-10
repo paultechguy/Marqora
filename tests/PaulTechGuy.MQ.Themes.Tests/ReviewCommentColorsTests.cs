@@ -9,7 +9,7 @@ namespace PaulTechGuy.MQ.Themes.Tests;
 
 /// <summary>
 /// The review comment types' colors, held to WCAG contrast on every surface one is drawn on, in
-/// both modes (docs/ReviewCommentTypes-Plan.md, D3).
+/// both modes.
 ///
 /// Here rather than beside the types in the Domain tests because the contrast arithmetic is the
 /// themes', and one formula judges every color in the app.
@@ -132,7 +132,7 @@ public sealed class ReviewCommentColorsTests
 
     /// <summary>
     /// Info is the gray: the one type that asks nothing stays out of the way of the four that do,
-    /// and is not the comments' teal (docs/ReviewCommentTypes-Plan.md, Q2).
+    /// and is not the comments' teal.
     /// </summary>
     [Fact]
     public void Info_is_neutral_and_not_the_teal()

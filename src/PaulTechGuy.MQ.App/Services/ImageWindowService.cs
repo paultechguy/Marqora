@@ -14,7 +14,7 @@ namespace PaulTechGuy.MQ.App.Services;
 /// <summary>
 /// Owns the windows pictures from the preview open in, and the rule about a second
 /// double-click: the same picture - the same file, or the same bytes - raises the window
-/// already showing it (docs/ImagePopout-Plan.md, D4).
+/// already showing it.
 /// </summary>
 public sealed class ImageWindowService(
     WindowContext window,

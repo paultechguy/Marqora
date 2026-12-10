@@ -25,8 +25,8 @@ public sealed record RenderedDocument(string Html);
 
 /// <summary>
 /// What an export asks of a renderer, carved out of <see cref="IPreviewHost"/> so that the app
-/// and marqora-cli export through the same calls (CLI-ARC-04, docs/CLI-Implementation-Plan.md
-/// F20). Two implementations:
+/// and marqora-cli export through the same calls.
+/// Two implementations:
 ///
 /// <list type="bullet">
 ///   <item>

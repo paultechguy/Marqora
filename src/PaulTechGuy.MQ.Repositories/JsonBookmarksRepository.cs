@@ -9,7 +9,7 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Repositories;
 
 /// <summary>
-/// Stores the bookmarks as JSON in the per-user data directory (docs/Bookmarks-Plan.md, D1, D3).
+/// Stores the bookmarks as JSON in the per-user data directory.
 ///
 /// A file that will not read is moved aside to <c>bookmarks.json.corrupt</c> by the store before
 /// anything is written over it, so a damaged file is never quietly replaced by an empty set.

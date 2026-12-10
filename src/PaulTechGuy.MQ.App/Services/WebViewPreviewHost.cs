@@ -1894,7 +1894,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 }
                 break;
 
-            // Bookmarks (docs/Bookmarks-Plan.md, WP-3). See the bookmarks section of app.js.
+            // Bookmarks. See the bookmarks section of app.js.
             case "bookmarksChanged":
                 if (Guid.TryParse(ReadString(payload, "documentId"), out Guid bookmarkedDocument))
                 {

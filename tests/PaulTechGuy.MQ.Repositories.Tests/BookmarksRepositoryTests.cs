@@ -9,7 +9,7 @@ using Xunit;
 
 namespace PaulTechGuy.MQ.Repositories.Tests;
 
-/// <summary>The bookmarks file (docs/Bookmarks-Plan.md, D1, D3 and WP-2).</summary>
+/// <summary>The bookmarks file.</summary>
 public sealed class BookmarksRepositoryTests : IDisposable
 {
     private readonly string _root = Path.Combine(

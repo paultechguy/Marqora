@@ -5,8 +5,8 @@
     differs.
 
 .DESCRIPTION
-    The baseline is what Marqora 1.0.13 exported before the CLI work changed the app
-    (docs/CLI-Implementation-Plan.md, WP-M0-05). Each move in M2 is proved by exporting the same
+    The baseline is what Marqora 1.0.13 exported before the CLI work changed the app.
+    Each move in M2 is proved by exporting the same
     set again and finding no difference (WP-M2-01, CLI-ARC-06).
 
     "No difference" has to allow for what changes on every export by design, and nothing else:

@@ -941,6 +941,23 @@ function Test-GateNetworkClaim {
     Write-Done
 }
 
+function Test-GateNoPlans {
+    param([Parameter(Mandatory)][string] $ScriptPath)
+
+    Write-Check 'no plans'
+
+    $output = & pwsh -NoProfile -File $ScriptPath -Check 2>&1
+    $code = $LASTEXITCODE
+
+    if ($code -ne 0) {
+        Write-Failed
+        Write-CapturedOutput $output
+        throw 'A plan, or a pointer to one, is in the tree. Run: pwsh .\build\Test-NoPlans.ps1'
+    }
+
+    Write-Done
+}
+
 # Runs after the test gate, whose `dotnet test` has already compiled everything with warnings
 # left as warnings. An incremental build here would recompile nothing and so see no warning;
 # --no-incremental makes every project compile again under -warnaserror.

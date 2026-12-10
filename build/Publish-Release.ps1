@@ -101,6 +101,7 @@ $cliProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.Cli\PaulTechGuy.MQ.Cli.csp
 $buildProps = Join-Path $repoRoot 'Directory.Build.props'
 $headerScript = Join-Path $PSScriptRoot 'Add-FileHeaders.ps1'
 $claimScript = Join-Path $PSScriptRoot 'Test-NetworkClaim.ps1'
+$plansScript = Join-Path $PSScriptRoot 'Test-NoPlans.ps1'
 $releaseScript = Join-Path $PSScriptRoot 'New-Release.ps1'
 $notesTemplate = Join-Path $PSScriptRoot 'release-notes-template.md'
 $footerTemplate = Join-Path $PSScriptRoot 'release-footer-template.md'
@@ -257,6 +258,7 @@ try {
     Test-GateTests -Solution $solution -Configuration $configuration -Stream:$ShowBuildOutput
     Test-GateHeaders -ScriptPath $headerScript
     Test-GateNetworkClaim -ScriptPath $claimScript
+    Test-GateNoPlans -ScriptPath $plansScript
     Test-GateBuild -Solution $solution -Executables @($appProject, $cliProject) -Configuration $configuration -Stream:$ShowBuildOutput
 
     Write-Host ''

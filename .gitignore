@@ -38,6 +38,9 @@ desktop.ini
 CLAUDE.md
 .claude/
 
+# Local working notes (kept on disk, not published)
+/plans/
+
 # The CLI export baseline: exports made from the app, kept out of git and proved unchanged by the
 # committed MANIFEST.sha256 (tests/baselines/cli/README.md).
 tests/baselines/cli/*

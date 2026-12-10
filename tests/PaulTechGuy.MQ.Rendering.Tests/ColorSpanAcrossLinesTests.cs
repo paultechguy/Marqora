@@ -9,7 +9,7 @@ namespace PaulTechGuy.MQ.Rendering.Tests;
 
 /// <summary>
 /// A palette span that opens on one line of a paragraph and closes on a later one renders as
-/// one element, the line breaks inside it (docs/TextColor-Plan.md, section 9, WP-P1). The color
+/// one element, the line breaks inside it. The color
 /// command writes one span per paragraph on the strength of these: a case that fails here is a
 /// container the command must not run a span across.
 /// </summary>

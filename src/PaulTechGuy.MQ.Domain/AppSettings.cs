@@ -449,7 +449,7 @@ public sealed record AppSettings
 
     /// <summary>
     /// The text color the toolbar's Text Color button and Ctrl+Shift+J apply: the last one
-    /// picked. Red until one is (docs/TextColor-Plan.md, D5). Never stored in a document.
+    /// picked. Red until one is. Never stored in a document.
     /// </summary>
     public string LastTextColor { get; set; } = DefaultTextColor;
 
@@ -695,8 +695,8 @@ public sealed record AppSettings
     public bool ShowSplashScreen { get; set; } = true;
 
     /// <summary>
-    /// Keep bookmarks between sessions, in Marqora's own bookmarks file (docs/Bookmarks-Plan.md,
-    /// D10). Bookmarks are never written into a document either way.
+    /// Keep bookmarks between sessions, in Marqora's own bookmarks file.
+    /// Bookmarks are never written into a document either way.
     ///
     /// On by default: a bookmark that vanished at the next launch would look like a bug. Turned
     /// off, the file is deleted and nothing more is written; the bookmarks of this session stay

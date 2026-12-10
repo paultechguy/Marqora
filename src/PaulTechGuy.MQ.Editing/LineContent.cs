@@ -25,7 +25,7 @@ internal sealed record LineContent(IReadOnlyList<Stretch> Parts, bool IsTableRow
 }
 
 /// <summary>
-/// Reads where the text of a line is, for the color command (docs/TextColor-Plan.md, D6).
+/// Reads where the text of a line is, for the color command.
 ///
 /// A span must never take in a line's prefix. <c>&lt;span&gt;- item&lt;/span&gt;</c> is not a list
 /// item any more, and <c>&lt;span&gt;# Title&lt;/span&gt;</c> is not a heading. So every prefix a line

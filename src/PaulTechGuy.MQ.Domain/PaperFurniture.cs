@@ -13,7 +13,7 @@ public sealed record PaperContents(string Title, int First, int Last);
 /// What surrounds a document on paper: a cover, a contents page, a running header and page
 /// number. Resolved for one document - the cover's lines read from its front matter, the
 /// contents' range from its own heading numbering - so the print side has nothing left to
-/// decide (docs/Export-Alignment-Plan.md, §6.3 and §6.4).
+/// decide.
 /// </summary>
 public sealed record PaperFurniture(PaperCover? Cover, PaperContents? Contents, bool HeaderAndFooter)
 {
@@ -24,7 +24,7 @@ public sealed record PaperFurniture(PaperCover? Cover, PaperContents? Contents, 
 /// <summary>Which engine wrote a PDF or a printout.</summary>
 public enum PrintEngine
 {
-    /// <summary>Paged.js laying the document out in a view of its own (docs/Export-Alignment-Plan.md, D2).</summary>
+    /// <summary>Paged.js laying the document out in a view of its own.</summary>
     Paged,
 
     /// <summary>The live preview printed as it stands - the engine before the paged one.</summary>

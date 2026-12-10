@@ -22,7 +22,7 @@ namespace PaulTechGuy.MQ.App.Views;
 /// menu and Copy Image are the same for a drawing as for a photo, and the web view never takes
 /// the pointer or the keys.
 ///
-/// Fenced from the network three times over (docs/ImagePopout-Plan.md, section 10):
+/// Fenced from the network three times over:
 /// <list type="number">
 ///   <item>The drawing has already had every outside reference taken out
 ///   (<see cref="Domain.SvgExternalReferences"/>).</item>

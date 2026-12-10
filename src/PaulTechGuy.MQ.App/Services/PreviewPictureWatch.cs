@@ -7,7 +7,7 @@ namespace PaulTechGuy.MQ.App.Services;
 
 /// <summary>
 /// Watches the picture files the preview has shown, so a picture saved in another program
-/// shows there too (docs/ImagePopout-Plan.md, section 10).
+/// shows there too.
 ///
 /// A file is added the first time the preview fetches it, which is the only list that is
 /// exactly right: what the preview shows, wherever the document points. One watcher per

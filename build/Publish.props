@@ -4,7 +4,7 @@
     How Marqora's two executables publish: Marqora.exe and marqora-cli.exe, imported by both
     project files. One copy, because New-Release.ps1 publishes them into the same app\ folder
     and fails if any file they share differs - and the libraries they share come out as the same
-    bytes only when both are compiled the same way (docs/CLI-Implementation-Plan.md, F19).
+    bytes only when both are compiled the same way.
     Moved here from the app's project file.
   -->
 

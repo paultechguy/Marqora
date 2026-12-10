@@ -10,7 +10,7 @@ namespace PaulTechGuy.MQ.App.Views;
 /// <summary>
 /// The caption and the page behind it, for any window that is not the main one: the palette
 /// windows through <see cref="PaletteWindow"/>, and the image window, which is not a palette
-/// but shows its own background just the same (docs/ImagePopout-Plan.md, D2).
+/// but shows its own background just the same.
 ///
 /// One copy, because both traps it holds cost a long session to find: a code lookup of the
 /// page brush follows Windows' theme rather than Marqora's, and a caption's mode is decided by

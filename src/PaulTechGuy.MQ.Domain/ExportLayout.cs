@@ -7,8 +7,8 @@ namespace PaulTechGuy.MQ.Domain;
 /// What surrounds a document on paper, whichever export writes it: a cover page, a contents
 /// page, and a running header with page numbers.
 ///
-/// One record for Word and the PDF, and one saved copy of it (docs/Export-Alignment-Plan.md,
-/// D3). These lived on <see cref="DocxExportSetup"/> while only Word could draw them; now that
+/// One record for Word and the PDF, and one saved copy of it.
+/// These lived on <see cref="DocxExportSetup"/> while only Word could draw them; now that
 /// the paged engine draws them too, two copies would let the same document come out with a
 /// cover one way and without it the other. Both export dialogs show these three boxes, and
 /// ticking one in either changes both.

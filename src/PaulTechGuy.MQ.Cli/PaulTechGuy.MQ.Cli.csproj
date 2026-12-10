@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    marqora-cli.exe: Marqora's document commands without a window (docs/CLI.md, once written;
-    docs/CLI-Implementation-Plan.md until then).
+    marqora-cli.exe: Marqora's document commands without a window (docs/CLI.md).
 
     A console executable. It never references the app, and the app never references it; both
     call the same libraries. The same target framework as WebRender, with WebView2's WinRT

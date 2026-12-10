@@ -6,7 +6,7 @@ using Xunit;
 
 namespace PaulTechGuy.MQ.Domain.Tests;
 
-/// <summary>The order of the Bookmarks window and of moving between files (docs/Bookmarks-Plan.md, D6 and D8).</summary>
+/// <summary>The order of the Bookmarks window and of moving between files.</summary>
 public class BookmarkOrderTests
 {
     private static BookmarkFile File(string key, long sequence, params int[] lines) =>

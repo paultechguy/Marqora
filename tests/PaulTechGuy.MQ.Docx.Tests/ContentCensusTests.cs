@@ -19,7 +19,7 @@ using WordTable = DocumentFormat.OpenXml.Wordprocessing.Table;
 namespace PaulTechGuy.MQ.Docx.Tests;
 
 /// <summary>
-/// The content census (docs/Export-Alignment-Plan.md, §9): nothing the document holds goes
+/// The content census: nothing the document holds goes
 /// missing from the Word export without the report saying so.
 ///
 /// The fixture is counted twice - its footnotes, tables, list items, equations and diagrams

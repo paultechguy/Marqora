@@ -96,7 +96,7 @@ public static class DocumentPathKeys
 
     /// <summary>
     /// <see cref="HasBeenDeleted"/> with the two kinds of missing told apart, for the Bookmarks
-    /// window (docs/Bookmarks-Plan.md, D11). Anything unclear reads as not reachable, never as gone.
+    /// window. Anything unclear reads as not reachable, never as gone.
     ///
     /// Asking a share that is not there can take seconds, so this is never called on the UI
     /// thread. <paramref name="volumeAnswers"/> lets a caller answer the slow half from a cache.

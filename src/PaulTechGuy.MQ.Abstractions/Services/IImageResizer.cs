@@ -8,8 +8,7 @@ namespace PaulTechGuy.MQ.Abstractions.Services;
 ///
 /// A contract rather than a call because the only implementation uses Windows Imaging, which a
 /// net10.0 library cannot reach: the Folio's shrinking lives in such a library so that the app and
-/// marqora-cli share it, and the Windows half is handed to it (docs/CLI-Implementation-Plan.md,
-/// WP-M1-15, F7).
+/// marqora-cli share it, and the Windows half is handed to it.
 /// </summary>
 public interface IImageResizer
 {

@@ -20,8 +20,7 @@ namespace PaulTechGuy.MQ.WebRender;
 /// A preview with one tab and no screen: it loads the same shell.html, is told the same color
 /// themes and paper spec on ready, and opens a document with the same openTab and activateTab
 /// the live preview gets. What it hands back is therefore what the app would export for the same
-/// document, by construction rather than by two renders kept in step
-/// (docs/CLI-Implementation-Plan.md, F4).
+/// document, by construction rather than by two renders kept in step.
 ///
 /// <see cref="RenderAsync"/> opens a document as the one tab and leaves it open, so the diagrams,
 /// equations and PDF asked for afterwards are that document's. The next render replaces it.

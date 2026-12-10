@@ -31,7 +31,7 @@ $packages = @(
     @{ Name = 'mermaid';                  Version = '11.17.0'; Target = 'mermaid' }
     @{ Name = 'katex';                    Version = '0.18.4';  Target = 'katex' }
     @{ Name = '@highlightjs/cdn-assets';  Version = '11.12.0'; Target = 'highlight' }
-    # The paged-media layout for PDF and print (docs/Export-Alignment-Plan.md, D2). 0.4.3 is
+    # The paged-media layout for PDF and print. 0.4.3 is
     # npm's latest; 0.5 is a beta with an open performance regression.
     @{ Name = 'pagedjs';                  Version = '0.4.3';   Target = 'pagedjs' }
 )

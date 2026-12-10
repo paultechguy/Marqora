@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     The baseline is a set of exports made from the app before the CLI work changed any of its
-    code (docs/CLI-Implementation-Plan.md, WP-M0-05). Its whole value is that it has not moved
+    code. Its whole value is that it has not moved
     since, so it is recorded once as a manifest of SHA-256 hashes and checked against that
     manifest whenever it is used.
 

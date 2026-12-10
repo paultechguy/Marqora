@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Domain;
 
 /// <summary>
-/// The one order bookmarks are listed and visited in (docs/Bookmarks-Plan.md, D8): files by when
+/// The one order bookmarks are listed and visited in: files by when
 /// they got their first bookmark, and each file's bookmarks from the top down. The Bookmarks
 /// window lists in this order and Next and Previous Bookmark in All Files move in it, so the keys
 /// always go where the window says they will.

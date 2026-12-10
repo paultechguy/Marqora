@@ -91,8 +91,8 @@ internal static class DocxFurniture
     /// Off by default. It puts content into the document that the markdown did not contain,
     /// and only the author knows whether what they have written is a report or a note.
     ///
-    /// A line the front matter did not answer is left out, as on the PDF's cover
-    /// (docs/Export-Alignment-Plan.md, P4). It was a template once - every line present, the
+    /// A line the front matter did not answer is left out, as on the PDF's cover.
+    /// It was a template once - every line present, the
     /// unanswered ones written as the word itself in gray, so the author would learn there was
     /// somewhere to put a version number. But the two exports now draw one cover, and a gray
     /// "Author" is the one thing on it that reaches paper looking like a mistake: whoever is

@@ -691,7 +691,7 @@
                                         KeyboardAcceleratorTextOverride="Ctrl+G" />
 
                         <!--
-                            Bookmarks (docs/Bookmarks-Plan.md, WP-5), beside Go to Line because
+                            Bookmarks, beside Go to Line because
                             both take you to a place in the document. Nothing here writes: a
                             bookmark is kept by Marqora, not in the text, so none of these is
                             grayed on a read-only document. Toggle is grayed in Preview view
@@ -1548,7 +1548,7 @@
                     </Button>
 
                     <!--
-                        Bookmarks (docs/Bookmarks-Plan.md, D7), with the other ways of moving
+                        Bookmarks, with the other ways of moving
                         through a document. The main part toggles a bookmark on the caret's line
                         and is grayed in Preview view (D16); the arrow lists what Edit > Bookmarks
                         does. One button rather than several, until the toolbar can show and hide
@@ -1913,7 +1913,7 @@
                     </ToggleButton>
 
                     <!--
-                        Text and background color (docs/TextColor-Plan.md, D7). The main part
+                        Text and background color. The main part
                         applies the last color picked, which the stripe under the glyph shows;
                         the arrow opens the swatches, built in MainWindow.TextColors.cs from the
                         catalog so no color is written here.
@@ -1949,7 +1949,7 @@
                     </SplitButton>
 
                     <!--
-                        The format painter (docs/TextColor-Plan.md, 8.3): a click copies the colors
+                        The format painter: a click copies the colors
                         at the caret and paints them once where the mouse next selects or clicks; a
                         double-click keeps painting until Escape. Checked while armed. The
                         double-click is wired in MainWindow.TextColors.cs.

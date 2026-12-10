@@ -44,7 +44,7 @@ public static class PaperFurnitureFor
 
     /// <summary>
     /// The shared <see cref="ExportLayout"/> resolved against one document, so a PDF and a .docx
-    /// of it carry the same furniture (docs/Export-Alignment-Plan.md, §6.4).
+    /// of it carry the same furniture.
     ///
     /// The cover reads the same front matter and the same date rule as Word's cover; the
     /// contents lists the same heading levels, from this document's own numbering.

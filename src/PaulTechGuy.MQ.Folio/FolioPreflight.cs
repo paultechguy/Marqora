@@ -21,7 +21,7 @@ public sealed record FolioAdvice(FolioAdviceLevel Level, string Title, string Me
 /// page is the wrong shape for it.
 ///
 /// Moved out of the app's FolioWindow so that the window and marqora-cli's "folio --dry-run" read
-/// the same figures and give the same advice (docs/CLI-Implementation-Plan.md, WP-M1-16, F10), and
+/// the same figures and give the same advice, and
 /// so the CLI refuses an over-large single page at the size the app warns at (CLI-FO-02).
 /// </summary>
 public static class FolioPreflight

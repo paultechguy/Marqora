@@ -37,7 +37,7 @@ public sealed record PaperElement(
 
 /// <summary>
 /// How a document is set on paper, stated once, for both exports
-/// (docs/Export-Alignment-Plan.md, D1 and §8; the human-readable table is docs/Paper-Design.md,
+/// (the human-readable table is docs/Paper-Design.md,
 /// generated from this).
 ///
 /// Colors already work this way - one theme file, the stylesheet declares none, Word reads the

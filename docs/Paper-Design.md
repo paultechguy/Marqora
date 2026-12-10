@@ -34,8 +34,8 @@ Colors are not here. They are the color theme's, by the rules in `docs/ColorThem
 
 Segoe UI and Cascadia Mono, not Aptos. Aptos is an Office cloud font, installed where WebView2
 cannot see it, so a spec naming it gave Word Aptos and the PDF Segoe UI. Every face below is
-visible to both engines on every supported Windows; the paged print engine's spike measured it
-(`docs/Export-Alignment-Plan.md`, §4, S4). Display is a separate family in Word ("Segoe UI
+visible to both engines on every supported Windows; the paged print engine's spike measured it.
+Display is a separate family in Word ("Segoe UI
 Semibold") because Word's weight is only bold or not; CSS reaches the same face as weight 600.
 
 ## The values

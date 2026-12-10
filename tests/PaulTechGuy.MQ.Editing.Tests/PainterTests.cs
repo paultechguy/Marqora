@@ -9,7 +9,7 @@ using static PaulTechGuy.MQ.Editing.Tests.MarkedText;
 namespace PaulTechGuy.MQ.Editing.Tests;
 
 /// <summary>
-/// The format painter's editing side (docs/TextColor-Plan.md, section 8, FP-1): what a copy
+/// The format painter's editing side: what a copy
 /// reads (P3) and what a paste writes (P2). The paste is the color command with both kinds set,
 /// so ColorTests already covers the runs, the group rule and the refusals; these pin what is
 /// new. ¦ is the caret, « and » the ends of a selection.

@@ -689,7 +689,7 @@ public sealed partial class MainWindow : Window
         Add(VirtualKey.R, ctrlShift, () => RunReview(ViewModel.ToggleReviewCommand));
         Add(VirtualKey.M, ctrlShift, () => RunReview(ViewModel.AddCommentCommand));
 
-        // Bookmarks (docs/Bookmarks-Plan.md, D9), for when the chrome holds the keyboard; the
+        // Bookmarks, for when the chrome holds the keyboard; the
         // webshell answers the same keys while it does. All of them stand down in a text box.
         //
         // F2 is also Rename in the folder tree, so it is added with AddWhen: with the tree or the
@@ -779,7 +779,7 @@ public sealed partial class MainWindow : Window
         }
 
         // The format painter stands down in a text box as the color keys do, so neither fires
-        // from the outline's filter (docs/TextColor-Plan.md, P5).
+        // from the outline's filter.
         void RunPainter(System.Windows.Input.ICommand command)
         {
             if (IsTextInputFocused())

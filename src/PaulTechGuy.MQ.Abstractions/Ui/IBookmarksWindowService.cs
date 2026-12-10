@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Abstractions.Ui;
 
 /// <summary>
-/// Owns the one Bookmarks window (docs/Bookmarks-Plan.md, WP-6).
+/// Owns the one Bookmarks window.
 ///
 /// Built on first use and kept afterwards, as Find All is: dismissing it hides it, so calling it
 /// up again is instant and the filter and the scroll position are still there.

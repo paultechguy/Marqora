@@ -50,7 +50,7 @@
 
   <!--
     marqora-cli. System.CommandLine is held to 2.0.x (CLI-CMD-01): its nested verbs are why it was
-    chosen (docs/CLI-Feasibility.md, 4.4), and a major version moves the command surface. Globbing
+    chosen, and a major version moves the command surface. Globbing
     expands patterns the CLI's own way, because Windows shells do not (CLI-IN-01); its version
     follows the other Microsoft.Extensions packages.
   -->

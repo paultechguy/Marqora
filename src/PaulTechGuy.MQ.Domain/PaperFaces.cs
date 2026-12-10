@@ -31,7 +31,7 @@ public sealed record PaperFace(PaperFaceRole Role, string? WordFamily, string Cs
 
 /// <summary>
 /// The faces on paper, and the only place they are named
-/// (docs/Export-Alignment-Plan.md, §8, Faces; docs/Paper-Design.md).
+/// (docs/Paper-Design.md).
 ///
 /// Changing a face is a one-row edit here: Word's theme fonts and code font, the print
 /// stylesheet, the paged print page and every printout follow it. A test fails if a font name

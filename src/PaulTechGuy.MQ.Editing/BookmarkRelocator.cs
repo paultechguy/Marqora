@@ -7,7 +7,7 @@ namespace PaulTechGuy.MQ.Editing;
 
 /// <summary>
 /// Puts bookmarks back on their lines after the text under them changed in a way the source pane
-/// could not follow (docs/Bookmarks-Plan.md, D4).
+/// could not follow.
 ///
 /// <see cref="Map"/> is for a replacement of the whole document - Format, Replace All, a reload,
 /// heading numbers - where both texts are known. <see cref="Find"/> is for a file opened again,

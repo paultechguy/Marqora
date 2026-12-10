@@ -13,7 +13,7 @@ namespace PaulTechGuy.MQ.App.ViewModels;
 
 /// <summary>
 /// Debug builds only: every diagram's light drawing saved as an SVG, for Word itself to be
-/// tried on (docs/Export-Alignment-Plan.md, §7.2). What is left of the week-one engine spike
+/// tried on. What is left of the week-one engine spike
 /// (§4): its PDF and print items went when Export to PDF and Print moved to the paged engine,
 /// and this one stays for phase 3's diagram work.
 /// </summary>
@@ -21,8 +21,8 @@ public sealed partial class MainViewModel
 {
     /// <summary>
     /// Spike S6: every diagram's light drawing, as the SVG Word would be given, written beside
-    /// a chosen index file - so Word itself can be asked which of them it draws
-    /// (docs/Export-Alignment-Plan.md, §7.2). Named by source line and diagram type; the index
+    /// a chosen index file - so Word itself can be asked which of them it draws.
+    /// Named by source line and diagram type; the index
     /// says which drawings carry their labels as HTML in foreignObject, which Word is expected
     /// not to draw.
     /// </summary>

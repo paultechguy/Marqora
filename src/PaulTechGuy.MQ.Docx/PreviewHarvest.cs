@@ -74,7 +74,7 @@ internal sealed partial class PreviewHarvest
     /// Whether Word draws this diagram's type correctly from its SVG, words and all, so it can
     /// go in as a vector with its PNG as the fallback.
     ///
-    /// The ten types spike S6 saw Word 365 draw right (docs/Export-Alignment-Plan.md §4, §7.2).
+    /// The ten types spike S6 saw Word 365 draw right.
     /// A type whose labels are HTML in a foreignObject - flowchart, class, state, ER, journey,
     /// block, kanban, mindmap - lost every word, and the timeline, treemap and git graph lost
     /// fills or text to mermaid's class-based styles; those keep the PNG. A type joins this

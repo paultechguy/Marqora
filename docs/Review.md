@@ -233,8 +233,7 @@ The page is light, like every export.
 
 ### Comment types
 
-> **Built 2026-12-08.** The decisions and the color measurements are in
-> `docs/ReviewCommentTypes-Plan.md`. The hand check is `docs/ReviewTypes-Checklist.md`.
+> **Built 2026-12-08.**
 
 Every comment has one of five fixed types: Info (the default), Suggestion, Needs reply,
 Important and Critical. `ReviewCommentTypes` in the Domain project is the one place each type's

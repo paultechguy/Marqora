@@ -12,7 +12,7 @@ namespace PaulTechGuy.MQ.Domain;
 /// browser fetches those as it opens the file, which is how a tracking pixel works. Marqora is
 /// offline by default, and its own image window draws an SVG through Windows rather than a
 /// browser; this makes sure that nothing it is handed could reach the network, whatever the
-/// renderer underneath would have done with it (docs/ImagePopout-Plan.md, R5).
+/// renderer underneath would have done with it.
 ///
 /// What is removed: an <c>href</c>, <c>xlink:href</c> or <c>src</c> naming anything other than
 /// a fragment in the same document or a <c>data:</c> address; any <c>url(...)</c> naming the

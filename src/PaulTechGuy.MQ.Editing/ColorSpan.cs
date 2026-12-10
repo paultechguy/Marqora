@@ -39,7 +39,7 @@ internal readonly record struct PaletteClasses(string? Text, string? Fill)
 
 /// <summary>
 /// A palette span on a line: a <c>&lt;span&gt;</c> whose only attribute is a <c>class</c> holding
-/// only shared color classes (docs/TextColor-Plan.md, D2). Any other span is the author's own.
+/// only shared color classes. Any other span is the author's own.
 /// </summary>
 internal readonly record struct PaletteSpan(int OpenStart, int OpenEnd, int CloseStart, int CloseEnd, PaletteClasses Classes)
 {
@@ -47,7 +47,7 @@ internal readonly record struct PaletteSpan(int OpenStart, int OpenEnd, int Clos
 }
 
 /// <summary>
-/// Text and background colors in the source: the color command (docs/TextColor-Plan.md, D6).
+/// Text and background colors in the source: the color command.
 ///
 /// The rule is to leave markdown that renders, every time. So a passage - the lines of one
 /// paragraph, or one line - is read into what a span may cover - the text after each line's
@@ -95,7 +95,7 @@ internal static partial class ColorSpan
     /// <summary>
     /// What an apply does to the colors of each character it covers: the one place the new
     /// colors are decided. The color command sets one kind and keeps the other; the format
-    /// painter sets both, replacing what was there (docs/TextColor-Plan.md, P2). Everything
+    /// painter sets both, replacing what was there. Everything
     /// downstream - the runs, the refusals, the group rule - is the same for both.
     /// </summary>
     private sealed record Recoloring(Func<PaletteClasses, PaletteClasses> To, string NothingToRemove)
@@ -322,7 +322,7 @@ internal static partial class ColorSpan
 
     /// <summary>
     /// A selection: in each passage it touches, the part inside the text is colored as one
-    /// stretch, across the passage's line breaks (docs/TextColor-Plan.md, section 9). A table
+    /// stretch, across the passage's line breaks. A table
     /// row has each cell colored on its own. A span cannot cross from one block into the next,
     /// so two paragraphs, two list items or a heading and its paragraph get a span each. Blank
     /// lines and lines with nothing to color are passed over.

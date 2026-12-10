@@ -9,7 +9,7 @@ using static PaulTechGuy.MQ.Editing.Tests.MarkedText;
 namespace PaulTechGuy.MQ.Editing.Tests;
 
 /// <summary>
-/// The color command (docs/TextColor-Plan.md, D6 and WP-4). Documents are written with their
+/// The color command. Documents are written with their
 /// caret or selection marked in place: ¦ is the caret, « and » the two ends of a selection.
 /// </summary>
 public class ColorTests

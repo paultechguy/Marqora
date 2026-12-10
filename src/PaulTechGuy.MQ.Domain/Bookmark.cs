@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Domain;
 
 /// <summary>
-/// One bookmarked line (docs/Bookmarks-Plan.md, D2).
+/// One bookmarked line.
 ///
 /// <paramref name="Id"/> is what the host and the source pane name a bookmark by. A line number
 /// is only where the bookmark was last reported, and typing moves it; navigation and the

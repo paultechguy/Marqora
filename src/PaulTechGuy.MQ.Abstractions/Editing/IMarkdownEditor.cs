@@ -46,7 +46,7 @@ public interface IMarkdownEditor
 
     /// <summary>
     /// The format painter's paste: gives the selection, or the caret's phrase or word, exactly
-    /// these colors, replacing both kinds (docs/TextColor-Plan.md, P2). Everything else is
+    /// these colors, replacing both kinds. Everything else is
     /// <see cref="ApplyColor"/>'s: the group rule, the splitting and merging, and every refusal.
     /// Colors with neither kind, or a name outside the palette, change nothing.
     /// </summary>

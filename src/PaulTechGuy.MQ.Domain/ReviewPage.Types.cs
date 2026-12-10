@@ -26,7 +26,7 @@ public sealed record ReviewSummaryEntry(int Number, ReviewCommentType Type, stri
 /// type's box no longer shows, through <c>:has()</c> - as the page's hover pairing already
 /// works - so it reads the same from an email attachment, in a locked-down browser, and in five
 /// years. A browser without <c>:has()</c> shows every comment and ignores the boxes; nothing is
-/// lost. docs/ReviewCommentTypes-Plan.md, D7 and D8, has the design.
+/// lost.
 /// </summary>
 public static partial class ReviewPage
 {

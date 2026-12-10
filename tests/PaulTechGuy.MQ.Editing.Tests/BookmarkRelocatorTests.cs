@@ -7,7 +7,7 @@ using Xunit;
 
 namespace PaulTechGuy.MQ.Editing.Tests;
 
-/// <summary>Putting bookmarks back on their lines (docs/Bookmarks-Plan.md, D4 and WP-1).</summary>
+/// <summary>Putting bookmarks back on their lines.</summary>
 public class BookmarkRelocatorTests
 {
     private static Bookmark Mark(string id, int line, string text, bool moved = false) => new(id, line, text, moved);

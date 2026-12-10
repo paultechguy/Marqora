@@ -9,8 +9,8 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.App.ViewModels;
 
 /// <summary>
-/// The format painter's button on the format bar, called the brush here (docs/TextColor-Plan.md,
-/// 8.3): the format painter for the mouse. A click copies the colors at the caret and arms the brush for one paint; a double-click
+/// The format painter's button on the format bar, called the brush here:
+/// the format painter for the mouse. A click copies the colors at the caret and arms the brush for one paint; a double-click
 /// keeps it armed until Escape. While armed, letting the mouse go over the source pane's text
 /// paints there, through Paste Format, so the brush can do nothing the keys cannot.
 ///

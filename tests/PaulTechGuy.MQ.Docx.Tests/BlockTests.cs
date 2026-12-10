@@ -256,8 +256,8 @@ public class BlockTests
     /// <summary>
     /// A document that skips a level reads differently in Word, and this pins how. The preview
     /// drops a missing level's zero (HeadingNumbers), so "# A" then "### B" numbers B as "1";
-    /// Word's pattern always names the level between, so B is "0.1". Documented in
-    /// docs/Export-Alignment-Plan.md as a difference kept on purpose.
+    /// Word's pattern always names the level between, so B is "0.1". A difference
+    /// kept on purpose.
     /// </summary>
     [Fact]
     public async Task A_skipped_level_keeps_its_place_in_the_word_pattern()

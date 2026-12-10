@@ -107,7 +107,7 @@ after the build, the run stops before the tag. The build step, tests included, t
 **This script writes no commits.** It promotes, builds, tags and uploads; that is all. It
 returns you to `dev` on the way out, including when something fails.
 
-`-WhatIf` runs all eleven gates for real and then prints the git and `gh` commands without
+`-WhatIf` runs all twelve gates for real and then prints the git and `gh` commands without
 running them. `-Yes` skips the confirmation for an unattended run.
 
 ## Step 4 — Smoke-test the draft, then publish it
@@ -174,7 +174,7 @@ the ARM64 zip as missing if pointed at 1.0.21 or earlier, which never had one.
 
 ## The gates
 
-All eleven run in `Publish-Release.ps1`; the first four also run in `New-ReleaseNotes.ps1`, which
+All twelve run in `Publish-Release.ps1`; the first four also run in `New-ReleaseNotes.ps1`, which
 adds one of its own: `vNext.md` must say something beyond headings, in the working tree or in
 `HEAD`.
 
@@ -192,6 +192,7 @@ release should happen at all.
 | tests | `dotnet test` fails |
 | licence headers | `Add-FileHeaders.ps1 -Check` fails |
 | network claim | `Test-NetworkClaim.ps1 -Check` fails — something still carries the retired absolute claim, or says it somewhere new |
+| no plans | `Test-NoPlans.ps1 -Check` fails — a plan file is in the tree, or a line names one |
 | build, no warnings | `dotnet build -warnaserror` fails, for the solution on x64 |
 | build arm64, no warnings | The same fails for the app and CLI projects on ARM64. Not the solution, because the test projects stay x64 |
 

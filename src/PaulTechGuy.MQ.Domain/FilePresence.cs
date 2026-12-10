@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Domain;
 
 /// <summary>
-/// Whether a remembered file can be found (docs/Bookmarks-Plan.md, D11).
+/// Whether a remembered file can be found.
 ///
 /// Two kinds of missing, because they deserve different answers. A file whose drive answers and
 /// which is not there has gone; one on a drive or share that does not answer may only be away for

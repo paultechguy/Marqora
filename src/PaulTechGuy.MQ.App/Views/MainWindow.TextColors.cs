@@ -15,8 +15,8 @@ using PaulTechGuy.MQ.Themes;
 namespace PaulTechGuy.MQ.App.Views;
 
 /// <summary>
-/// The format bar's Text Color and Background Color split buttons (docs/TextColor-Plan.md, D5
-/// and D7): the stripe under each glyph, and the swatches each arrow opens.
+/// The format bar's Text Color and Background Color split buttons:
+/// the stripe under each glyph, and the swatches each arrow opens.
 ///
 /// Every color shown here comes from the catalog's shared document colors, in the mode the
 /// window is wearing, so a swatch is the color the preview will draw. None is written here.

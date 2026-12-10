@@ -12,8 +12,8 @@ using Xunit;
 namespace PaulTechGuy.MQ.Docx.Tests;
 
 /// <summary>
-/// The paper spec is the one place type and space on paper are stated
-/// (docs/Export-Alignment-Plan.md, D1 and §8). Word's styles are written from it, the print
+/// The paper spec is the one place type and space on paper are stated.
+/// Word's styles are written from it, the print
 /// stylesheets read it, and fonts are named nowhere else. These tests are what keeps "one
 /// place" true after the first change: a size typed into DocxStyles, a font written into the
 /// print block, an element the print side forgot - each fails here rather than drifting.

@@ -55,7 +55,7 @@ internal sealed record InlineReading(
     IReadOnlyList<InlineTag> LooseTags);
 
 /// <summary>
-/// The rest of a line's inline constructs, for the color command (docs/TextColor-Plan.md, D6).
+/// The rest of a line's inline constructs, for the color command.
 ///
 /// A colored span may not open inside one construct and close outside it: the browser repairs
 /// <c>**b&lt;span&gt;old** x&lt;/span&gt;</c> in ways nobody predicts. So the command needs to know

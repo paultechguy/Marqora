@@ -146,8 +146,8 @@ public class FurnitureTests
     }
 
     /// <summary>
-    /// A line the front matter did not answer is left out, as on the PDF's cover
-    /// (docs/Export-Alignment-Plan.md, P4). It was a gray placeholder once, and a gray
+    /// A line the front matter did not answer is left out, as on the PDF's cover.
+    /// It was a gray placeholder once, and a gray
     /// "Author" reached paper looking like a mistake nobody handed the printout could fix.
     /// </summary>
     [Fact]

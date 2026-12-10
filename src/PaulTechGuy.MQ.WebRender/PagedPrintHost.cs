@@ -98,7 +98,7 @@ public sealed record PagedPrintResult(
 /// Lays a document out into pages with Paged.js in a WebView2 that is never shown, then prints
 /// the pages: to a PDF through the DevTools protocol, or to a printer.
 ///
-/// The engine the alignment plan chose (docs/Export-Alignment-Plan.md, D2, §6.2), behind every
+/// The engine the alignment plan chose, behind every
 /// PDF and printout Marqora makes - the document's, the cheatsheet's and a diagram pop-out's -
 /// through <see cref="PagedJobs"/>, which falls back to the classic engine when this one cannot
 /// finish. The week-one spike (§4) answered whether a hidden controller lays out at all, how
@@ -391,7 +391,7 @@ public static class PagedPrintHost
             // Pictures the document names by a relative path are answered as the preview
             // answers them - from the active document's folder, by the preview's own handler -
             // so a PDF shows the pictures the screen shows, and nothing is fetched from anywhere
-            // else (docs/Export-Alignment-Plan.md, §6.1).
+            // else.
             if (documentAssets is not null)
             {
                 core.AddWebResourceRequestedFilter("https://marqora.document/*", CoreWebView2WebResourceContext.All);
@@ -531,7 +531,7 @@ public static class PagedPrintHost
     /// <summary>
     /// The paper spec against what the print page drew: one element of each kind, measured by
     /// print.js (measureStyles) and held to <see cref="PaperSpec"/> - size, weight, slant and
-    /// line height (docs/Export-Alignment-Plan.md, §8, the third check).
+    /// line height.
     ///
     /// Logged rather than thrown: a heading half a point off is a bug to fix, not a reason to
     /// refuse somebody their PDF. One line saying it matched, or a warning per difference, so

@@ -45,8 +45,8 @@ Two consequences worth knowing when testing:
   height and spacing come from `PaperSpec` and `PaperFaces` in Domain (`docs/Paper-Design.md`),
   which the print stylesheet reads too — Segoe UI and Cascadia Mono, the preview's heading scale,
   11 pt body at 1.4 lines. Word's built-in styles are still the containers. This replaced
-  "Word-idiomatic, not a twin of the PDF" (Aptos, Word's heading scale) on 2026-10-07; see
-  `docs/Export-Alignment-Plan.md`, D1. Comparing an export against a PDF still is not a pixel
+  "Word-idiomatic, not a twin of the PDF" (Aptos, Word's heading scale) on 2026-10-07.
+  Comparing an export against a PDF still is not a pixel
   check: two layout engines break lines and pages in different places.
 
 ---
@@ -245,8 +245,8 @@ heading in Word. A contents built from `TC` fields loses the heading numbers as 
 
 ### Title page
 
-Read from the front matter, the same cover the paged PDF draws (`docs/Export-Alignment-Plan.md`,
-P4). A line the front matter does not answer is **left out**. It was a template once — every line
+Read from the front matter, the same cover the paged PDF draws.
+A line the front matter does not answer is **left out**. It was a template once — every line
 present, the unanswered ones the word itself in gray — so the author would learn there was
 somewhere to put a version number; but a gray "Author" reached paper looking like a mistake that
 nobody handed the printout could fix.
@@ -376,7 +376,7 @@ the item. A ticked item hangs its box where a bullet would sit; its plain siblin
 
 ### Where the rendered HTML comes from
 
-Not from the preview, since WP-M2-07 (`docs/CLI-Implementation-Plan.md`, CLI-ARC-07). The export
+Not from the preview. The export
 asks `ExportRenderHost` (App/Services) for a renderer: a `HeadlessRenderHost`, the one marqora-cli
 renders with, started on the first Word export of a session and kept until shutdown. It loads the
 same shell in a WebView2 with its own data folder (`WebView2-Render`, beside the preview's) and a

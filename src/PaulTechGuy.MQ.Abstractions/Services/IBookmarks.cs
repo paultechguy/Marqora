@@ -6,7 +6,7 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Abstractions.Services;
 
 /// <summary>
-/// Every bookmark Marqora knows about, open document or not (docs/Bookmarks-Plan.md, D2).
+/// Every bookmark Marqora knows about, open document or not.
 ///
 /// The source pane knows where a bookmark is <em>now</em>, because it moves with the text; this is
 /// the record it reports into, and what survives the tab and the session. A file's bookmarks are

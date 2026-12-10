@@ -10,7 +10,7 @@ using Xunit;
 namespace PaulTechGuy.MQ.Services.Tests;
 
 /// <summary>
-/// The bookmarks store (docs/Bookmarks-Plan.md, WP-2): when it writes, what it refuses, and what
+/// The bookmarks store: when it writes, what it refuses, and what
 /// renames, deletes, Save As, clears and the preference do to it. Real files where the question is
 /// about the disk; only the JSON is stood in for.
 /// </summary>

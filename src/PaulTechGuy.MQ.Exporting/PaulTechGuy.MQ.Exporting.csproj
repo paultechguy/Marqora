@@ -3,7 +3,7 @@
   <!--
     What turns a document into something that leaves the app - page assembly, packaging, the Folio's
     HTML, the export jobs - shared by the app and marqora-cli, so an export cannot differ between
-    them (docs/CLI-Implementation-Plan.md, CLI-ARC-01 and CLI-ARC-02).
+    them.
 
     Plain net10.0 on purpose: nothing here may reach WinUI or Windows, and the target framework is
     what holds it to that. What needs Windows - resizing a picture - is handed in through an

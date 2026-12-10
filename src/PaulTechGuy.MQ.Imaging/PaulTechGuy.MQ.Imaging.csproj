@@ -2,7 +2,7 @@
 
   <!--
     Pictures through Windows Imaging: decoded, scaled and encoded, for the app and marqora-cli
-    alike (docs/CLI-Implementation-Plan.md, WP-M1-15).
+    alike.
 
     The Windows SDK target and nothing of WinUI: Windows.Graphics.Imaging comes with the target
     framework, so neither executable needs the Windows App SDK for it.

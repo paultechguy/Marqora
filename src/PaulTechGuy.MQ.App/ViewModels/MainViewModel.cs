@@ -481,7 +481,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     partial void OnActiveTabChanged(DocumentTabViewModel? oldValue, DocumentTabViewModel? newValue)
     {
-        // The brush was armed over the text of the tab being left (docs/TextColor-Plan.md, 8.3).
+        // The brush was armed over the text of the tab being left.
         IsFormatBrushArmed = false;
 
         if (oldValue is not null)
@@ -976,7 +976,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>
     /// <see cref="CanFormat"/> without the read-only term, for the format painter's copy: it
     /// reads the colors at the caret and writes nothing, so a read-only document is one it can
-    /// copy from, as Copy can (docs/TextColor-Plan.md, P4). It still needs the source pane and a
+    /// copy from, as Copy can. It still needs the source pane and a
     /// caret the user can see.
     /// </summary>
     public bool CanCopyFormat => HasDocument
@@ -8894,7 +8894,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Sets a text or background color on the selection, or on the colored phrase the caret is
     /// in. The parameter is the kind and the name together - <c>text:red</c>, <c>fill:yellow</c>,
     /// <c>fill:none</c> - so one command serves every swatch, the right-click menu and the
-    /// shortcuts (docs/TextColor-Plan.md, D8).
+    /// shortcuts.
     ///
     /// The whole document is read, not a window of lines: whether the caret is in a code fence,
     /// and how far a colored note runs, are only known from the top of the file.
@@ -8951,7 +8951,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // ---------------------------------------------------------------- format painter
 
     /// <summary>
-    /// The colors Copy Format took, for Paste Format to paint (docs/TextColor-Plan.md, P6). Held
+    /// The colors Copy Format took, for Paste Format to paint. Held
     /// for the session, like the clipboard: never saved, never written into a document.
     /// </summary>
     private DocumentColors? _copiedFormat;
@@ -9052,7 +9052,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The text color the Text Color button and Ctrl+Shift+J apply, which its stripe shows.
-    /// Kept in settings, never in a document (docs/TextColor-Plan.md, D5).
+    /// Kept in settings, never in a document.
     /// </summary>
     [ObservableProperty]
     public partial string LastTextColor { get; set; } = AppSettings.DefaultTextColor;
@@ -9804,7 +9804,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Shows a picture from the preview in a window of its own, or raises the one already
-    /// showing it (docs/ImagePopout-Plan.md). Shift inverts the preference, as for diagrams.
+    /// showing it. Shift inverts the preference, as for diagrams.
     /// Concurrent for the same reason as <see cref="ShowDiagramAsync"/>.
     /// </summary>
     [RelayCommand(AllowConcurrentExecutions = true)]

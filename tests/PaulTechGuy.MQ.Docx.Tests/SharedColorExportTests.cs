@@ -12,7 +12,7 @@ namespace PaulTechGuy.MQ.Docx.Tests;
 /// <summary>
 /// The shared document colors in Word: <c>&lt;span class="mq-red"&gt;</c> and
 /// <c>&lt;span class="mq-bg-yellow"&gt;</c>, in their light values, giving way where the
-/// preview's do (docs/TextColor-Plan.md, WP-3). Each case asks the run itself what it wears,
+/// preview's do. Each case asks the run itself what it wears,
 /// because "the XML contains BE1219 somewhere" would pass with the color on the wrong word.
 /// </summary>
 public sealed class SharedColorExportTests
@@ -190,7 +190,7 @@ public sealed class SharedColorExportTests
 
     /// <summary>
     /// A span across lines of one paragraph shades the space each line break becomes, so the
-    /// background runs on unbroken (docs/TextColor-Plan.md, section 9, WP-P1).
+    /// background runs on unbroken.
     /// </summary>
     [Theory]
     [InlineData("<span class=\"mq-bg-yellow\">one\ntwo\nthree</span>\n")]

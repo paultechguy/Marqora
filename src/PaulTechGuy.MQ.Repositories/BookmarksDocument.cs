@@ -4,7 +4,7 @@
 namespace PaulTechGuy.MQ.Repositories;
 
 /// <summary>
-/// On-disk envelope for the bookmarks (docs/Bookmarks-Plan.md, D1). The schema version lets a
+/// On-disk envelope for the bookmarks. The schema version lets a
 /// future release migrate an older file instead of silently discarding it.
 ///
 /// Ordinary setters rather than <c>init</c>, for the reason <see cref="DocumentPinsDocument"/>

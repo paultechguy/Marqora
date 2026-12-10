@@ -2,7 +2,7 @@
 
   <!--
     The preview shell in a WebView2 that is never shown: what marqora-cli renders and prints
-    with, and in time the app's Word export too (docs/CLI-Implementation-Plan.md, WP-M0-01).
+    with, and in time the app's Word export too.
     And the paged engine both of them print with (PagedPrintHost, PagedJobs, WebViewPrinting),
     moved here from the app in WP-M2-03 and told once, by the app or the CLI, which browser to
     run in.

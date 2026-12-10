@@ -14,8 +14,8 @@ namespace PaulTechGuy.MQ.WebRender;
 
 /// <summary>
 /// A PDF or a printout through the paged engine, falling back to the classic one, for every
-/// window that prints: the preview, the cheatsheet and a diagram pop-out
-/// (docs/Export-Alignment-Plan.md, §6.6). One copy of the rules, so the three cannot disagree
+/// window that prints: the preview, the cheatsheet and a diagram pop-out.
+/// One copy of the rules, so the three cannot disagree
 /// about when a job may fall back.
 ///
 /// <list type="bullet">

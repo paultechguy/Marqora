@@ -11,7 +11,7 @@ namespace PaulTechGuy.MQ.Domain.Tests;
 
 /// <summary>
 /// What an image window's title and info panel say about a picture, read from its bytes: only
-/// what the file records, never a default (docs/ImagePopout-Plan.md, R1).
+/// what the file records, never a default.
 /// </summary>
 public sealed class ImageFactsTests : IDisposable
 {

@@ -468,8 +468,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
 
         // Bookmarks travel as the pin does, and for the same reason: the tab has not moved. An
         // untitled document's are filed under the path for the first time; a titled one's leave
-        // the old file, so saving v2, v3 and v4 does not leave a trail of old versions behind
-        // (docs/Bookmarks-Plan.md, D12).
+        // the old file, so saving v2, v3 and v4 does not leave a trail of old versions behind.
         await _bookmarks.SaveAsAsync(_bookmarks.KeyFor(leaving, id), fullPath, cancellationToken).ConfigureAwait(false);
 
         _documents[index] = _documents[index] with

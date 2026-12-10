@@ -63,8 +63,7 @@ public sealed class PdfExportJob(IMarkdownRenderer markdown, IMarkdownAnalyzer a
     /// <summary>
     /// The pictures a PDF of this text leaves out, as export report rows: the ones addressed on
     /// the web, which the renderer never fetches; the ones not found; and the ones kept outside
-    /// the document's folder, which the renderer will not serve (docs/Export-Alignment-Plan.md,
-    /// §6.5).
+    /// the document's folder, which the renderer will not serve.
     ///
     /// The editor's own link check, run once more over the exported text with only the picture
     /// rules on - so the report and the underlines in the editor agree about what is missing.

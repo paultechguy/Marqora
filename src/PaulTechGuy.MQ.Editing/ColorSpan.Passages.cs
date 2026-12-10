@@ -9,8 +9,8 @@ using PaulTechGuy.MQ.Markdown;
 namespace PaulTechGuy.MQ.Editing;
 
 /// <summary>
-/// The unit the color command works in: the lines of one paragraph (docs/TextColor-Plan.md,
-/// section 9). Markdown reads a line break inside a paragraph as a space, and one span per
+/// The unit the color command works in: the lines of one paragraph.
+/// Markdown reads a line break inside a paragraph as a space, and one span per
 /// line left that space outside every span, so a background showed a white gap at each break.
 /// A span across the lines of a paragraph renders as one element, the breaks inside it.
 /// </summary>

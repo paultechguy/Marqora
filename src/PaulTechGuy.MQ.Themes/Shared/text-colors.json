@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "The colors an author can give their own text and its background, the same in every theme. Each text color reads at 4.5:1 or better on the page, on every background here, and on every shipped theme's quote, table and callout fills; body text reads on every background. docs/TextColor-Plan.md has how they were chosen.",
+  "description": "The colors an author can give their own text and its background, the same in every theme. Each text color reads at 4.5:1 or better on the page, on every background here, and on every shipped theme's quote, table and callout fills; body text reads on every background.",
   "light": {
     "text-color-red": "#be1219",
     "text-color-orange": "#9c4700",

@@ -8,7 +8,7 @@ namespace PaulTechGuy.MQ.Domain.Tests;
 
 /// <summary>
 /// The shared page's comment types: the filter chips, the rules that make them work, the line a
-/// filtered print carries, and the summary. docs/ReviewCommentTypes-Plan.md, D7 and D8.
+/// filtered print carries, and the summary.
 /// </summary>
 public sealed class ReviewPageTypesTests
 {

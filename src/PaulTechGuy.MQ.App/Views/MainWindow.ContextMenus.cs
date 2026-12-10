@@ -82,7 +82,7 @@ public sealed partial class MainWindow
     private readonly List<MenuFlyoutSubItem> _colorMenus = [];
 
     // Each color's item in the two submenus, by name, so the one the shortcut would apply can
-    // show the shortcut beside it (docs/TextColor-Plan.md, F2). Which one that is changes with
+    // show the shortcut beside it. Which one that is changes with
     // every pick, and the source menu is built once, so it is set each time the menu opens.
     private readonly Dictionary<string, MenuFlyoutItem> _textColorItems = [];
     private readonly Dictionary<string, MenuFlyoutItem> _fillColorItems = [];
@@ -695,12 +695,12 @@ public sealed partial class MainWindow
         _insertReferenceItem.Click += (_, _) => OpenInsertReference();
         menu.Items.Add(_insertReferenceItem);
 
-        // Text and background color, a color per item and None last (docs/TextColor-Plan.md,
-        // WP-5). The way to pick a color other than the last one from the keyboard: Shift+F10.
+        // Text and background color, a color per item and None last.
+        // The way to pick a color other than the last one from the keyboard: Shift+F10.
         menu.Items.Add(ColorMenu("Text Color", ColorKind.Text));
         menu.Items.Add(ColorMenu("Background Color", ColorKind.Fill));
 
-        // The format painter (docs/TextColor-Plan.md, section 8). Copy reads and works on a
+        // The format painter. Copy reads and works on a
         // read-only document, as Copy does; Paste writes, so it grays there.
         var copyFormat = new MenuFlyoutItem { Text = "Copy Format", KeyboardAcceleratorTextOverride = "Ctrl+Shift+E" };
         copyFormat.Click += (_, _) => ViewModel.CopyFormatCommand.Execute(null);

@@ -5,7 +5,7 @@
 .DESCRIPTION
     For looking at what an export produced, and for comparing two PDFs page by page as pictures
     rather than as bytes: a PDF carries dates and ids that differ on every run, so two files
-    that look the same never compare equal (docs/CLI-Implementation-Plan.md, WP-M2-01).
+    that look the same never compare equal.
 
     Uses Windows.Data.Pdf, so there is nothing to install. That is a WinRT API, which Windows
     PowerShell 5.1 can call and PowerShell 7 cannot; run it with powershell.exe, not pwsh.

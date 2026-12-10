@@ -9,8 +9,7 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Services;
 
 /// <summary>
-/// The bookmarks, held by file and written out as they change (docs/Bookmarks-Plan.md, D1-D3,
-/// D8, D10-D12, D15).
+/// The bookmarks, held by file and written out as they change.
 ///
 /// Shaped like <see cref="DocumentPinsService"/> - path keys from <see cref="DocumentPathKeys"/>,
 /// renames and deletes through <see cref="PathKeyMoves"/>, the lock never held across an await -

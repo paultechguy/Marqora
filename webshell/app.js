@@ -23,7 +23,7 @@
   var webview = window.chrome && window.chrome.webview ? window.chrome.webview : null;
 
   /*
-    The format brush, while the host has it armed (docs/TextColor-Plan.md, 8.3).
+    The format brush, while the host has it armed.
 
     A mouse button let go over the source pane's text paints: after a drag, the selection;
     after a click, the phrase or word under it, which is what Paste Format does with a bare
@@ -2138,7 +2138,7 @@
   */
   /*
     Every diagram on the page that would not draw, with the line its source starts on, for the
-    PDF's export report (docs/Export-Alignment-Plan.md, §6.5). The host cannot know: a diagram
+    PDF's export report. The host cannot know: a diagram
     fails here, in mermaid. The line is Markdig's, counted from zero, as data-src-line carries
     it; the host turns it into the editor's.
   */
@@ -3035,8 +3035,7 @@
   // ------------------------------------------------------------ picture windows
 
   /*
-    Double-clicking a picture opens it in its own window, as a diagram does
-    (docs/ImagePopout-Plan.md).
+    Double-clicking a picture opens it in its own window, as a diagram does.
 
     Only the address goes across, never a path: the host resolves it against the posting tab's
     folder, so the page cannot name a file outside it. A web picture never gets here - the
@@ -4606,7 +4605,7 @@
         'editorError.foreground': token('--mq-blocked'),
 
         /*
-          The bookmark tick (docs/Bookmarks-Plan.md, D13), on a free registered slot for the same
+          The bookmark tick, on a free registered slot for the same
           reason the error slot above carries the blocked pictures: the merge-conflict ruler is
           never drawn in this editor. See BOOKMARK_TICK_COLOR. The accent, like the bookmark in
           the gutter, and full width, so it reads over a spelling tick on the same line.
@@ -5005,7 +5004,7 @@
     { ctrl: true, code: 'KeyR', run: requestReferenceAtCaret },
 
     /*
-      Bookmarks (docs/Bookmarks-Plan.md, D6 and D9). Toggling and moving are answered here,
+      Bookmarks. Toggling and moving are answered here,
       because only this side knows where the caret and the bookmarks are; moving between files
       starts here too, and goes to the host only past the last bookmark in this document.
 
@@ -5437,7 +5436,7 @@
       fontSize: state.sourceFontBase * (state.sourceZoom / 100),
       lineNumbers: 'on',
 
-      // The bookmark column (docs/Bookmarks-Plan.md, D13). On by Monaco's default as well, and
+      // The bookmark column. On by Monaco's default as well, and
       // said here so the gutter does not hang on a default.
       glyphMargin: true,
       wordWrap: 'on',
@@ -6262,7 +6261,7 @@
 
   /*
     The box round each raw HTML block - its borders, its fill and its padding - as the page
-    computed them, for the Word export (docs/Export-Alignment-Plan.md §7.3).
+    computed them, for the Word export.
 
     Word has no home for a block of HTML and writes its words as plain paragraphs. The box is
     the part of its look a paragraph can carry: borders and shading. Measured here rather than
@@ -7195,7 +7194,7 @@
   // -------------------------------------------------------------- bookmarks
 
   /*
-    Bookmarks (docs/Bookmarks-Plan.md, D2, D4 to D6, D13 and D14).
+    Bookmarks.
 
     The host keeps the record, which outlives the tab and the session; this side knows where each
     bookmark is now. Each tab holds a snapshot, [{ id, line, text, length, moved }] in the order
@@ -8269,7 +8268,7 @@
       else { applyPreviewZoom(p.percent, false); }
     },
 
-    // The format brush, armed or not (docs/TextColor-Plan.md, 8.3). The host owns the state;
+    // The format brush, armed or not. The host owns the state;
     // this page only shows it and reports where the paint goes.
     setFormatBrush: function (p) {
       state.formatBrush = !!p.armed;
@@ -8426,7 +8425,7 @@
       the reply by request id rather than assuming the next message back is the answer.
     */
     /*
-      The document as the paged print host lays it out (docs/Export-Alignment-Plan.md, §6.1).
+      The document as the paged print host lays it out.
 
       Not requestRenderedHtml's markup, which is the HTML export's: that restores the remote
       pictures the "not shown" chips stand in for, and printing it in another view was weighed
@@ -8565,8 +8564,8 @@
 
     /*
       One equation as a PNG, for the Word export's fallback: an equation the exporter cannot
-      turn into a Word equation goes in as this picture of it rather than as its TeX source
-      (docs/Export-Alignment-Plan.md §7.1). Found by its block's line and its place among that
+      turn into a Word equation goes in as this picture of it rather than as its TeX source.
+      Found by its block's line and its place among that
       block's equations, as the exporter counts them. An empty reply when there is nothing to
       draw - the exporter then writes the source, as it always did.
     */
@@ -8980,7 +8979,7 @@
       }
     },
 
-    // ---- bookmarks (docs/Bookmarks-Plan.md, WP-3). See the bookmarks section above.
+    // ---- bookmarks. See the bookmarks section above.
 
     /// A document's bookmarks, from the host: { documentId, marks, generation? }.
     setBookmarks: function (p) {

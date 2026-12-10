@@ -10,7 +10,7 @@ using Windows.Graphics;
 namespace PaulTechGuy.MQ.App.Services;
 
 /// <summary>
-/// Owns the one Bookmarks window (docs/Bookmarks-Plan.md, WP-6).
+/// Owns the one Bookmarks window.
 ///
 /// Built on first use and kept afterwards, as Find All is. Dismissing it hides it, so it comes
 /// back instantly with its filter and its scroll position.

@@ -333,8 +333,8 @@ public sealed class CommentsPlacedEventArgs(Guid documentId, IReadOnlyList<Guid>
 }
 
 /// <summary>
-/// Where a document's bookmarks are now, as the source pane reports them (docs/Bookmarks-Plan.md,
-/// D2). <see cref="Generation"/> goes to <c>IBookmarks.ReportAsync</c>, which refuses a report
+/// Where a document's bookmarks are now, as the source pane reports them.
+/// <see cref="Generation"/> goes to <c>IBookmarks.ReportAsync</c>, which refuses a report
 /// older than a whole-document replacement. <see cref="Toggled"/> is set when a toggle caused it.
 /// </summary>
 public sealed class BookmarksReportedEventArgs(
@@ -451,8 +451,8 @@ public sealed record ReviewPageBody(string Html, IReadOnlySet<Guid> Placed)
 
 /// <summary>
 /// What a PDF export did: which engine wrote the file, and what the PDF lost that the
-/// document asked for - diagrams the preview could not draw, by line - for the export report
-/// (docs/Export-Alignment-Plan.md, §6.5). Pictures are not here: the host cannot see the
+/// document asked for - diagrams the preview could not draw, by line - for the export report.
+/// Pictures are not here: the host cannot see the
 /// document's links, and the view model checks those itself.
 /// </summary>
 public sealed record PdfExportOutcome(PrintEngine Engine, IReadOnlyList<ExportIssue> Issues);
@@ -548,7 +548,7 @@ public interface IPreviewHost
     event EventHandler<CommentsPlacedEventArgs>? CommentsPlaced;
 
     /// <summary>
-    /// A document's bookmarks moved with its text, or one was toggled (docs/Bookmarks-Plan.md, D2).
+    /// A document's bookmarks moved with its text, or one was toggled.
     /// Sent at once after a toggle and after <see cref="SetBookmarksAsync"/>, otherwise 300 ms after
     /// the last edit that moved one, and when a tab closes with a report still waiting.
     /// </summary>
@@ -640,7 +640,7 @@ public interface IPreviewHost
 
     /// <summary>
     /// Arms or puts down the format brush in the source pane: its pointer over the text, and a
-    /// paint reported when the mouse is let go there (docs/TextColor-Plan.md, 8.3). The view model
+    /// paint reported when the mouse is let go there. The view model
     /// owns the state; the page only shows it and says where the paint goes.
     /// </summary>
     Task SetFormatBrushAsync(bool armed);
@@ -1042,7 +1042,7 @@ public interface IPreviewHost
     Task ReplaceTextAsync(Guid documentId, string text, RenderedMarkdown rendered);
 
     /// <summary>
-    /// Puts a document's bookmarks on these lines (docs/Bookmarks-Plan.md, D4): found again on
+    /// Puts a document's bookmarks on these lines: found again on
     /// opening, relocated after a replacement, or put back by Undo Clear. The shell reports the
     /// result straight back through <see cref="BookmarksChanged"/>.
     /// </summary>

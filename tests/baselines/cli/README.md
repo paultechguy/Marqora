@@ -1,7 +1,7 @@
 # CLI export baseline
 
 What the app exports before the CLI work changes any of its code, kept so that the refactor in
-M2 can prove it changed nothing (`docs/CLI-Implementation-Plan.md`, WP-M0-05 and CLI-ARC-06),
+M2 can prove it changed nothing,
 and so the CLI's own exports can be compared with the app's.
 
 Once made, nothing in this folder is edited or re-exported over; a new baseline is a new

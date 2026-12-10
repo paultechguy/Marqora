@@ -6,7 +6,7 @@ namespace PaulTechGuy.MQ.Domain;
 /// <summary>
 /// The shared document colors one stretch of text wears: a text color and a background, by
 /// palette name (<c>red</c>, <c>yellow</c>), either of which may be missing. What the format
-/// painter copies and paints (docs/TextColor-Plan.md, section 8).
+/// painter copies and paints.
 /// </summary>
 public sealed record DocumentColors(string? Text, string? Fill)
 {
