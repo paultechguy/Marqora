@@ -51,3 +51,7 @@ get the other kind of window for that one picture.
 document shows, in Paint or any other program, the preview kept showing the old one. It now
 shows the new picture a moment after you save it, without redrawing the rest of the document or
 moving where you were reading.
+
+**The teal bar follows the caret into tables.** In Side by Side view, the preview marks the
+block the caret is in with a teal bar in its left margin. With the caret in a table it showed
+nothing at all. It now marks the row the caret is on, and moves with the caret through the table.

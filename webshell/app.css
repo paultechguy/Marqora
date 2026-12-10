@@ -1012,10 +1012,18 @@ a.mq-blocked-media {
   border-radius: 6px;
 }
 
-/* Long tables scroll inside their own box rather than widening the page. */
+/*
+  Long tables scroll inside their own box rather than widening the page.
+
+  The box reaches 1.5em into the left gutter and pads it back, so the table sits where it
+  always did. The active-block bar is drawn 1.5em left of the row's first cell, and a box
+  that scrolls clips whatever hangs outside it: without the extra room the bar was drawn on
+  every table row and never seen, narrow tables included.
+*/
 .mq-preview .mq-table-scroll {
   overflow-x: auto;
-  margin: 0 0 1.3em;
+  margin: 0 0 1.3em -1.5em;
+  padding-left: 1.5em;
 }
 
 .mq-preview table {
@@ -1957,6 +1965,12 @@ a.mq-blocked-media {
   .mq-preview .mq-table-scroll {
     break-inside: avoid;
     overflow: visible;
+  }
+
+  /* The gutter the screen gives the active-block bar has no use on paper, which has no margin to lend. */
+  .mq-preview .mq-table-scroll {
+    margin-left: 0;
+    padding-left: 0;
   }
 
   /*
