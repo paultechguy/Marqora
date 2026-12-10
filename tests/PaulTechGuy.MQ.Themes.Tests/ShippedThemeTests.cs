@@ -217,7 +217,7 @@ public sealed class ShippedThemeTests
         string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
 
         hash.ShouldBe(
-            "254c06b90e0c3f2a9376f993d3df1f423c6f00092cab0d3cc6b4d576c4277a2c",
+            "4d4ef5c55237cf70e808d62e5fff1832bd8a50a064d8be0ade3d46ce8a4a098b",
             customMessage: "Default's colors changed. If that was meant, put the new hash in this test.");
     }
 }

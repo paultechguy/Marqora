@@ -84,6 +84,10 @@ public sealed partial class RenderedHtmlPackager(
         // of text nodes by the time anything else walks the markup.
         body = DiagramPictures.Substitute(body, diagrams ?? new Dictionary<string, byte[]>());
 
+        // A task's box is a placeholder from the shell until here, where it becomes the same
+        // picture the Word export draws.
+        body = TaskBoxPictures.Substitute(body);
+
         // A table is the one thing the style block above cannot deliver, whatever it says. The
         // rules are carried onto the cells themselves, read back out of that same block so the
         // color is still only written down in app.css.

@@ -363,6 +363,33 @@ internal sealed class DocxImages
         return BuildRun(_owner.IdOf(part), altText, name, width, height);
     }
 
+    /// <summary>
+    /// A task item's box, drawn as the preview draws it, a square <paramref name="sizePoints"/>
+    /// on a side. One part per state and color, however many tasks the document has.
+    /// </summary>
+    public Run TaskBox(bool ticked, string hex, double sizePoints)
+    {
+        string key = $"task-box:{ticked}:{hex}";
+
+        if (!_parts.TryGetValue(key, out ImagePart? part))
+        {
+            part = _owner.NewImagePart(ImagePartType.Png);
+
+            using (var source = new MemoryStream(TaskBoxPicture.Png(ticked, hex)))
+            {
+                part.FeedData(source);
+            }
+
+            _parts[key] = part;
+        }
+
+        long side = (long)Math.Round(sizePoints * EmusPerPoint);
+
+        return BuildRun(_owner.IdOf(part), TaskBoxPicture.AltText(ticked), "task-box.png", side, side);
+    }
+
+    private const double EmusPerPoint = 12700;
+
     private Run? Build(string path, string altText, int maximumWidthTwips, int sourceLine)
     {
         if (!_parts.TryGetValue(path, out ImagePart? part))

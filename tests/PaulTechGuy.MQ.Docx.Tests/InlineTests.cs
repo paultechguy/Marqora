@@ -146,10 +146,24 @@ public class InlineTests
     {
         using var exported = await ExportedDocument.FromAsync("- [x] done\n- [ ] not done\n");
 
-        string text = exported.PlainText();
+        string xml = exported.DocumentXml();
 
-        text.ShouldContain("☒");
-        text.ShouldContain("☐");
+        // A picture of each box, named for a screen reader by what it says about the task.
+        xml.ShouldContain("descr=\"Done\"");
+        xml.ShouldContain("descr=\"Not done\"");
+        exported.ValidationErrors().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// One picture per state, however many tasks: a long checklist must not carry a copy of the
+    /// same box for every line.
+    /// </summary>
+    [Fact]
+    public async Task Task_boxes_share_one_picture_per_state()
+    {
+        using var exported = await ExportedDocument.FromAsync("- [x] a\n- [x] b\n- [ ] c\n- [ ] d\n");
+
+        exported.ImagePartCount().ShouldBe(2);
     }
 
     [Fact]

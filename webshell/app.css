@@ -897,11 +897,39 @@ a.mq-blocked-media {
 
 .mq-preview li.task-list-item > ul.contains-task-list { padding-left: 0; }
 
+/*
+  The box is drawn here rather than by the browser. Markdig writes it disabled, since nothing
+  may tick it from the preview, and the browser draws a disabled box washed out to gray
+  whatever accent-color says - so the theme's color never reached it.
+
+  Unticked: the theme's task-box border on the page. Ticked: filled with task-check, and the
+  tick cut out of the fill by a mask rather than painted, so it takes the color behind it - the
+  page, or a callout's or a table's fill - and no color is written here. The tick in the mask is
+  black only because a mask reads alpha.
+
+  print-color-adjust keeps the fill in a PDF made without backgrounds: it is the mark itself,
+  not shading, and without it a ticked box would print as an empty one.
+*/
 .mq-preview .task-list-item input[type="checkbox"] {
-  accent-color: var(--mq-theme-task-check);
+  appearance: none;
+  box-sizing: border-box;
   width: 1em;
   height: 1em;
   translate: 0 0.12em;
+  border: 0.1em solid var(--mq-theme-task-box);
+  border-radius: 0.18em;
+  background: transparent;
+  vertical-align: baseline;
+  print-color-adjust: exact;
+}
+
+.mq-preview .task-list-item input[type="checkbox"]:checked {
+  border-color: var(--mq-theme-task-check);
+  background: var(--mq-theme-task-check);
+  mask:
+    linear-gradient(#000 0 0),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 88% no-repeat;
+  mask-composite: exclude;
 }
 
 .mq-preview blockquote {
@@ -1796,6 +1824,19 @@ a.mq-blocked-media {
     color: #8250df;
     border-color: #8250df;
     background: none;
+  }
+
+  /*
+    A ticked task box cannot have its tick cut out on paper: Chromium's printing drops a mask,
+    so the box came out of a PDF as a solid square. A background image does print, so here the
+    tick is painted instead, in white - the page every print is made on (see the top of this
+    block), which is what the cut-out on screen shows through to anyway.
+  */
+  .mq-preview .task-list-item input[type="checkbox"]:checked {
+    mask: none;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 88% no-repeat,
+      var(--mq-theme-task-check);
   }
 
   .mq-root {

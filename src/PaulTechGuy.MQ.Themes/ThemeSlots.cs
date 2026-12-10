@@ -93,7 +93,8 @@ public static class ThemeSlots
         new("emphasis", EmphasisGroup, "Italic text.", OnPage),
 
         new("list-marker", ListsGroup, "Bullets and the numbers of an ordered list.", OnPage),
-        new("task-check", ListsGroup, "A task list checkbox.", new ContrastRule(Page, Contrast.NonText)),
+        new("task-check", ListsGroup, "A ticked task list checkbox: its fill, with the tick cut out so the page shows through.", new ContrastRule(Page, Contrast.NonText)),
+        new("task-box", ListsGroup, "The border of an unticked task list checkbox: task-check about 75% over the page, darker if 3:1 needs it.", new ContrastRule(Page, Contrast.NonText)),
         new("footnote-ref", ListsGroup, "The superscript footnote number in the text.", OnPage),
 
         new("quote-bar", QuotesGroup, "The bar down the left of a blockquote."),

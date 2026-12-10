@@ -40,6 +40,9 @@ internal sealed class DocxColors(ColorTheme theme)
 
     public string TaskCheck => Rgb("task-check");
 
+    /// <summary>An unticked box: the border color the preview draws it with.</summary>
+    public string TaskBox => Rgb("task-box");
+
     public string FootnoteReference => Rgb("footnote-ref");
 
     public string QuoteBar => Rgb("quote-bar");

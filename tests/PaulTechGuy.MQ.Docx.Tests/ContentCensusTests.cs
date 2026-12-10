@@ -88,7 +88,7 @@ public sealed class ContentCensusTests
     /// <summary>
     /// What Word holds, the gaps its report names counted in: an equation or a diagram written
     /// as its source is there, said to be, and so is counted; the pictures a drawing count
-    /// includes are taken back out of it, leaving the diagrams.
+    /// includes, and the task boxes, are taken back out of it, leaving the diagrams.
     /// </summary>
     /// <param name="pictures">The pictures the source names, embedded or reported.</param>
     private static Census WordCensus(string path, IReadOnlyList<ExportIssue> report, int pictures)
@@ -106,7 +106,11 @@ public sealed class ContentCensusTests
             notes is null ? [body] : [body, notes];
 
         int embeddedPictures = pictures - report.Count(IsPictureRow);
-        int drawings = everywhere.Sum(part => part.Descendants<Drawing>().Count());
+        // A task item's box is a drawing too, and neither a picture the source names nor a
+        // diagram, so it is left out of the count by the name it is stored under.
+        int drawings = everywhere.Sum(part => part.Descendants<Drawing>().Count(
+            d => d.Descendants<DocumentFormat.OpenXml.Drawing.Pictures.NonVisualDrawingProperties>()
+                .All(p => p.Name?.Value != "task-box.png")));
 
         return new Census(
             footnotes,

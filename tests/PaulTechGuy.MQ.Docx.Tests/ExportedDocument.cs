@@ -166,6 +166,14 @@ internal sealed class ExportedDocument : IDisposable
         return file.MainDocumentPart!.Document!.Body!.InnerText;
     }
 
+    /// <summary>How many pictures the body's part stores, which is not how many times they are drawn.</summary>
+    public int ImagePartCount()
+    {
+        using WordprocessingDocument file = WordprocessingDocument.Open(Path, false);
+
+        return file.MainDocumentPart!.ImageParts.Count();
+    }
+
     /// <summary>
     /// Every schema complaint the SDK can find, which should always be none.
     ///

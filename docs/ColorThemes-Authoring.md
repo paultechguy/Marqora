@@ -100,7 +100,8 @@ changing the slot list.
 | `strong` | Emphasis | Bold text. | the page | 4.5:1 |
 | `emphasis` | Emphasis | Italic text. | the page | 4.5:1 |
 | `list-marker` | Lists | Bullets and the numbers of an ordered list. | the page | 4.5:1 |
-| `task-check` | Lists | A task list checkbox. | the page | 3.0:1 |
+| `task-check` | Lists | A ticked task list checkbox: its fill, with the tick cut out so the page shows through. | the page | 3.0:1 |
+| `task-box` | Lists | The border of an unticked task list checkbox: task-check about 75% over the page, darker if 3:1 needs it. | the page | 3.0:1 |
 | `footnote-ref` | Lists | The superscript footnote number in the text. | the page | 4.5:1 |
 | `quote-bar` | Quotes | The bar down the left of a blockquote. | — | — |
 | `quote-fill` | Quotes | Behind a blockquote's text; the page color for none. | — | — |
@@ -215,6 +216,7 @@ The skeleton, generated from the slot list like the table:
     "emphasis": "#rrggbb",
     "list-marker": "#rrggbb",
     "task-check": "#rrggbb",
+    "task-box": "#rrggbb",
     "footnote-ref": "#rrggbb",
     "quote-bar": "#rrggbb",
     "quote-fill": "#rrggbb",
@@ -284,6 +286,7 @@ The skeleton, generated from the slot list like the table:
     "emphasis": "#rrggbb",
     "list-marker": "#rrggbb",
     "task-check": "#rrggbb",
+    "task-box": "#rrggbb",
     "footnote-ref": "#rrggbb",
     "quote-bar": "#rrggbb",
     "quote-fill": "#rrggbb",

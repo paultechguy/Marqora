@@ -216,10 +216,7 @@ internal sealed class InlineRenderer
                 break;
 
             case TaskList task:
-                // The box in the theme's checkbox color, unless something around it colors it.
-                Append(paragraph, TaskGlyph(
-                    task,
-                    format.Color is null && !format.Hyperlink ? format.WithColor(_colors.TaskCheck) : format));
+                Append(paragraph, TaskBox(task, format));
                 paragraph.AppendChild(new Run(new TabChar()));
                 break;
 
@@ -656,26 +653,30 @@ internal sealed class InlineRenderer
     }
 
     /// <summary>
-    /// The box in front of a task-list item.
+    /// The box in front of a task-list item, as a picture of the box the preview draws: filled
+    /// with the theme's task-check when ticked, an outline in its task-box color when not. See
+    /// TaskBoxPicture for why a picture and not a character.
     ///
-    /// A literal character rather than numbering, because Word's list formats are defined per
-    /// level and not per item: there is no way to say that the third bullet is ticked and the
-    /// fourth is not. Segoe UI Symbol carries both glyphs on every supported version of
-    /// Windows.
+    /// Not numbering either, because Word's list formats are defined per level and not per
+    /// item: there is no way to say that the third bullet is ticked and the fourth is not.
+    ///
+    /// The box is the size of the text it sits in, a square 1em on a side, and lowered below the
+    /// baseline as far as the preview lowers it, so the two line up the same way.
     /// </summary>
-    private static Run TaskGlyph(TaskList task, RunFormat format)
+    private Run TaskBox(TaskList task, RunFormat format)
     {
-        Run run = format.ToRun(task.Checked ? "☒" : "☐");
+        double sizePoints = format.Small
+            ? PaperSpec.Body.SizePoints * 5 / 6
+            : PaperSpec.Body.SizePoints;
 
-        RunProperties properties = run.GetFirstChild<RunProperties>() ?? new RunProperties();
+        Run run = _images.TaskBox(
+            task.Checked,
+            task.Checked ? _colors.TaskCheck : _colors.TaskBox,
+            sizePoints);
 
-        if (run.GetFirstChild<RunProperties>() is null)
-        {
-            run.InsertAt(properties, 0);
-        }
-
-        properties.InsertAt(
-            new RunFonts { Ascii = "Segoe UI Symbol", HighAnsi = "Segoe UI Symbol" },
+        int drop = (int)Math.Round(sizePoints * 2 * TaskBoxPicture.BaselineDrop);
+        run.InsertAt(
+            new RunProperties(new Position { Val = (-drop).ToString(System.Globalization.CultureInfo.InvariantCulture) }),
             0);
 
         return run;

@@ -124,8 +124,8 @@ public partial class ListTests
         string xml = exported.DocumentXml();
 
         xml.ShouldNotContain("numPr");
-        exported.PlainText().ShouldContain("☒");
-        exported.PlainText().ShouldContain("☐");
+        xml.ShouldContain("descr=\"Done\"");
+        xml.ShouldContain("descr=\"Not done\"");
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public partial class ListTests
         // And the sublists are still sublists rather than six paragraphs at one indent.
         xml.ShouldContain("<w:ilvl w:val=\"1\" />");
 
-        exported.PlainText().ShouldContain("☒");
+        xml.ShouldContain("descr=\"Done\"");
         exported.ValidationErrors().ShouldBeEmpty();
     }
 

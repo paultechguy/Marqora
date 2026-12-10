@@ -6832,7 +6832,7 @@
     document.body.appendChild(stage);
 
     try {
-      taskBoxesAsText(stage);
+      taskBoxesAsPictures(stage);
 
       var elements = stage.querySelectorAll('*');
 
@@ -6859,25 +6859,53 @@
   }
 
   /*
-    A task item's box, for the clipboard, as the character the Word export writes.
+    A task item's box, for the clipboard, as the picture the Word export draws.
 
     The preview's box is an <input type="checkbox">, and pasted HTML has no checkbox: Word drops
-    the element, so a task arrived as an ordinary bullet with nothing to say it was a task. The
-    Word export never had the problem, because it writes the box as a character - see TaskGlyph
-    in InlineRenderer.cs - and this is the same character in the same font, ticked or not, so a
-    paste and an export of one list agree.
+    the element, so a task arrived as an ordinary bullet with nothing to say it was a task. No
+    character looks like the preview's box either - see TaskBoxPicture.cs - so the box goes as
+    a placeholder picture carrying what the box looked like here: ticked or not, its color, and
+    its size. The packager draws the PNG from those (TaskBoxPictures.cs), with the same code the
+    Word export uses, so a paste and an export of one list agree and the box is drawn in one
+    place only.
+
+    The color is read from the box as the stylesheet drew it, which by now is the light palette
+    in the export theme, so nothing here names a color.
   */
-  function taskBoxesAsText(stage) {
+  function taskBoxesAsPictures(stage) {
     var boxes = stage.querySelectorAll('.task-list-item input[type="checkbox"]');
 
     for (var i = 0; i < boxes.length; i++) {
-      var glyph = document.createElement('span');
-      glyph.style.fontFamily = "'Segoe UI Symbol'";
-      glyph.textContent = boxes[i].checked || boxes[i].hasAttribute('checked') ? '☒' : '☐';
+      var box = boxes[i];
+      var ticked = box.checked || box.hasAttribute('checked');
+      var style = getComputedStyle(box);
+      var picture = document.createElement('img');
+      var size = Math.round(parseFloat(style.width)) || 16;
 
-      boxes[i].parentNode.replaceChild(glyph, boxes[i]);
-      glyph.parentNode.insertBefore(document.createTextNode(' '), glyph.nextSibling);
+      picture.setAttribute('data-mq-task-box', ticked ? 'ticked' : 'open');
+      picture.setAttribute('data-mq-task-color', hexOf(ticked ? style.backgroundColor : style.borderTopColor));
+      picture.setAttribute('width', String(size));
+      picture.setAttribute('height', String(size));
+      picture.setAttribute('alt', ticked ? 'Done' : 'Not done');
+
+      box.parentNode.replaceChild(picture, box);
+
+      // The space after the box is written by the packager, in the markup Word keeps (see
+      // TaskBoxPictures.cs). The one the item's text starts with goes, or a reader other than
+      // Word would show two.
+      var next = picture.nextSibling;
+      if (next && next.nodeType === 3) { next.nodeValue = next.nodeValue.replace(/^\s+/, ''); }
     }
+  }
+
+  // rgb(r, g, b) as #rrggbb, which is what the packager reads.
+  function hexOf(value) {
+    var parts = /(\d+)\D+(\d+)\D+(\d+)/.exec(value || '');
+    if (!parts) { return ''; }
+
+    return '#' + [parts[1], parts[2], parts[3]].map(function (n) {
+      return ('0' + Number(n).toString(16)).slice(-2);
+    }).join('');
   }
 
   /*
@@ -6940,7 +6968,7 @@
       lead.style.marginLeft = ((level + 1) * TASK_INDENT_EM) + 'em';
       lead.style.textIndent = '-' + TASK_INDENT_EM + 'em';
 
-      // A task's box is already there, as text, from taskBoxesAsText.
+      // A task's box is already there, as a picture, from taskBoxesAsPictures.
       if (!item.classList.contains('task-list-item')) {
         lead.appendChild(document.createTextNode('\u2022 '));
       }
@@ -6972,7 +7000,7 @@
 
   // Whether the lead paragraph holds anything beyond the marker it was given.
   function hasItemText(lead) {
-    return lead.textContent.replace(/[•☐☒]/g, '').trim().length > 0;
+    return lead.textContent.replace(/•/g, '').trim().length > 0;
   }
 
   /*
