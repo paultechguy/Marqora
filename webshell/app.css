@@ -1618,38 +1618,24 @@ a.mq-blocked-media {
   border: 0;
 }
 
-/* Highlights the block the caret is in, so the eye can find it across panes. */
-.mq-preview .mq-active-block {
-  position: relative;
-}
-
 /*
-  The bar sits on ::before for most blocks, and on ::after for a heading.
+  The bar beside the block the caret is in, so the eye can find it across panes. One element
+  beside the article, placed by placeCaretBar in app.js, which says why it is not a ::before on
+  the block any more.
 
-  A heading's ::before is already spoken for by the numbering counters, and an element has
-  only one of each pseudo. Sharing ::before did not fail loudly: the numbering rule is the
-  more specific of the two, so it kept its content and inherited this rule's
-  position/left/width - which squeezed the number into a 2px column at the far left of the
-  pane, but only while the caret was in that heading.
-
-  Headings are the one block that is never a mermaid pre, so moving them to ::after cannot
-  collide with the diagram badge, which owns ::after and is more specific than this.
-
-  A table row never carries the class: a ::before on a <tr> becomes an extra cell. The shell
-  puts it on the row's first cell instead (highlightActiveBlock in app.js).
+  Gray rather than Marqora's teal. The teal stays the same in every color theme, and beside
+  some themes' headings and fills it clashed; a quiet "you are here" mark has no need of a hue.
 */
-.mq-preview .mq-active-block:not(:is(h1, h2, h3, h4, h5, h6))::before,
-.mq-preview :is(h1, h2, h3, h4, h5, h6).mq-active-block::after {
-  content: "";
+.mq-caret-bar {
   position: absolute;
-  left: -1.5em;
-  top: 0.15em;
-  bottom: 0.15em;
+  z-index: 1;
   width: 2px;
   border-radius: 1px;
-  background: var(--mq-accent);
-  opacity: 0.55;
+  background: var(--mq-text-tertiary);
+  pointer-events: none;
 }
+
+.mq-caret-bar[hidden] { display: none; }
 
 /* KaTeX inherits the preview color rather than its own default. */
 .mq-preview .katex { color: inherit; font-size: 1.04em; }
@@ -1849,6 +1835,7 @@ a.mq-blocked-media {
   .mq-bookmark-rail,
   .mq-zoom-badge,
   .mq-link-status,
+  .mq-caret-bar,
   .mq-boot,
   .mq-diagram-frame {
     display: none !important;
@@ -2061,14 +2048,6 @@ a.mq-blocked-media {
     border-bottom: none;
   }
 
-  /*
-    The caret bar is a screen affordance and has no business on paper. Scoped exactly as the
-    rule that draws it, so that hiding it cannot also hide a heading's number: that number is
-    a ::before too, and a blanket .mq-active-block::before here would blank it on whichever
-    heading the caret happened to be in when the document was printed.
-  */
-  .mq-active-block:not(:is(h1, h2, h3, h4, h5, h6))::before,
-  :is(h1, h2, h3, h4, h5, h6).mq-active-block::after { display: none; }
 
   /*
     Print and PDF paint this very page rather than a copy of it, so comments made during a

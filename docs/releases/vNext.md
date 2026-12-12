@@ -16,3 +16,5 @@ A task list's boxes now take the color theme's accent. They used to be drawn was
 They look the same wherever the document goes: the preview, print, PDF, HTML, Folio, Word and Copy as Rich Text. In a PDF made without backgrounds a ticked box still prints filled, since the fill is the mark and not shading. Word and pasted rich text used to show a ☒ character; they now show a small picture of the same box, which every Word reader draws, with "Done" or "Not done" for a screen reader. A box pasted into Word keeps its space before the task's text, where the old character lost it.
 
 ## Fixes
+
+**The preview's caret bar is easier to follow.** The bar beside the caret's block in Side by Side view now shows inside code blocks, marking the line the caret is on, and is gray so it suits any color theme.

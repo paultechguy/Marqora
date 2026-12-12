@@ -93,6 +93,7 @@
     zoomBadge: document.getElementById('zoom-badge'),
     linkStatus: document.getElementById('link-status'),
     bookmarkRail: document.getElementById('bookmark-rail'),
+    caretBar: document.getElementById('caret-bar'),
     boot: document.getElementById('boot')
   };
 
@@ -1772,6 +1773,7 @@
       // Directly rather than through reanchorPreview, which stands down while the preview owns
       // the sync: a picture arriving moves every tick below it either way.
       scheduleBookmarkRail();
+      placeCaretBar();
 
       if (syncOwner !== 'preview') { reanchorPreview(); }
     }).observe(els.preview);
@@ -4223,11 +4225,18 @@
   // ------------------------------------------------------ active block cue
 
   var activeBlock = null;
+  var activeLine = -1;
 
   /*
     The block a source line belongs to: the last one, in document order, starting at or before
-    it. A block nested inside one that starts on the same line is skipped, as buildLineMap skips
-    it, so a list carries the bar rather than its first item.
+    it. Where blocks nest and start on the same line, the innermost one wins: a list's first line
+    is its first item's, a quote's is its first paragraph's, and a table's header line is the
+    header row's. buildLineMap does the opposite and keeps the outermost, which is right for
+    scrolling and was wrong here: the bar ran the height of a whole list or sublist with the
+    caret on its first line, and that line never had the bar to itself.
+
+    A table cell is never chosen: every cell of a row starts on the row's line, and the row is
+    the block a reader sees.
 
     Read from the attributes alone rather than through lineMap, which measures every block.
     This runs the moment a new render lands, before its diagrams have a size, and it has no use
@@ -4239,11 +4248,16 @@
     var lastLine = -1;
 
     for (var i = 0; i < nodes.length; i++) {
-      var line = parseInt(nodes[i].getAttribute('data-src-line'), 10);
-      if (!isFinite(line) || line <= lastLine) { continue; }
+      var node = nodes[i];
+      var line = parseInt(node.getAttribute('data-src-line'), 10);
+      if (!isFinite(line) || line < lastLine) { continue; }
       if (line > zeroBasedLine) { break; }
+      if (node.tagName === 'TD' || node.tagName === 'TH') { continue; }
 
-      chosen = nodes[i];
+      // On the same line, only a block inside the chosen one takes over from it.
+      if (line === lastLine && !(chosen && chosen.contains(node))) { continue; }
+
+      chosen = node;
       lastLine = line;
     }
 
@@ -4253,24 +4267,116 @@
   function highlightActiveBlock(zeroBasedLine) {
     if (state.viewMode !== 'SideBySide') { return; }
 
-    var element = blockForLine(zeroBasedLine);
+    activeBlock = blockForLine(zeroBasedLine);
+    activeLine = zeroBasedLine;
+    placeCaretBar();
+  }
 
-    /*
-      A table row carries its own line, but the bar cannot go on it: a ::before on a <tr> is
-      laid out as one more cell, so the row grew a blank first cell and pushed the rest one
-      column right, wherever the caret was. Its first cell carries the bar instead, which still
-      draws it just left of the table beside that row.
-    */
-    if (element && element.tagName === 'TR' && element.cells.length > 0) {
-      element = element.cells[0];
+  /*
+    The bar is one element beside the article, not a decoration on the block it marks.
+
+    It used to be each block's own ::before, and that kept failing in the same way: a pseudo-
+    element is clipped by any scrolling box it sits in, its own included, and the bar hangs out
+    to the left of its block. A fence's <pre> scrolls sideways, and so does the wrapper around a
+    wide table, so the caret in either lost the bar altogether. Headings had to move it to
+    ::after because their ::before holds the number, and a table row could not have one at all.
+    Standing outside the article, the bar cannot be clipped, and it never reaches an export,
+    which is built from the article alone.
+
+    Measured rather than laid out, so anything that moves the block has to move the bar: the
+    caret, a render, and the ResizeObserver on the article, which sees pictures arriving,
+    diagrams drawn, a zoom step and the pane changing width.
+  */
+  function placeCaretBar() {
+    var bar = els.caretBar;
+    var block = activeBlock;
+
+    if (!bar) { return; }
+
+    if (!block || !block.isConnected || state.viewMode !== 'SideBySide') {
+      bar.hidden = true;
+      return;
     }
 
-    if (!element || element === activeBlock) { return; }
+    var pane = els.previewPane;
+    var paneBox = pane.getBoundingClientRect();
+    var bodyEm = parseFloat(window.getComputedStyle(els.preview).fontSize) || 15.5;
 
-    if (activeBlock) { activeBlock.classList.remove('mq-active-block'); }
-    element.classList.add('mq-active-block');
-    activeBlock = element;
+    // A fence's line is on its <code>; the <pre> is the box a reader sees.
+    var box = block.tagName === 'CODE' && block.parentElement && block.parentElement.tagName === 'PRE'
+      ? block.parentElement
+      : block;
+
+    // A table row's left edge moves as a wide table scrolls sideways, so the scroll is added
+    // back: the bar stays beside the table's left edge as it was before the scroll.
+    var rect = box.getBoundingClientRect();
+    var x = rect.left;
+    var wrapper = box.tagName === 'TR' ? box.closest('.mq-table-scroll') : null;
+    if (wrapper) { x += wrapper.scrollLeft; }
+
+    var reach = 0.26 * bodyEm;
+    var top = rect.top - reach;
+    var bottom = rect.bottom + reach;
+
+    var row = codeRowRect(block, activeLine);
+    if (row) {
+      top = row.top;
+      bottom = row.bottom;
+    }
+
+    /*
+      Never shorter than a line of text, centered on its block. A horizontal rule is a pixel
+      tall, and the bar beside it was a nub that read as a speck rather than a mark; the rule's
+      own margins leave room for a line's height either side of it. A line of code is left
+      its own height, which is a little less, so the bar does not spill onto its neighbors.
+    */
+    var shortest = (parseFloat(window.getComputedStyle(els.preview).lineHeight) || 1.68 * bodyEm);
+    if (!row && bottom - top < shortest) {
+      var middle = (top + bottom) / 2;
+      top = middle - shortest / 2;
+      bottom = middle + shortest / 2;
+    }
+
+    bar.style.left = (x - paneBox.left + pane.scrollLeft - 1.5 * bodyEm) + 'px';
+    bar.style.top = (top - paneBox.top + pane.scrollTop) + 'px';
+    bar.style.height = (bottom - top) + 'px';
+    bar.hidden = false;
   }
+
+  /*
+    The one row of a code block the caret is on, or null for the whole block.
+
+    A code block is the one place a source line is exactly one line on screen: the code never
+    wraps, and each line of it is a row of the same height. Everywhere else the bar marks the
+    whole block - a paragraph's source lines do not survive being wrapped - and a list item and
+    a table row already are blocks of their own.
+
+    A fence starts on its opening line, so its first row is the line after; an indented block
+    has no fence and starts on its first row. The fence lines themselves, and the blank lines
+    below the block, mark the whole of it.
+  */
+  function codeRowRect(block, zeroBasedLine) {
+    if (block.tagName !== 'CODE' || !state.editor) { return null; }
+
+    var model = state.editor.getModel();
+    var start = parseInt(block.getAttribute('data-src-line'), 10);
+    if (!model || !isFinite(start) || start + 1 > model.getLineCount()) { return null; }
+
+    var fenced = FENCE_OPENING.test(model.getLineContent(start + 1));
+    var index = zeroBasedLine - start - (fenced ? 1 : 0);
+
+    // Each line of code is written with its newline, the last one included.
+    var text = block.textContent;
+    var rows = text.split('\n').length - (text.charAt(text.length - 1) === '\n' ? 1 : 0);
+    if (rows < 1 || index < 0 || index >= rows) { return null; }
+
+    var rect = block.getBoundingClientRect();
+    var height = rect.height / rows;
+    return { top: rect.top + index * height, bottom: rect.top + (index + 1) * height };
+  }
+
+  // A fence's opening line, after any quote markers and list marker in front of it.
+  var FENCE_OPENING = /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(?:`{3,}|~{3,})/;
 
   /*
     The bar put back on the caret's block when something other than the caret has moved it.
@@ -4289,13 +4395,12 @@
   /*
     The bar taken off. Called on leaving Side by Side: the bar points the eye from the caret to
     the preview, and in Preview view there is no caret on screen to point from, so a bar left
-    standing marks a paragraph for no reason the reader can see. Done here rather than by
-    scoping the CSS to the view, which would raise that rule over the other ::before and ::after
-    decorations it is meant to lose to.
+    standing marks a paragraph for no reason the reader can see.
   */
   function clearActiveBlock() {
-    if (activeBlock) { activeBlock.classList.remove('mq-active-block'); }
     activeBlock = null;
+    activeLine = -1;
+    placeCaretBar();
   }
 
   /// Set by wireSplitter below, and called when the host asks for an even split.
