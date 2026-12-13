@@ -282,6 +282,8 @@ you decided not to make, which a revert commit tidies up like any other mistake.
   so it follows the point above rather than leading it.
 - **A winget manifest.** Needs a stable asset URL and a SHA256, which is exactly what this
   pipeline now produces. A sensible follow-up once a release exists.
-- **Code signing.** There is no certificate, and there is no plan for one at several hundred
-  dollars a year. `build/installer/README.txt` and the release footer both explain the
-  SmartScreen consequence honestly rather than pretending it away.
+- **Code signing.** There is no certificate yet. Cost is no longer the obstacle it was: Azure
+  Artifact Signing's Basic tier is about $10 a month, though its identity validation takes days
+  to weeks and SmartScreen reputation builds over weeks after that. Until then,
+  `build/installer/README.txt` and the release footer both explain the SmartScreen consequence
+  honestly rather than pretending it away.

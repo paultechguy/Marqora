@@ -51,8 +51,8 @@ so Windows warns the first time; the release page says what you will see and why
 
 **Staying current.** Marqora does not check for updates, because checking would be a network
 call. What it keeps is a clock: every thirty days it puts a line in the status bar suggesting
-you look, and clicking it opens this page in your browser. `Help > Check for Updates` does the
-same thing whenever you want it, and the interval is a preference you can change or switch
+you look, and clicking it opens this page in your browser. `Help > Marqora Releases Online`
+does the same thing whenever you want it, and the interval is a preference you can change or switch
 off. To hear about a release the moment it ships, watch the repository on GitHub — **Watch >
 Custom > Releases** — or subscribe to
 [the releases feed](https://github.com/paultechguy/Marqora/releases.atom) in any feed reader.
