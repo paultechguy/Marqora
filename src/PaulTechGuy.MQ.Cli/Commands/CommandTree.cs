@@ -103,7 +103,7 @@ internal sealed class CommandTree
 
         var from = new Option<string?>("--from")
         {
-            Description = "The heading level numbering starts at. Defaults to the settings in force, then the level the document already numbers from, then h1, as the app's dialog suggests.",
+            Description = "The heading level numbering starts at. Defaults to the level the document already numbers from, then the settings in force, then h1, as the app's dialog suggests.",
             HelpName = "h1|h2|h3",
         }.AcceptOnlyFromAmong("h1", "h2", "h3");
 
@@ -113,10 +113,16 @@ internal sealed class CommandTree
             HelpName = "two-spaces|one-space|dot-space|paren-space",
         }.AcceptOnlyFromAmong("two-spaces", "one-space", "dot-space", "paren-space");
 
+        var allLevels = new Option<bool>("--all-levels")
+        {
+            Description = "Number every level from the start down. Without it, a document that already numbers itself is renumbered only as deep as it numbers, leaving unnumbered sub-sections as they are.",
+        };
+
         command.Options.Add(from);
         command.Options.Add(style);
+        command.Options.Add(allLevels);
 
-        shared.SetAction(command, "number", (context, parse) => NumberVerb.RunAsync(context, parse, inputs, modes, from, style));
+        shared.SetAction(command, "number", (context, parse) => NumberVerb.RunAsync(context, parse, inputs, modes, from, style, allLevels));
 
         return command;
     }

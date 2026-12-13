@@ -428,17 +428,19 @@ out is left as it was and reported.
 
 Also called `number-headings`.
 
-| Option                                                    | What it does                                                                                                                                                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--from <h1\|h2\|h3>`                                     | The heading level numbering starts at. Without it: the settings in force, then the level the document already numbers from, then `h1`, as the app's dialog suggests |
-| `--style <two-spaces\|one-space\|dot-space\|paren-space>` | What follows each number: `1.2  Title`, `1.2 Title`, `1.2. Title` or `1.2) Title`. Without it, the settings in force, or `two-spaces`                               |
-| `--write`, `-w`, `--check`, `--dry-run`, `--base-dir`     | As for `format`                                                                                                                                                     |
+| Option                                                    | What it does                                                                                                                                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--from <h1\|h2\|h3>`                                     | The heading level numbering starts at. Without it: the level the document already numbers from, then the settings in force, then `h1`, as the app's dialog suggests              |
+| `--style <two-spaces\|one-space\|dot-space\|paren-space>` | What follows each number: `1.2  Title`, `1.2 Title`, `1.2. Title` or `1.2) Title`. Without it, the settings in force, or `two-spaces`                                            |
+| `--all-levels`                                            | Number every level from the start down. Without it, a document that already numbers itself is renumbered only as deep as it numbers, so unnumbered sub-sections stay as they are |
+| `--write`, `-w`, `--check`, `--dry-run`, `--base-dir`     | As for `format`                                                                                                                                                                  |
 
 <!-- cli-example: no-output -->
 
 ```powershell
 marqora-cli number --dry-run Guide.md
 marqora-cli number --from h2 --style dot-space --write Guide.md
+marqora-cli number --all-levels --write Guide.md
 ```
 
 ### `unnumber`

@@ -16,8 +16,14 @@ namespace PaulTechGuy.MQ.Cli.Verbs;
 /// that point at a renamed heading along with it.
 ///
 /// Where numbering starts is decided as the app's dialog suggests it: --from when given, then the
-/// heading numbering the settings name, then the level the document already numbers from, then
-/// h1. What follows each number is --style, or the settings' style.
+/// level the document already numbers from (when the settings let a document's own numbering
+/// stand, which is the default), then the heading numbering the settings name, then h1. The app
+/// gets the same order by standing its own numbers down for a document that numbers itself, so
+/// its dialog falls through to the document's level. What follows each number is --style, or the
+/// settings' style.
+///
+/// A document that already numbers itself is renumbered only as deep as it numbers, as the app's
+/// dialog does with its box ticked; --all-levels numbers every level from the start down.
 /// </summary>
 internal static class NumberVerb
 {
@@ -27,7 +33,8 @@ internal static class NumberVerb
         InputOptions inputs,
         ModeOptions modes,
         Option<string?> from,
-        Option<string?> style)
+        Option<string?> style,
+        Option<bool> allLevels)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(parse);
@@ -61,11 +68,13 @@ internal static class NumberVerb
             }
 
             HeadingNumbering start = asked
-                ?? (settings.HeadingNumbering != HeadingNumbering.Off ? settings.HeadingNumbering
+                ?? (scan.IsNumbered && settings.NumberingDefersToDocument ? scan.StartLevel
+                    : settings.HeadingNumbering != HeadingNumbering.Off ? settings.HeadingNumbering
                     : scan.IsNumbered ? scan.StartLevel
                     : HeadingNumbering.FromHeading1);
 
-            HeadingNumberRewriter.Result result = HeadingNumberRewriter.Apply(document.File.Text, start, numberStyle);
+            HeadingNumberRewriter.Result result = HeadingNumberRewriter.Apply(
+                document.File.Text, start, numberStyle, numberedLevelsOnly: !parse.GetValue(allLevels));
 
             DocumentFinding[] uncertain = [.. result.UncertainLines.Select(line => new DocumentFinding(
                 line,

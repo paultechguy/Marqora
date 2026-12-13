@@ -564,4 +564,95 @@ public class HeadingNumberRewriterTests
             ## 1.2. Today
             """);
     }
+
+    // ------------------------------------------------------------ only the levels already numbered
+
+    private static string Renumber(string markdown, HeadingNumbering start = HeadingNumbering.FromHeading2) =>
+        HeadingNumberRewriter.Apply(markdown, start, HeadingNumberStyle.DotSpace, numberedLevelsOnly: true).Text;
+
+    [Fact]
+    public void Renumbering_only_numbered_levels_leaves_bare_sub_sections_alone()
+    {
+        // A section inserted between 1 and 2; the sub-sections were never numbered, and one opens
+        // with a letter-suffixed label that is words rather than a number.
+        Renumber(
+            """
+            # Plan
+            ## 0. Summary
+            ### Settled
+            ## Inserted
+            ## 1. Today
+            ### 1a. Later
+            ## 2. Risks
+            """).ShouldBe(
+            """
+            # Plan
+            ## 0. Summary
+            ### Settled
+            ## 1. Inserted
+            ## 2. Today
+            ### 1a. Later
+            ## 3. Risks
+            """);
+    }
+
+    [Fact]
+    public void A_numbered_level_is_renumbered_in_full_including_its_new_headings()
+    {
+        Renumber(
+            """
+            ## 1. A
+            ### 1.1. One
+            ### New
+            #### Deep
+            ## 2. B
+            """).ShouldBe(
+            """
+            ## 1. A
+            ### 1.1. One
+            ### 1.2. New
+            #### Deep
+            ## 2. B
+            """);
+    }
+
+    [Fact]
+    public void Only_numbered_levels_changes_nothing_for_a_document_without_numbers()
+    {
+        Renumber(
+            """
+            ## A
+            ### One
+            """).ShouldBe(
+            """
+            ## 1. A
+            ### 1.1. One
+            """);
+    }
+
+    [Fact]
+    public void Only_numbered_levels_is_ignored_when_the_count_starts_below_them()
+    {
+        // The document numbers "##", but the count was asked to start at "###": there is no depth
+        // of its own at or below the start to keep, so every level from there down is numbered.
+        Renumber(
+            """
+            ## 1. A
+            ### One
+            ## 2. B
+            """,
+            HeadingNumbering.FromHeading3).ShouldBe(
+            """
+            ## A
+            ### 1. One
+            ## B
+            """);
+    }
+
+    [Fact]
+    public void The_numbered_depth_is_the_deepest_level_carrying_a_real_number()
+    {
+        HeadingNumberRewriter.Read("# T\n## 1 A\n### 1.1 B\n#### Deep\n## 2 C\n").NumberedDepth.ShouldBe(3);
+        HeadingNumberRewriter.Read("# T\n## A\n").NumberedDepth.ShouldBe(0);
+    }
 }

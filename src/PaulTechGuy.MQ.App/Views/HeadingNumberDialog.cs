@@ -17,10 +17,16 @@ namespace PaulTechGuy.MQ.App.Views;
 /// dialog that asked it from scratch would be asking the user to repeat a decision they made
 /// with Alt+Shift+2 a moment ago.
 ///
-/// What it deliberately does not offer is a numbering style — A., I., 1.a.i — or a depth limit.
-/// Both are real Word features and both would put the file out of step with the screen, because
-/// the preview can render neither. A number written into the markdown that the preview cannot
-/// reproduce is a number the user cannot check.
+/// What it deliberately does not offer is a numbering style — A., I., 1.a.i — or a free depth
+/// limit. Both are real Word features and both would put the file out of step with the screen,
+/// because the preview can render neither. A number written into the markdown that the preview
+/// cannot reproduce is a number the user cannot check.
+///
+/// The one depth it does offer is the document's own. A document that numbers its "##" sections
+/// and leaves its "###" sub-sections bare is renumbered as it is written, ticked by default,
+/// because that is what renumbering after an insert means. It is not the free limit above: the
+/// depth is one the author already chose, and the preview's numbers are already stood down for a
+/// document that numbers itself, so there is nothing on screen for the file to disagree with.
 ///
 /// Built in code rather than XAML, matching <see cref="FormatOptionsDialog"/>: the separator
 /// list is generated from the enum, and the buttons come from the ContentDialog template, which
@@ -47,6 +53,8 @@ internal sealed class HeadingNumberDialog : ContentDialog
     private readonly TextBlock _count = new() { TextWrapping = TextWrapping.Wrap };
     private readonly IReadOnlyList<int> _headingLevels;
     private readonly bool _renumbering;
+    private readonly int _numberedDepth;
+    private readonly CheckBox? _numberedOnly;
 
     /// <param name="headingLevels">
     /// The level of every heading that can carry a number — one entry per heading, empty ones
@@ -54,14 +62,36 @@ internal sealed class HeadingNumberDialog : ContentDialog
     /// from this whenever the level changes, so it never claims a number the chosen level would
     /// not produce.
     /// </param>
+    /// <param name="numberedDepth">
+    /// The deepest level the document already numbers, 0 for none. The box offering to stop
+    /// there appears only when some heading sits deeper, because otherwise it changes nothing.
+    /// </param>
     public HeadingNumberDialog(
         HeadingNumbering suggested,
         HeadingNumberStyle style,
         IReadOnlyList<int> headingLevels,
-        bool renumbering)
+        bool renumbering,
+        int numberedDepth)
     {
         _headingLevels = headingLevels;
         _renumbering = renumbering;
+        _numberedDepth = numberedDepth;
+
+        if (renumbering && numberedDepth > 0 && headingLevels.Any(level => level > numberedDepth))
+        {
+            _numberedOnly = new CheckBox
+            {
+                Content = "Only levels already numbered",
+                IsChecked = true,
+            };
+
+            ToolTipService.SetToolTip(
+                _numberedOnly,
+                $"Leave headings below level {numberedDepth} as they are, since this document does not number them");
+
+            _numberedOnly.Checked += (_, _) => RefreshCount();
+            _numberedOnly.Unchecked += (_, _) => RefreshCount();
+        }
 
         Title = renumbering ? "Renumber Sections" : "Number Sections";
         PrimaryButtonText = renumbering ? "Renumber" : "Number";
@@ -128,6 +158,12 @@ internal sealed class HeadingNumberDialog : ContentDialog
         Styles[Math.Clamp(_style.SelectedIndex, 0, Styles.Length - 1)].Style;
 
     /// <summary>
+    /// Whether to renumber only as deep as the document already numbers. False when the box was
+    /// never offered.
+    /// </summary>
+    public bool NumberedLevelsOnly => _numberedOnly?.IsChecked ?? false;
+
+    /// <summary>
     /// Restates how many headings the chosen level reaches.
     ///
     /// A heading takes a number exactly when it sits at or below the level the count starts
@@ -137,7 +173,11 @@ internal sealed class HeadingNumberDialog : ContentDialog
     private void RefreshCount()
     {
         int start = (int)Start;
-        int numbered = _headingLevels.Count(level => level >= start);
+
+        // The same rule as HeadingNumberRewriter.DeepestLevelToNumber: the document's own depth
+        // holds only when it sits at or below the chosen start.
+        int deepest = NumberedLevelsOnly && _numberedDepth >= start ? _numberedDepth : int.MaxValue;
+        int numbered = _headingLevels.Count(level => level >= start && level <= deepest);
         string verb = _renumbering ? "renumbered" : "numbered";
 
         _count.Text = numbered switch
@@ -169,6 +209,11 @@ internal sealed class HeadingNumberDialog : ContentDialog
         }
 
         panel.Children.Add(levels);
+
+        if (_numberedOnly is not null)
+        {
+            panel.Children.Add(_numberedOnly);
+        }
 
         var styleRow = new StackPanel
         {

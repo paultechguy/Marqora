@@ -4927,7 +4927,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         HeadingNumberChoice? chosen = await _formatDialogs
             .RequestHeadingNumbersAsync(
-                suggested, _settings.Current.HeadingNumberStyle, levels, scan.IsNumbered)
+                suggested, _settings.Current.HeadingNumberStyle, levels, scan.IsNumbered, scan.NumberedDepth)
             .ConfigureAwait(true);
 
         if (chosen is not { } choice)
@@ -4938,7 +4938,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings.Update(s => s with { HeadingNumberStyle = choice.Style });
 
         HeadingNumberRewriter.Result result =
-            HeadingNumberRewriter.Apply(document.Text, choice.Start, choice.Style);
+            HeadingNumberRewriter.Apply(document.Text, choice.Start, choice.Style, choice.NumberedLevelsOnly);
 
         if (result.IsUnchanged)
         {

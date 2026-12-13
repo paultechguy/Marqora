@@ -123,6 +123,14 @@ public static class HeadingNumberDetector
 
         /// <summary>How many headings carry a number this judged to be real.</summary>
         public int NumberedCount => Numbered.Count(numbered => numbered);
+
+        /// <summary>
+        /// The deepest heading level carrying a number judged to be real, or 0 when none does.
+        /// A document numbering its "##" sections and leaving its "###" sub-sections alone is
+        /// numbered to depth 2, and a renumber can stop there rather than numbering the rest.
+        /// </summary>
+        public int NumberedDepth =>
+            Enumerable.Range(0, Headings.Count).Where(i => Numbered[i]).Select(i => Headings[i].Level).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>Reads <paramref name="lines"/> and judges what it finds.</summary>

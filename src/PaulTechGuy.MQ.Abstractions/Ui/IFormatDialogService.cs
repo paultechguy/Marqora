@@ -16,7 +16,12 @@ public readonly record struct FormatChoice(FormatOptions Rules, bool SelectionOn
 /// <summary>What the user chose in the heading numbering dialog.</summary>
 /// <param name="Start">The level the count begins at. Never <see cref="HeadingNumbering.Off"/>.</param>
 /// <param name="Style">The separator to write, and to remember.</param>
-public readonly record struct HeadingNumberChoice(HeadingNumbering Start, HeadingNumberStyle Style);
+/// <param name="NumberedLevelsOnly">
+/// Renumber only as deep as the document already numbers itself, leaving unnumbered sub-sections
+/// as they are. Only ever true for a document that numbers itself.
+/// </param>
+public readonly record struct HeadingNumberChoice(
+    HeadingNumbering Start, HeadingNumberStyle Style, bool NumberedLevelsOnly = false);
 
 /// <summary>The size chosen for a new table: columns, and rows under the header.</summary>
 public readonly record struct TableSize(int Columns, int Rows);
@@ -50,6 +55,10 @@ public interface IFormatDialogService
     /// one entry each, so the dialog can restate its count as the chosen level moves rather
     /// than quoting a figure that was only true for the level it opened on.
     ///
+    /// <paramref name="numberedDepth"/> is the deepest level the document already numbers, 0 when
+    /// it numbers none. When some heading sits deeper than that, the dialog offers to renumber
+    /// only the levels already numbered, ticked, and counts accordingly.
+    ///
     /// Returns null if the user cancelled, in which case nothing is written or remembered.
     /// </summary>
     Task<HeadingNumberChoice?> RequestHeadingNumbersAsync(
@@ -57,6 +66,7 @@ public interface IFormatDialogService
         HeadingNumberStyle style,
         IReadOnlyList<int> headingLevels,
         bool renumbering,
+        int numberedDepth,
         CancellationToken cancellationToken = default);
 
     /// <summary>

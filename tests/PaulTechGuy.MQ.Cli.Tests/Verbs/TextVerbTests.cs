@@ -62,9 +62,13 @@ public sealed class TextVerbTests
         using var workspace = new Workspace();
         workspace.Copy(Ultimate, "u.md");
 
-        string expected = HeadingNumberRewriter.Apply(workspace.Read("u.md"), start, numberStyle).Text;
+        // The app's dialog opens with "Only levels already numbered" ticked, so the default here
+        // is the same, and --all-levels is the box unticked.
+        string expected = HeadingNumberRewriter.Apply(workspace.Read("u.md"), start, numberStyle, numberedLevelsOnly: true).Text;
+        string everyLevel = HeadingNumberRewriter.Apply(workspace.Read("u.md"), start, numberStyle).Text;
 
         (await PrintAsync(workspace, "number", "--from", from, "--style", style, "u.md")).ShouldBe(expected);
+        (await PrintAsync(workspace, "number", "--from", from, "--style", style, "--all-levels", "u.md")).ShouldBe(everyLevel);
     }
 
     /// <summary>Without --from, numbering starts where the app's dialog suggests: the level the document already numbers from, then h1.</summary>
@@ -307,5 +311,43 @@ public sealed class TextVerbTests
 
         result.Out.ShouldContain("sequenceDiagram\n  A->>B: hi\n");
         result.Error.ShouldContain("a.md:6: info: Diagram 2 is a kind with no direction to set");
+    }
+
+    /// <summary>
+    /// A document that numbers itself is renumbered from its own level even when the settings name
+    /// another, because the app stands its own numbers down for such a document and its dialog then
+    /// suggests the document's level. A title must not be numbered just because the preference
+    /// counts from h1.
+    /// </summary>
+    [Fact]
+    public async Task Number_without_from_prefers_the_documents_own_level_to_the_settings()
+    {
+        using var workspace = new Workspace();
+        workspace.Text("h1.json", """{ "headingNumbering": "FromHeading1" }""");
+        workspace.Text("numbered.md", "# Title\n## 1  A\n## 2  B\n");
+        workspace.Text("plain.md", "# Title\n## A\n");
+
+        (await PrintAsync(workspace, "number", "--settings", "h1.json", "numbered.md")).ShouldBe("# Title\n## 1  A\n## 2  B\n");
+        (await PrintAsync(workspace, "number", "--settings", "h1.json", "plain.md")).ShouldBe("# 1  Title\n## 1.1  A\n");
+    }
+
+    [Fact]
+    public async Task Number_with_the_document_not_deferred_to_follows_the_settings()
+    {
+        using var workspace = new Workspace();
+        workspace.Text("h1.json", """{ "headingNumbering": "FromHeading1", "deferToDocumentNumbering": false }""");
+        workspace.Text("numbered.md", "# Title\n## 1  A\n## 2  B\n");
+
+        (await PrintAsync(workspace, "number", "--settings", "h1.json", "numbered.md")).ShouldBe("# 1  Title\n## 1.1  A\n## 1.2  B\n");
+    }
+
+    [Fact]
+    public async Task Number_leaves_unnumbered_sub_sections_alone_unless_asked_for_all_levels()
+    {
+        using var workspace = new Workspace();
+        workspace.Text("a.md", "# Title\n## 1  A\n### Detail\n## Inserted\n## 2  B\n");
+
+        (await PrintAsync(workspace, "number", "a.md")).ShouldBe("# Title\n## 1  A\n### Detail\n## 2  Inserted\n## 3  B\n");
+        (await PrintAsync(workspace, "number", "--all-levels", "a.md")).ShouldBe("# Title\n## 1  A\n### 1.1  Detail\n## 2  Inserted\n## 3  B\n");
     }
 }

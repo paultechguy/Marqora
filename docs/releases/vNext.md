@@ -35,4 +35,8 @@ A CSV or tab-separated copy pastes into Excel and Word as real cells, not as one
 
 **Section numbers that start at 0 are recognized.** A document numbering its sections 0, 1, 2… was read as unnumbered, so Remove Section Numbers said there was nothing to remove and the preview and outline showed Marqora's numbers beside the document's own. Such a document is now recognized: Remove Section Numbers takes the numbers out, the preview leaves them alone, and Number Sections renumbers it from 0. The same applies to `marqora-cli number` and `unnumber`.
 
+**Renumbering leaves unnumbered sub-sections alone.** Number Sections on a document that already numbers its sections, but not their sub-sections, used to number the sub-sections too. Its dialog now has a box, ticked by default, that renumbers only the levels already numbered, so inserting a section and renumbering fixes the numbers you have without adding new ones. Untick it to number every level. `marqora-cli number` does the same, and `--all-levels` numbers everything.
+
+**`marqora-cli number` starts where the app does.** Without `--from`, a document that already numbers itself is now renumbered from its own level, as the app's dialog suggests, rather than from the level named in Preferences. Before, a Preferences setting of Heading 1 numbered the title of a document whose sections started at Heading 2.
+
 **A small wording change to the splash screen's tagline.** It now reads "Private by design · No account · No cloud".

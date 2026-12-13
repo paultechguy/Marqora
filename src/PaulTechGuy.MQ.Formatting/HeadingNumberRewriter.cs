@@ -133,8 +133,18 @@ public static class HeadingNumberRewriter
     /// A document that counts from zero keeps counting from zero when it is renumbered from the
     /// level it already counts from. Renumbered from another level it is a new numbering, and
     /// starts at 1 like any other.
+    ///
+    /// <paramref name="numberedLevelsOnly"/> renumbers a document only as deep as it already
+    /// numbers itself: one whose "##" sections carry numbers and whose "###" sub-sections do not
+    /// keeps its sub-sections as they are. It changes nothing for a document that does not number
+    /// itself, or one whose numbers all sit above <paramref name="start"/> — there is no depth to
+    /// keep, so every level from the start down is numbered as usual.
     /// </summary>
-    public static Result Apply(string markdown, HeadingNumbering start, HeadingNumberStyle style)
+    public static Result Apply(
+        string markdown,
+        HeadingNumbering start,
+        HeadingNumberStyle style,
+        bool numberedLevelsOnly = false)
     {
         ArgumentNullException.ThrowIfNull(markdown);
 
@@ -162,6 +172,7 @@ public static class HeadingNumberRewriter
 
         int first = scan.IsNumbered && scan.StartLevel == start ? scan.FirstNumber : 1;
         IReadOnlyList<string> numbers = HeadingNumbers.Compute(levels, start, first);
+        int deepest = DeepestLevelToNumber(scan, start, numberedLevelsOnly);
         string?[] rewritten = new string?[scan.Headings.Count];
 
         for (int i = 0; i < scan.Headings.Count; i++)
@@ -177,6 +188,14 @@ public static class HeadingNumberRewriter
                 continue;
             }
 
+            // Below the depth the document numbers to, left exactly as written. Its own counter
+            // still runs, which costs nothing: a deeper heading only ever resets the levels
+            // beneath it, so the numbers written above it are the same either way.
+            if (heading.Level > deepest)
+            {
+                continue;
+            }
+
             // Only a prefix this document was judged to own may be dropped. Anything else at
             // the front of a heading is words, and the new number goes in front of it.
             string body = scan.Numbered[i] ? heading.Title : heading.Text;
@@ -186,6 +205,21 @@ public static class HeadingNumberRewriter
         }
 
         return Splice(markdown, lines, starts, scan, rewritten);
+    }
+
+    /// <summary>
+    /// The deepest heading level a renumber writes into: the depth the document already numbers
+    /// to when only those levels were asked for and there is such a depth at or below the start,
+    /// and every level otherwise.
+    /// </summary>
+    public static int DeepestLevelToNumber(
+        HeadingNumberDetector.Scan scan, HeadingNumbering start, bool numberedLevelsOnly)
+    {
+        ArgumentNullException.ThrowIfNull(scan);
+
+        int depth = scan.NumberedDepth;
+
+        return numberedLevelsOnly && scan.IsNumbered && depth >= (int)start ? depth : int.MaxValue;
     }
 
     /// <summary>The number dressed for the source, as <see cref="HeadingNumberStyle"/> asks.</summary>

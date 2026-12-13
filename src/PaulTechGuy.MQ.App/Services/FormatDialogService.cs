@@ -44,6 +44,7 @@ public sealed class FormatDialogService(WindowContext window, ILogger<FormatDial
         HeadingNumberStyle style,
         IReadOnlyList<int> headingLevels,
         bool renumbering,
+        int numberedDepth,
         CancellationToken cancellationToken = default)
     {
         if (window.XamlRoot is null)
@@ -54,10 +55,10 @@ public sealed class FormatDialogService(WindowContext window, ILogger<FormatDial
 
         try
         {
-            var dialog = new HeadingNumberDialog(suggested, style, headingLevels, renumbering).AnchorTo(window.Root);
+            var dialog = new HeadingNumberDialog(suggested, style, headingLevels, renumbering, numberedDepth).AnchorTo(window.Root);
 
             return await dialog.ShowAsync() == ContentDialogResult.Primary
-                ? new HeadingNumberChoice(dialog.Start, dialog.NumberStyle)
+                ? new HeadingNumberChoice(dialog.Start, dialog.NumberStyle, dialog.NumberedLevelsOnly)
                 : null;
         }
         catch (Exception ex)
