@@ -197,6 +197,61 @@ internal static class Win32Dialogs
     }
 
     /// <summary>
+    /// Shows the Save dialog with several file types to choose between, and says which was chosen
+    /// as well as where. Two types may share an extension - comma and semicolon CSV are both .csv -
+    /// so the path alone cannot tell them apart; the type's position can.
+    /// </summary>
+    /// <returns>The path and the zero-based position of the chosen type, or null when canceled.</returns>
+    public static (string Path, int Type)? SaveFileOfType(
+        IntPtr owner,
+        string title,
+        string? suggestedFileName,
+        IReadOnlyList<(string Label, string Extension)> types,
+        int selected,
+        Guid? purpose = null,
+        string? forceFolder = null)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+
+        var dialog = (IFileSaveDialog)new FileSaveDialogRcw();
+
+        try
+        {
+            dialog.SetOptions(FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST | FOS_STRICTFILETYPES);
+            dialog.SetTitle(title);
+
+            COMDLG_FILTERSPEC[] filters = [.. types.Select(t => new COMDLG_FILTERSPEC { pszName = t.Label, pszSpec = "*" + t.Extension })];
+            int start = Math.Clamp(selected, 0, types.Count - 1);
+
+            dialog.SetFileTypes((uint)filters.Length, filters);
+            dialog.SetFileTypeIndex((uint)start + 1);
+            dialog.SetDefaultExtension(types[start].Extension.TrimStart('.'));
+
+            Remember(dialog, purpose);
+            StartIn(dialog, forceFolder);
+
+            if (!string.IsNullOrWhiteSpace(suggestedFileName))
+            {
+                dialog.SetFileName(suggestedFileName);
+            }
+
+            if (Show(dialog, owner) is not { } path)
+            {
+                return null;
+            }
+
+            // One-based, as the dialog counts its types.
+            dialog.GetFileTypeIndex(out uint chosen);
+
+            return (path, Math.Clamp((int)chosen - 1, 0, types.Count - 1));
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(dialog);
+        }
+    }
+
+    /// <summary>
     /// Shows the folder picker. This is the Open dialog with FOS_PICKFOLDERS, which is how
     /// the modern folder chooser is produced; there is no separate folder dialog class.
     /// </summary>

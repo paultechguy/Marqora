@@ -582,6 +582,11 @@
         var diagram = e.target.closest ? e.target.closest('pre.mermaid[data-mq-diagram]') : null;
         var diagramSvg = diagram ? diagram.querySelector('svg') : null;
 
+        // A table in the preview, by the source line of its header as the preview drew it: the
+        // host copies it from the text that drawing came from. Copying only reads, so it is
+        // offered here; nothing on this menu writes.
+        var table = pane === 'Preview' && e.target.closest ? e.target.closest('table[data-src-line]') : null;
+
         post('contextMenu', {
           pane: pane,
           x: Math.round(e.clientX),
@@ -603,6 +608,7 @@
           // The same picture, as loaded, when it can open in a window of its own - what the
           // Open Image items need. Empty on a linked, blocked or unloaded picture.
           openableImage: openable ? (openable.currentSrc || openable.src) : '',
+          tableLine: table ? Number(table.getAttribute('data-src-line')) : -1,
 
           // Empty when the pointer was not over a misspelling, which is how the host decides
           // whether to offer suggestions at all. Zero-based, like every other position the
@@ -793,6 +799,30 @@
     the rest of the decision - a read-only tab, a document with no headings - because it owns
     those facts.
   */
+  /*
+    Edit > Copy Table As, as a list at the caret: Ctrl+Shift+Alt+C. The host shows the list and
+    decides whether the caret is in a table, as it does for the menus; this side only knows
+    where the caret is on screen. Silent in Preview view, where there is no caret to put it at.
+  */
+  function requestTableCopyAtCaret() {
+    var editor = state.editor;
+    var model = editor && editor.getModel();
+
+    if (!model || state.viewMode === 'Preview') { return; }
+
+    var position = editor.getPosition();
+    var visible = position && editor.getScrolledVisiblePosition(position);
+
+    if (!visible) { return; }
+
+    var host = els.monacoHost.getBoundingClientRect();
+
+    post('tableCopyRequested', {
+      x: Math.round(host.left + visible.left),
+      y: Math.round(host.top + visible.top + visible.height)
+    });
+  }
+
   function requestReferenceAtCaret() {
     var editor = state.editor;
     var model = editor && editor.getModel();
@@ -5506,6 +5536,23 @@
     });
 
     /*
+      Ctrl+Shift+Alt+C, Copy Table As at the caret. Not a HOST_SHORTCUTS entry: on a keyboard
+      whose AltGr is Ctrl+Alt, Shift+AltGr+C types a letter (Ć in Polish), and only the key event
+      can tell the two apart. The shortcut entries are run without their event, so this one reads
+      its own and stands down for AltGr, leaving the letter to be typed.
+    */
+    state.editor.onKeyDown(function (e) {
+      var key = e.browserEvent;
+
+      if (!key || key.code !== 'KeyC' || !key.ctrlKey || !key.shiftKey || !key.altKey || key.metaKey) { return; }
+      if (key.getModifierState && key.getModifierState('AltGraph')) { return; }
+
+      e.preventDefault();
+      e.stopPropagation();
+      requestTableCopyAtCaret();
+    });
+
+    /*
       The other half, for wherever in the page the keyboard is when the editor does not
       have it - the preview, the splitter, the article after a click on a heading.
 
@@ -9716,6 +9763,11 @@
     // The Insert menu's route to the picker. Answered with referenceRequested, as Ctrl+R is.
     requestReference: function () {
       requestReferenceAtCaret();
+    },
+
+    // Copy Table As's list from the chrome's Ctrl+Shift+Alt+C. Answered with tableCopyRequested.
+    requestTableCopy: function () {
+      requestTableCopyAtCaret();
     },
 
     insertReference: function (p) {

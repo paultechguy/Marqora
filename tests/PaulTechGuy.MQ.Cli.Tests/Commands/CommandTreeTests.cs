@@ -17,7 +17,7 @@ public sealed class CommandTreeTests
     public static TheoryData<string> Verbs =>
     [
         "format", "number", "unnumber", "replace", "renumber-lists", "diagram-layout",
-        "check", "toc", "outline", "unpack", "folio", "version",
+        "check", "toc", "outline", "tables", "unpack", "folio", "version",
         "themes list", "export html", "export pdf", "export word",
     ];
 
@@ -51,6 +51,7 @@ public sealed class CommandTreeTests
             "marqora-cli outline",
             "marqora-cli renumber-lists",
             "marqora-cli replace",
+            "marqora-cli tables",
             "marqora-cli themes list",
             "marqora-cli toc",
             "marqora-cli unnumber",

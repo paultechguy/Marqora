@@ -206,8 +206,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConvertToTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableFromFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditTable))]
+    [NotifyPropertyChangedFor(nameof(CanCopyTableAtCaret))]
+    [NotifyCanExecuteChangedFor(nameof(CopyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveTableAsCsvCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
@@ -354,6 +359,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConvertToTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableFromFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
@@ -513,8 +520,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConvertToTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableFromFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditTable))]
+    [NotifyPropertyChangedFor(nameof(CanCopyTableAtCaret))]
+    [NotifyCanExecuteChangedFor(nameof(CopyTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveTableAsCsvCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteFormatCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
@@ -9330,6 +9342,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _caretSelection = context?.Selection;
         _caretSelectionDocument = context?.DocumentId ?? Guid.Empty;
 
+        // Copy Table As names the rows a selection covers before it is clicked.
+        RefreshSelectedTableRows(CaretInTable ? TableAtLine(CursorLine - 1) : null);
+
         IsBoldActive = marks.Bold;
         IsItalicActive = marks.Italic;
         IsStrikethroughActive = marks.Strikethrough;
@@ -10278,6 +10293,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConvertToTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableFromFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]
@@ -10815,6 +10832,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         RenderedMarkdown rendered = await Task.Run(() => _renderer.Render(text, numbering))
             .ConfigureAwait(true);
+
+        // The text the preview is about to show, kept by reference so a table right-clicked in
+        // the preview copies from what was drawn rather than from source that has moved on.
+        _renderedText[documentId] = text;
 
         // Recorded on the way past, so the live-applying Preferences window can tell which
         // documents a changed preference actually moves. See ReapplyHeadingNumberingAsync.

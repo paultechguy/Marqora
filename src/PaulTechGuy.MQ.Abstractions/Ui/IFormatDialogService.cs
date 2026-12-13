@@ -76,4 +76,20 @@ public interface IFormatDialogService
     Task<TableSize?> RequestTableSizeAsync(
         TableSize suggested,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asks how to split <paramref name="text"/> into a table, with a preview of the table each
+    /// choice makes. Opens on <paramref name="start"/>; <paramref name="detected"/> marks the
+    /// separator the text was found to use. Returns null if the user canceled.
+    /// </summary>
+    /// <param name="title">Convert to Table, Paste as Table or Table from CSV File: whichever was asked for.</param>
+    /// <param name="verb">The commit button's word.</param>
+    Task<ConvertToTableOptions?> RequestConvertToTableAsync(
+        string text,
+        ConvertToTableOptions start,
+        TableSeparator? detected,
+        IReadOnlyList<string> notes,
+        string title,
+        string verb,
+        CancellationToken cancellationToken = default);
 }

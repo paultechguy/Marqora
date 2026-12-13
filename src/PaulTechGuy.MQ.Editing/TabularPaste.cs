@@ -46,7 +46,9 @@ public static class TabularPaste
             return null;
         }
 
-        List<List<string>> rows = Split(body);
+        // Tab-separated, quoted as a spreadsheet quotes; a blank line is a row of one empty cell,
+        // which is what fails the grid test below.
+        IReadOnlyList<IReadOnlyList<string>> rows = DelimitedText.Read(body, '\t', quotes: true, skipBlank: false).Rows;
 
         if (requireGrid
             && (rows.Count < 2 || rows[0].Count < 2 || rows.Any(r => r.Count != rows[0].Count)))
@@ -89,94 +91,5 @@ public static class TabularPaste
         }
 
         return builder.ToString().Trim();
-    }
-
-    /// <summary>
-    /// Splits the text into rows of cells. A cell that starts with a double quote is quoted only
-    /// when the closing quote is followed by a tab, a line break or the end; otherwise the quote
-    /// is part of the cell, as in <c>5" pipe</c>.
-    /// </summary>
-    private static List<List<string>> Split(string body)
-    {
-        var rows = new List<List<string>>();
-        var row = new List<string>();
-        int i = 0;
-
-        while (true)
-        {
-            string cell;
-
-            if (i < body.Length && body[i] == '"' && TryQuoted(body, i, out string quoted, out int after))
-            {
-                cell = quoted;
-                i = after;
-            }
-            else
-            {
-                int stop = i;
-
-                while (stop < body.Length && body[stop] != '\t' && body[stop] != '\n')
-                {
-                    stop++;
-                }
-
-                cell = body[i..stop];
-                i = stop;
-            }
-
-            row.Add(cell);
-
-            if (i >= body.Length)
-            {
-                rows.Add(row);
-
-                return rows;
-            }
-
-            if (body[i] == '\n')
-            {
-                rows.Add(row);
-                row = [];
-            }
-
-            i++;
-        }
-    }
-
-    private static bool TryQuoted(string body, int start, out string value, out int after)
-    {
-        var builder = new StringBuilder();
-        int i = start + 1;
-
-        while (i < body.Length)
-        {
-            if (body[i] == '"')
-            {
-                if (i + 1 < body.Length && body[i + 1] == '"')
-                {
-                    builder.Append('"');
-                    i += 2;
-                    continue;
-                }
-
-                if (i + 1 == body.Length || body[i + 1] is '\t' or '\n')
-                {
-                    value = builder.ToString();
-                    after = i + 1;
-
-                    return true;
-                }
-
-                break;
-            }
-
-            builder.Append(body[i]);
-            i++;
-        }
-
-        value = string.Empty;
-        after = start;
-
-        return false;
     }
 }

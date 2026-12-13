@@ -615,6 +615,36 @@ public sealed record AppSettings
     /// </summary>
     public bool PasteTabularAsTable { get; set; }
 
+    /// <summary>
+    /// What a table copied as CSV or tab-separated text holds in its cells: the words the preview
+    /// shows, or the markdown as written. The Markdown format always copies the markdown.
+    /// </summary>
+    public TableCopyCellText TableCopyCellText { get; set; } = TableCopyCellText.Plain;
+
+    /// <summary>
+    /// Put an HTML table on the clipboard beside a CSV or tab-separated copy, so a spreadsheet or a
+    /// letter pastes real cells whichever separator was chosen. On by default.
+    /// </summary>
+    public bool TableCopyIncludesHtml { get; set; } = true;
+
+    /// <summary>
+    /// Keep a copied cell that starts like a spreadsheet formula from running as one when pasted:
+    /// an apostrophe before it in text, the spreadsheet's text format in HTML. On by default.
+    /// </summary>
+    public bool TableCopyGuardsFormulas { get; set; } = true;
+
+    /// <summary>
+    /// The format Copy Table As used last, which the keyboard's list starts on. Not a preference:
+    /// the format is chosen at each copy, and this only remembers the choice.
+    /// </summary>
+    public TableCopyFormat LastTableCopyFormat { get; set; } = TableCopyFormat.Csv;
+
+    /// <summary>
+    /// The choices Convert to Table's dialog was last closed with, which it opens on next time
+    /// unless the text names its own separator. Not a preference: only the memory of a choice.
+    /// </summary>
+    public ConvertToTableOptions LastConvertToTable { get; set; } = new();
+
     /// <summary>Close a bracket, quote or emphasis marker as it is typed.</summary>
     public bool AutoCloseBrackets { get; set; } = true;
 

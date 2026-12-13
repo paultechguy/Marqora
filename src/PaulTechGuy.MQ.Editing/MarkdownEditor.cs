@@ -3,6 +3,7 @@
 
 using PaulTechGuy.MQ.Abstractions.Editing;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Markdown;
 
 namespace PaulTechGuy.MQ.Editing;
 
@@ -145,5 +146,56 @@ public sealed class MarkdownEditor : IMarkdownEditor
         ArgumentNullException.ThrowIfNull(context);
 
         return context.Lines.Count == 0 ? EditResult.None : ListRenumber.Apply(context, numbering);
+    }
+
+    public TableSource FindTableSource(EditContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return TableBlock.Find(context);
+    }
+
+    public EditResult ConvertToTable(EditContext context, TableSource source, ConvertToTableOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (source.Refusal is { } refusal)
+        {
+            return EditResult.Refused(refusal);
+        }
+
+        int found = TableBlock.Relocate(context.Lines, source with { FirstLine = source.FirstLine - context.FirstLine });
+
+        if (found < 0)
+        {
+            return EditResult.Refused("Convert to Table did nothing: those lines changed while the dialog was open");
+        }
+
+        TableConversion table = TableFromDelimited.Build(source.Text, options);
+
+        if (table.IsEmpty)
+        {
+            return EditResult.Refused(table.Notes.Count > 0 ? table.Notes[0] : "Nothing to convert");
+        }
+
+        if (table.Rows > TableFromDelimited.MaxRows)
+        {
+            return EditResult.Refused($"Too large for a markdown table: {TableFromDelimited.RowsText(table.Rows)}");
+        }
+
+        IReadOnlyList<string> placed = TableFromDelimited.Placed(table, source);
+        int first = context.FirstLine + found;
+        int last = first + source.Lines.Count - 1;
+        var range = new TextRange(new TextPosition(first, 0), new TextPosition(last, source.Lines[^1].Length));
+
+        // The first header cell selected, so typing names the column straight away.
+        TableRow? header = MarkdownTable.ReadRow(placed[0]);
+        TextRange? selection = header is { Cells.Count: > 0 }
+            ? new TextRange(new TextPosition(first, header.Cells[0].TextStart), new TextPosition(first, header.Cells[0].TextEnd))
+            : null;
+
+        return new EditResult([new TextEdit(range, string.Join("\n", placed))], selection);
     }
 }

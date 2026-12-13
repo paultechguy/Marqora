@@ -192,6 +192,9 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly CheckBox _tableEditingKeys;
     private readonly CheckBox _alignTablesAsYouType;
     private readonly CheckBox _pasteTabularAsTable;
+    private readonly ComboBox _tableCopyCells;
+    private readonly CheckBox _tableCopyIncludesHtml;
+    private readonly CheckBox _tableCopyGuardsFormulas;
     private readonly NumberBox _wrapColumn;
 
     private readonly CheckBox _selectFirstResult;
@@ -425,6 +428,19 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         _pasteTabularAsTable = BuildCheck("Paste spreadsheet cells as a table");
         Bind(_pasteTabularAsTable, v => _vm.UpdateAsync(s => s with { PasteTabularAsTable = v }));
+
+        // Copy Table As. The separator is not here: it is picked at each copy, on the menu.
+        _tableCopyCells = BuildCombo(["Words as shown", "Markdown as written"]);
+        ToolTipService.SetToolTip(_tableCopyCells, "Markdown as written keeps link addresses and formatting marks. Copy as Rich Text keeps colors.");
+        _tableCopyCells.SelectionChanged += (_, _) => ApplyAsync(() =>
+            _vm.UpdateAsync(s => s with
+            {
+                TableCopyCellText = (TableCopyCellText)Math.Max(0, _tableCopyCells.SelectedIndex),
+            }));
+        _tableCopyIncludesHtml = BuildCheck("Put an HTML table on the clipboard with CSV and tab-separated copies");
+        Bind(_tableCopyIncludesHtml, v => _vm.UpdateAsync(s => s with { TableCopyIncludesHtml = v }));
+        _tableCopyGuardsFormulas = BuildCheck("Protect spreadsheets from formulas in copied cells");
+        Bind(_tableCopyGuardsFormulas, v => _vm.UpdateAsync(s => s with { TableCopyGuardsFormulas = v }));
 
         // The formatter's wrap width lives inside FormatRules rather than beside TabSize, so
         // it is written through the nested record. Formatting is the null-safe reader, which
@@ -1190,6 +1206,15 @@ internal sealed class PreferencesWindow : PaletteWindow
             + "the keys work as they always do. Edit > Paste as Table converts copied cells "
             + "whatever the third box says."));
 
+        panel.Children.Add(Field("Cell text in copied tables", _tableCopyCells));
+        panel.Children.Add(_tableCopyIncludesHtml);
+        panel.Children.Add(_tableCopyGuardsFormulas);
+
+        panel.Children.Add(Note(
+            "For Edit > Copy Table As, where the separator is picked at each copy. The HTML table "
+            + "is what Excel and Word paste as cells; a Markdown copy never carries one. A cell "
+            + "that starts with = + - or @ is kept as text rather than run as a formula."));
+
         // Its own section rather than another row under TYPING, because "Word wrap" three
         // rows above is soft wrapping that only changes what the pane looks like, and this
         // one rewrites the file. Sitting them together invites the wrong reading of both.
@@ -1941,6 +1966,9 @@ internal sealed class PreferencesWindow : PaletteWindow
             _tableEditingKeys.IsChecked = s.TableEditingKeys;
             _alignTablesAsYouType.IsChecked = s.AlignTablesAsYouType;
             _pasteTabularAsTable.IsChecked = s.PasteTabularAsTable;
+            _tableCopyCells.SelectedIndex = (int)s.TableCopyCellText;
+            _tableCopyIncludesHtml.IsChecked = s.TableCopyIncludesHtml;
+            _tableCopyGuardsFormulas.IsChecked = s.TableCopyGuardsFormulas;
             _wrapColumn.Value = s.Formatting.WrapColumn;
             _selectFirstResult.IsChecked = s.FindSelectFirstResult;
 

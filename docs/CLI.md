@@ -610,6 +610,41 @@ marqora-cli outline Guide.md
 marqora-cli outline --json Guide.md
 ```
 
+### `tables`
+
+Prints or saves a document's pipe tables as CSV, semicolon-separated CSV, tab-separated text or a
+lined-up Markdown table, as **Edit > Copy Table As** does in the app. Cells hold the words the
+preview shows unless `--cells markdown` asks for the markdown as written; the Markdown format
+always copies the markdown. A cell that starts like a spreadsheet formula (`=`, `+`, `-`, `@`) and
+is not simply a number gets an apostrophe before it, so a spreadsheet shows it rather than running
+it; `--no-guard` copies it as it is.
+
+One table goes to standard output. A document with several needs `--table` to pick one,
+`--out-dir` to save them all, or `--json`, which carries every table's rows: CSV has no way to say
+where one table ends and the next begins. Saved files are UTF-8 with a byte order mark, which is
+how a spreadsheet knows to read accents, and are named `<document>-table-<n>`. A document with no
+tables is not an error.
+
+| Option                                       | What it does                                                |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `--format csv\|csv-semicolon\|tsv\|markdown` | The format; `csv` when it is left out                       |
+| `--table <n>`                                | Only the n-th table in the document, counting from 1        |
+| `--cells plain\|markdown`                    | What the cells hold; the settings' choice, else `plain`     |
+| `--no-guard`                                 | Copy cells that start like a formula without the apostrophe |
+| `-o`, `--output <file>`                      | The file to write one table to, or `-` for standard output  |
+| `--out-dir <folder>`                         | The folder to write every table into, made if it is missing |
+| `--overwrite`                                | Replace an output that already exists                       |
+| `--base-dir <folder>`                        | Where links resolve for a document read from standard input |
+
+<!-- cli-example: no-output -->
+
+```powershell
+marqora-cli tables Guide.md
+marqora-cli tables --format tsv --table 2 Guide.md
+marqora-cli tables --out-dir tables docs/*.md
+marqora-cli tables --json Guide.md
+```
+
 ### `export html`
 
 Exports each document as one HTML page, as **File > Export > HTML** does: its diagrams drawn, its
@@ -878,6 +913,7 @@ marqora-cli check --json Guide.md
 | `text`          | The changed document, when it was printed rather than written, or the page `export html -o -` printed                                |
 | `diff`          | The diff `--dry-run` printed                                                                                                         |
 | `headings`      | `outline`'s headings, each with `level`, `text`, `anchor` and `line`                                                                 |
+| `tables`        | `tables`' tables, each with its `index` counting from 1, the `line` of its header row, and its `rows`, header first                  |
 | `preflight`     | `folio --dry-run`'s preflight, on the Folio's own line                                                                               |
 
 A finding's `line` and `column` count from 1; 0 means it is about the whole document. Its
@@ -892,17 +928,17 @@ whose `path` is the output. Under `--dry-run` that line carries `preflight`: the
 
 The outcomes:
 
-| Outcome       | Means                                                                           |
-| ------------- | ------------------------------------------------------------------------------- |
-| `printed`     | The result was printed to standard output                                       |
-| `written`     | `--write` changed the file                                                      |
-| `unchanged`   | The command would change nothing, and the file was left alone                   |
-| `wouldChange` | `--check` or `--dry-run`: the file would change, and was not touched            |
-| `passed`      | `check`, `toc` or `outline` ran, and found nothing that fails the file          |
-| `found`       | `check` found what fails the file                                               |
-| `exported`    | A file was made from it: an export or a Folio                                   |
-| `failed`      | Nothing could be done with it; `message` says why                               |
-| `skipped`     | Not reached: an earlier file failed under `--fail-fast`, or the run was stopped |
+| Outcome       | Means                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| `printed`     | The result was printed to standard output                                        |
+| `written`     | `--write` changed the file                                                       |
+| `unchanged`   | The command would change nothing, and the file was left alone                    |
+| `wouldChange` | `--check` or `--dry-run`: the file would change, and was not touched             |
+| `passed`      | `check`, `toc`, `outline` or `tables` ran, and found nothing that fails the file |
+| `found`       | `check` found what fails the file                                                |
+| `exported`    | A file was made from it: an export or a Folio                                    |
+| `failed`      | Nothing could be done with it; `message` says why                                |
+| `skipped`     | Not reached: an earlier file failed under `--fail-fast`, or the run was stopped  |
 
 **Versioning.** A new field can appear without warning, and `schemaVersion` stays the same, so
 read the fields you need and ignore the rest. A field that is removed, renamed or given a new

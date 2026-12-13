@@ -214,7 +214,7 @@ would rather not reach for the mouse.
 | 🔖  | **Bookmarks**                            | `Ctrl+F2` marks a line, `F2` jumps between marks, and `Alt+F2` carries on into your other files. A window lists every bookmark in every file. Kept by Marqora, never written into your documents                                        |
 | 🧭  | **Outline panel**                        | Every heading beside the document, highlighting whichever section you are reading. `Alt+Shift+4` puts the keyboard in it, and the arrow keys walk the document from there. Docked, or tucked on the window's edge until you want it   |
 | 🧹  | **One-key document formatting**          | Sixteen independently switchable tidy-up rules, `Shift+Alt+F` to run them, `Ctrl+Z` to take the whole thing back. Never changes a single rendered word                                                                                   |
-| 📋  | **Table editing**                        | `Tab` and `Enter` move between cells, `Alt`+arrows move rows and columns, and the table lines itself up as you leave a cell you changed. Insert at a chosen size, sort by a column, paste from Excel                                     |
+| 📋  | **Table editing**                        | `Tab` and `Enter` move between cells, `Alt`+arrows move rows and columns, and the table lines itself up as you leave a cell you changed. Insert at a chosen size, sort by a column, paste from Excel, CSV in and out                     |
 | 📊  | **Mermaid 11 diagrams**                  | Flowcharts, sequence, class, state and the rest, rendered inline, re-themed with the app and cached so typing stays fast                                                                                                                 |
 | ∑   | **KaTeX math**                           | Inline and display math, laid out properly, exported the same way it looks                                                                                                                                                               |
 | 🌈  | **Rich markdown**                        | Tables, footnotes, task lists, definition lists, YAML front matter, auto-links, emoji, and syntax-highlighted code in *both* panes                                                                                                       |
@@ -721,6 +721,14 @@ turns cells copied from a spreadsheet into a table. Outside a table every key do
 always did. `Preferences > Editor > Tables` switches the keys and the lining up off, and can
 make plain `Ctrl+V` paste spreadsheet cells as a table too.
 
+Data goes both ways. `Edit > Copy Table As` copies the table at the caret as CSV, semicolon CSV,
+tab-separated text or Markdown, picked at each copy (`Ctrl+Shift+Alt+C` opens the list at the
+caret); a right-click on a table in the preview offers the same. A CSV or tab-separated copy
+pastes into Excel and Word as real cells, and a cell that would run as a spreadsheet formula is
+kept as text. `Save Table as CSV File...` writes it to disk. `Format > Convert to Table...` makes
+comma, tab, semicolon, pipe or space-aligned lines into a table, with the separator worked out and
+a preview before anything is written; `Insert > Table from CSV File...` does the same for a file.
+
 **Formatting**
 
 `Edit > Format Document` (`Shift+Alt+F`) tidies the current file. With text selected it
@@ -1163,6 +1171,9 @@ marqora-cli check "docs/**/*.md"
 
 # A PDF beside every document, on A4
 marqora-cli export pdf --paper a4 "docs/**/*.md"
+
+# Every table in a document saved as its own CSV file
+marqora-cli tables --out-dir tables Guide.md
 
 # Share a handbook as a Folio, its pictures reduced to 1600 pixels wide
 marqora-cli folio -o Handbook.zip --shrink-images 1600 docs/handbook/*.md

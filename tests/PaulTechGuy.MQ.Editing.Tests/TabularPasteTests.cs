@@ -77,4 +77,72 @@ public sealed class TabularPasteTests
             "| Apple |",
             "| Pear  |"));
     }
+
+    // Pinned before TabularPaste moved onto DelimitedText: the cases that had no test, recorded as
+    // they behaved, so the move could not change what Paste as Table does with them.
+
+    private static string[][] Rows(string text, bool requireGrid = false) =>
+        [.. (TabularPaste.Read(text, requireGrid) ?? throw new InvalidOperationException("Not cells.")).Select(r => r.ToArray())];
+
+    [Fact]
+    public void A_quoted_cell_followed_by_text_is_read_as_written_quotes_and_all()
+    {
+        Rows("\"ab\"c\tx").ShouldBe([["\"ab\"c", "x"]]);
+    }
+
+    [Fact]
+    public void An_unterminated_quote_is_text_up_to_the_next_tab()
+    {
+        Rows("\"abc\tx\n1\t2").ShouldBe([["\"abc", "x"], ["1", "2"]]);
+    }
+
+    [Fact]
+    public void An_already_escaped_pipe_is_not_escaped_again()
+    {
+        TabularPaste.ToMarkdown("A\tB\na\\|b\tc\n", requireGrid: true).ShouldBe(Lines(
+            "| A    | B   |",
+            "| ---- | --- |",
+            "| a\\|b | c   |"));
+    }
+
+    [Fact]
+    public void Each_line_of_a_quoted_multi_line_cell_is_trimmed()
+    {
+        TabularPaste.ToMarkdown("A\tB\n\"  two \n  lines \"\tx\n", requireGrid: true).ShouldBe(Lines(
+            "| A            | B   |",
+            "| ------------ | --- |",
+            "| two<br>lines | x   |"));
+    }
+
+    [Fact]
+    public void A_lone_carriage_return_ends_a_row()
+    {
+        Rows("A\tB\r1\t2").ShouldBe([["A", "B"], ["1", "2"]]);
+    }
+
+    [Fact]
+    public void A_trailing_tab_is_an_empty_last_cell()
+    {
+        Rows("A\tB\t\n1\t2\t").ShouldBe([["A", "B", ""], ["1", "2", ""]]);
+    }
+
+    [Fact]
+    public void A_blank_middle_line_is_a_row_of_one_empty_cell_and_fails_the_grid_test()
+    {
+        Rows("A\tB\n\n1\t2").ShouldBe([["A", "B"], [""], ["1", "2"]]);
+        TabularPaste.Read("A\tB\n\n1\t2", requireGrid: true).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Ragged_rows_are_kept_as_they_are_when_no_grid_is_asked_for()
+    {
+        Rows("A\tB\tC\n1\n2\t3").ShouldBe([["A", "B", "C"], ["1"], ["2", "3"]]);
+        TabularPaste.Read("A\tB\tC\n1\n2\t3", requireGrid: true).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Whitespace_alone_is_not_cells()
+    {
+        TabularPaste.Read(" \t \n  ", requireGrid: false).ShouldBeNull();
+    }
 }

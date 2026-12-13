@@ -397,6 +397,17 @@ public sealed partial class MarkdownTable
     private static string QuotePart(string text) => QuoteMarkers().Match(text).Value;
 
     /// <summary>
+    /// The quote markers a line starts with, as written - each <c>&gt;</c> with the spaces around
+    /// it - or empty outside a quote.
+    /// </summary>
+    public static string QuotePrefix(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return QuotePart(text);
+    }
+
+    /// <summary>
     /// The positions of the pipes that split a row. A backslash escapes the character after it,
     /// and a code span - a run of backticks closed by a run of the same length - keeps its pipes.
     /// An unclosed run of backticks is literal, as CommonMark has it, and does not swallow the

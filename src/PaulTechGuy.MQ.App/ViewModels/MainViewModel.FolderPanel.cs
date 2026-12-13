@@ -121,6 +121,8 @@ public sealed partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(ApplyColorCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyTableCommand))]
     [NotifyCanExecuteChangedFor(nameof(PasteAsTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConvertToTableCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InsertTableFromFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(InsertTableCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditTable))]
     [NotifyCanExecuteChangedFor(nameof(CopyFormatCommand))]

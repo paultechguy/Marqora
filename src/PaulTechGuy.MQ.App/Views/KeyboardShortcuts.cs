@@ -72,6 +72,7 @@ internal static class KeyboardShortcuts
             new("Copy", "Ctrl+C"),
             new("Paste", "Ctrl+V"),
             new("Copy as rich text", "Ctrl+Shift+C"),
+            new("Copy the table at the caret as CSV, TSV or Markdown", "Ctrl+Shift+Alt+C"),
         ]),
 
         new("Editing",

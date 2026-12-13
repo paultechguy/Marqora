@@ -93,6 +93,38 @@ public sealed class FileDialogService(
         }
     }
 
+    public Task<(string Path, int Type)?> PickExportFileOfTypeAsync(
+        string suggestedFileName,
+        string title,
+        IReadOnlyList<(string Label, string Extension)> types,
+        int selected,
+        CancellationToken cancellationToken = default)
+    {
+        const string Purpose = "export table";
+
+        try
+        {
+            (string Path, int Type)? chosen = Win32Dialogs.SaveFileOfType(
+                RequireOwner(),
+                title,
+                suggestedFileName,
+                types,
+                selected,
+                PurposeOf(Purpose),
+                forceFolder: FolderFor(Purpose));
+
+            RememberFileFolder(Purpose, chosen?.Path);
+
+            logger.LogInformation("Export dialog returned {Result}.", chosen?.Path ?? "(cancelled)");
+            return Task.FromResult(chosen);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The export dialog failed.");
+            return Task.FromResult<(string Path, int Type)?>(null);
+        }
+    }
+
     public Task<string?> PickExportFileAsync(
         string suggestedFileName,
         string filterLabel,

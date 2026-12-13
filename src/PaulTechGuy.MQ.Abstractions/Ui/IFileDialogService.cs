@@ -29,6 +29,18 @@ public interface IFileDialogService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Save dialog offering several file types, two of which may share an extension: the path and
+    /// the zero-based position of the type chosen, or null when canceled. Save Table as CSV File
+    /// offers comma and semicolon CSV, both .csv, and has to know which one was picked.
+    /// </summary>
+    Task<(string Path, int Type)?> PickExportFileOfTypeAsync(
+        string suggestedFileName,
+        string title,
+        IReadOnlyList<(string Label, string Extension)> types,
+        int selected,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Save dialog for a shared review page.
     ///
     /// Its own folder memory, kept by Windows rather than a setting: the first review is offered

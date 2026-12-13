@@ -51,6 +51,7 @@ internal sealed class CommandTree
         root.Subcommands.Add(Check(shared));
         root.Subcommands.Add(Toc(shared));
         root.Subcommands.Add(Outline(shared));
+        root.Subcommands.Add(Tables(shared));
         root.Subcommands.Add(Folio(shared));
         root.Subcommands.Add(Unpack(shared));
         root.Subcommands.Add(Export(shared));
@@ -316,6 +317,78 @@ internal sealed class CommandTree
         InputOptions inputs = CommandShared.AddInputs(command);
 
         shared.SetAction(command, "outline", (context, parse) => OutlineVerb.RunAsync(context, parse, inputs));
+
+        return command;
+    }
+
+    private static Command Tables(CommandShared shared)
+    {
+        Command command = shared.Verb(
+            "tables",
+            "Print or save a document's tables as CSV, tab-separated text or Markdown, as Edit > Copy Table As does.",
+            [
+                "marqora-cli tables Guide.md",
+                "marqora-cli tables --format tsv --table 2 Guide.md",
+                "marqora-cli tables --out-dir tables docs/*.md",
+                "marqora-cli tables --json Guide.md",
+            ]);
+
+        InputOptions inputs = CommandShared.AddInputs(command);
+
+        var format = new Option<string>("--format")
+        {
+            Description = "csv (the default), csv-semicolon, tsv or markdown.",
+            HelpName = "csv|csv-semicolon|tsv|markdown",
+            DefaultValueFactory = _ => "csv",
+        }.AcceptOnlyFromAmong("csv", "csv-semicolon", "tsv", "markdown");
+
+        var table = new Option<int?>("--table")
+        {
+            Description = "Only the n-th table in the document, counting from 1.",
+            HelpName = "n",
+        };
+
+        table.Validators.Add(result =>
+        {
+            if (result.GetValueOrDefault<int?>() is < 1)
+            {
+                result.AddError("--table counts from 1.");
+            }
+        });
+
+        var cells = new Option<string?>("--cells")
+        {
+            Description = "plain: the words the preview shows (the default). markdown: the cells as written. The markdown format always copies the markdown.",
+            HelpName = "plain|markdown",
+        }.AcceptOnlyFromAmong("plain", "markdown");
+
+        var noGuard = new Option<bool>("--no-guard") { Description = "Copy cells that start like a spreadsheet formula as they are, without an apostrophe before them." };
+
+        var output = new Option<string?>("--output", "-o")
+        {
+            Description = "The file to write one table to, or - for standard output, which is the default.",
+            HelpName = "file",
+        };
+
+        var outDir = new Option<string?>("--out-dir")
+        {
+            Description = "The folder to write every table into, each named <document>-table-<n>. Made if it is missing.",
+            HelpName = "folder",
+        };
+
+        var overwrite = new Option<bool>("--overwrite") { Description = "Replace an output that already exists." };
+
+        command.Options.Add(format);
+        command.Options.Add(table);
+        command.Options.Add(cells);
+        command.Options.Add(noGuard);
+        command.Options.Add(output);
+        command.Options.Add(outDir);
+        command.Options.Add(overwrite);
+
+        var options = new TablesVerb.Options(inputs, format, table, cells, noGuard, output, outDir, overwrite);
+
+        shared.SetAction(command, "tables", (context, parse) => TablesVerb.RunAsync(context, parse, options));
 
         return command;
     }

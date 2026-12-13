@@ -73,6 +73,7 @@ public sealed partial class OfflineTests
             ["check", "lists.md", "docs/guide.md"],
             ["toc", "lists.md"],
             ["outline", "--json", "lists.md"],
+            ["tables", "--json", "lists.md"],
             ["folio", "-o", "Set.zip", "docs/guide.md", "docs/setup.md"],
             ["folio", "-o", "Set/", "--shrink-images", "800", "docs/guide.md"],
             ["folio", "--dry-run", "--fetch-web-images", "-o", "Fetched.zip", "docs/guide.md"],

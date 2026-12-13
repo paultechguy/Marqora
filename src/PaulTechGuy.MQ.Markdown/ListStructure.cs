@@ -115,8 +115,10 @@ public static partial class ListStructure
     /// two should go together when the formatter's line rules fold into this project; see the
     /// note on <see cref="MarkdownRegionScanner"/>.
     /// </summary>
-    private static bool IsThematicBreak(string line)
+    public static bool IsThematicBreak(string line)
     {
+        ArgumentNullException.ThrowIfNull(line);
+
         string trimmed = line.Trim();
 
         if (trimmed.Length < 3 || trimmed[0] is not ('-' or '*' or '_'))

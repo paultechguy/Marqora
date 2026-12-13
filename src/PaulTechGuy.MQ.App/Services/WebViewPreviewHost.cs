@@ -189,6 +189,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public event EventHandler<ReferenceRequestedEventArgs>? ReferenceRequested;
 
+    public event EventHandler<TableCopyRequestedEventArgs>? TableCopyRequested;
+
     /// <summary>
     /// Ctrl+V arrived with an image on the clipboard and the shell stood down for it.
     ///
@@ -1528,6 +1530,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public Task RequestReferenceAsync() => SendAsync("requestReference", new { });
 
+    public Task RequestTableCopyAsync() => SendAsync("requestTableCopy", new { });
+
     public Task SetSplitterPositionAsync(double position) =>
         SendAsync("setSplitterPosition", new { position });
 
@@ -2061,7 +2065,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                         linkFinding,
                         diagram,
                         ReadInt(payload, "sourceLine", -1),
-                        ReadString(payload, "openableImage") is { Length: > 0 } openable ? openable : null));
+                        ReadString(payload, "openableImage") is { Length: > 0 } openable ? openable : null,
+                        ReadInt(payload, "tableLine", -1)));
                 }
                 break;
 
@@ -2070,6 +2075,12 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             // which is the whole reason the message carries nothing.
             case "imagePaste":
                 ImagePasteRequested?.Invoke(this, EventArgs.Empty);
+                break;
+
+            case "tableCopyRequested":
+                TableCopyRequested?.Invoke(this, new TableCopyRequestedEventArgs(
+                    ReadDouble(payload, "x", 0),
+                    ReadDouble(payload, "y", 0)));
                 break;
 
             case "referenceRequested":

@@ -14,6 +14,12 @@ internal sealed record JsonTheme(string Id, string Source);
 internal sealed record JsonHeading(int Level, string Text, string Anchor, int Line);
 
 /// <summary>
+/// One table of tables' --json: its place in the document counting from 1, its one-based header
+/// line, and its rows, header first, as the cell text option reads them.
+/// </summary>
+internal sealed record JsonTable(int Index, int Line, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+/// <summary>
 /// folio --dry-run's preflight, line for line (CLI-FO-05): the form, the documents, the pictures
 /// and how many were collected from elsewhere, what is missing or points outside, the estimate in
 /// bytes with any advice, and - only under --fetch-web-images - the sites that would be contacted.
@@ -89,6 +95,9 @@ internal sealed record JsonLine
 
     /// <summary>outline's heading tree.</summary>
     public IReadOnlyList<JsonHeading>? Headings { get; init; }
+
+    /// <summary>tables' tables, under --json.</summary>
+    public IReadOnlyList<JsonTable>? Tables { get; init; }
 
     /// <summary>folio --dry-run's preflight, on the line for the Folio itself.</summary>
     public JsonPreflight? Preflight { get; init; }

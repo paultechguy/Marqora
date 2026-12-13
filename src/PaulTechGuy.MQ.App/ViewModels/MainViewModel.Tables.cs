@@ -31,12 +31,16 @@ public partial class MainViewModel
     public bool CanEditTable => CaretInTable && CanFormat;
 
     /// <summary>Whether line <paramref name="line"/>, counted from zero, is part of a table; for the right-click menu.</summary>
-    public bool TableAt(int line) =>
+    public bool TableAt(int line) => TableAtLine(line) is not null;
+
+    /// <summary>The table holding line <paramref name="line"/>, counted from zero, in the app's copy of the document.</summary>
+    private MarkdownTable? TableAtLine(int line) =>
         _workspace.Active is { Text: { } text }
         && CaretSourceLines(text) is { } lines
         && line >= 0 && line < lines.Length
         && lines[line].Contains('|', StringComparison.Ordinal)
-        && MarkdownTable.At(lines, line) is not null;
+            ? MarkdownTable.At(lines, line)
+            : null;
 
     /// <summary>
     /// Reads whether the caret is in a table again. A line without a pipe cannot be a table row,
@@ -44,11 +48,18 @@ public partial class MainViewModel
     /// </summary>
     private void RefreshCaretTable()
     {
-        CaretInTable = TableAt(CursorLine - 1);
+        MarkdownTable? table = TableAtLine(CursorLine - 1);
+
+        CaretInTable = table is not null;
 
         OnPropertyChanged(nameof(CaretInTable));
         OnPropertyChanged(nameof(CanEditTable));
+        OnPropertyChanged(nameof(CanCopyTableAtCaret));
         ApplyTableCommand.NotifyCanExecuteChanged();
+        CopyTableCommand.NotifyCanExecuteChanged();
+        SaveTableAsCsvCommand.NotifyCanExecuteChanged();
+
+        RefreshSelectedTableRows(table);
     }
 
     /// <summary>
@@ -125,7 +136,21 @@ public partial class MainViewModel
 
         try
         {
-            if (!await TryPasteTableAsync(Clipboard.GetContent(), requireGrid: false, documentId).ConfigureAwait(true))
+            DataPackageView view = Clipboard.GetContent();
+
+            // Text that is not tab-separated cells, from somewhere other than a spreadsheet, and
+            // that splits on something else with confidence: CSV copied from a text file or a web
+            // page. That goes through the dialog, so the separator can be checked first.
+            if (await DelimitedOnClipboardAsync(view).ConfigureAwait(true) is { } delimited)
+            {
+                (ConvertToTableOptions start, TableSeparator? detected) = ConvertStart(delimited, null);
+
+                await InsertConvertedAsync(delimited, start, detected, [], "Paste as Table", "Paste", documentId).ConfigureAwait(true);
+
+                return;
+            }
+
+            if (!await TryPasteTableAsync(view, requireGrid: false, documentId).ConfigureAwait(true))
             {
                 StatusText = "The clipboard holds no cells to make a table from";
             }
@@ -135,6 +160,35 @@ public partial class MainViewModel
             // The clipboard is shared and can be held open by another process.
             _logger.LogWarning(ex, "Could not read the clipboard.");
         }
+    }
+
+    /// <summary>
+    /// The clipboard's text when Paste as Table should ask how to split it; null when it should
+    /// paste straight away, as it always has:
+    ///
+    /// - any row with a tab between cells is a spreadsheet's copy, and pastes as one;
+    /// - a copy from Excel carries its own formats beside the text, and its text is tab-separated
+    ///   even when there is only one column - "Smith, John" in a single cell must not open a
+    ///   dialog about commas;
+    /// - text that splits on no other separator with confidence is one column, pasted as one.
+    ///
+    /// What is left is delimited text that is not a spreadsheet's: that is the dialog's.
+    /// </summary>
+    private static async Task<string?> DelimitedOnClipboardAsync(DataPackageView view)
+    {
+        if (!view.Contains(StandardDataFormats.Text) || view.Contains("XML Spreadsheet") || view.Contains("Csv"))
+        {
+            return null;
+        }
+
+        string text = await view.GetTextAsync();
+
+        if (TabularPaste.Read(text, requireGrid: false) is { } rows && rows.Any(r => r.Count >= 2))
+        {
+            return null;
+        }
+
+        return DelimitedText.Detect(text) is { Best: not null and not '\t', Confident: true } ? text : null;
     }
 
     /// <summary>

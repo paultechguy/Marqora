@@ -48,6 +48,11 @@ public static class Program
         var paths = new AppPaths();
         paths.EnsureCreated();
 
+        // Windows-1252 and the other legacy code pages, which .NET leaves out until asked: Insert >
+        // Table from CSV File reads a CSV without a byte order mark as Windows-1252 when it is
+        // not valid UTF-8, which is what a spreadsheet saving CSV on Windows usually writes.
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
         // WebView2 otherwise writes its cache beside the executable, which fails when the
         // app is installed somewhere the user cannot write.
         Environment.SetEnvironmentVariable(

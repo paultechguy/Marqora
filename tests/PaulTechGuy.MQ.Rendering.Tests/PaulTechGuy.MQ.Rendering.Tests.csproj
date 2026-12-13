@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Rendering\PaulTechGuy.MQ.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Editing\PaulTechGuy.MQ.Editing.csproj" />
   </ItemGroup>
 
 </Project>

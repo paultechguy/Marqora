@@ -129,6 +129,10 @@ and `Enter` moves down a row; `Tab` in the last cell, or `Enter` on the last row
 `Alt` and the arrow keys move a row or a column, and the table lines itself up as you leave a
 cell you changed. `Format > Table` and a right-click insert, delete and sort, `Insert > Table...`
 asks for a size, and `Edit > Paste as Table` turns cells copied from a spreadsheet into one.
+`Format > Convert to Table...` does the same for comma, tab or semicolon separated lines already in
+the document, and `Insert > Table from CSV File...` for a file, each with a preview before it
+writes. Going the other way, `Edit > Copy Table As` puts the table at the caret on the clipboard as
+CSV, tab-separated text or Markdown, ready for a spreadsheet.
 
 **Problems, underlined.** A dead link renders exactly like a live one, so Marqora checks them
 for you — missing files, missing images, and anchors that point at no heading — along with the
@@ -387,9 +391,10 @@ page whenever you want it.
 - **Everything is on the keyboard.** `Alt` puts you on the menu bar, and `Help > Keyboard
   Shortcuts...` lists every shortcut in the app with a button that copies the lot.
 - **The same commands work in a terminal.** `marqora-cli`, installed beside the app, formats,
-  numbers headings, checks links, exports and builds Folios without opening a window, through
-  the same code: `marqora-cli check "docs/**/*.md"` finds every dead link in a folder at once,
-  and `marqora-cli export pdf "docs/**/*.md"` puts a PDF beside each document. If the
+  numbers headings, checks links, exports, pulls tables out as CSV and builds Folios without
+  opening a window, through the same code: `marqora-cli check "docs/**/*.md"` finds every dead
+  link in a folder at once, and `marqora-cli export pdf "docs/**/*.md"` puts a PDF beside each
+  document. If the
   installer did not put it on your PATH, it is in the folder Marqora is installed in, and
   `marqora-cli --help` is the place to start. `Help > Command Line Manual` opens its manual,
   which links to recipes for everyday jobs in PowerShell, cmd and bash.
@@ -413,6 +418,7 @@ page whenever you want it.
 | Start / end commenting    | `Ctrl+Shift+R`                   | Comment on the selection       | `Ctrl+Shift+M`                  |
 | Text color, last picked   | `Ctrl+Shift+J`                   | Background, last picked        | `Ctrl+Shift+G`                  |
 | Table: next cell or row   | `Tab` / `Enter` in a table       | Table: move a row or column    | `Alt` + an arrow key            |
+| Table: copy as CSV or TSV | `Ctrl+Shift+Alt+C`               | Copy as Rich Text              | `Ctrl+Shift+C`                  |
 
 Those are the keys; the syntax is one more. `Ctrl+F1` opens the Markdown cheatsheet — every
 construct on this page and a few that are not, each one's markup sitting beside its result, with

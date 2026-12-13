@@ -112,4 +112,32 @@ public sealed class FormatDialogService(WindowContext window, ILogger<FormatDial
             return null;
         }
     }
+
+    public async Task<ConvertToTableOptions?> RequestConvertToTableAsync(
+        string text,
+        ConvertToTableOptions start,
+        TableSeparator? detected,
+        IReadOnlyList<string> notes,
+        string title,
+        string verb,
+        CancellationToken cancellationToken = default)
+    {
+        if (window.XamlRoot is null)
+        {
+            logger.LogWarning("Cannot show the Convert to Table dialog: no window is available yet.");
+            return null;
+        }
+
+        try
+        {
+            var dialog = new ConvertToTableDialog(text, start, detected, notes, title, verb).AnchorTo(window.Root);
+
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? dialog.Options : null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "The Convert to Table dialog failed.");
+            return null;
+        }
+    }
 }

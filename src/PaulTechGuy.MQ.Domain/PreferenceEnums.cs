@@ -166,3 +166,32 @@ public enum ScrollFollowMode
     /// <summary>Every caret move places the preview, so its block sits level with the caret.</summary>
     Caret = 1,
 }
+
+/// <summary>
+/// The forms Copy Table As puts a table on the clipboard in. Chosen at each copy rather than in
+/// Preferences, and the one used last is remembered. Settings files are written with enum names.
+/// </summary>
+public enum TableCopyFormat
+{
+    /// <summary>Comma-separated values, RFC 4180.</summary>
+    Csv = 0,
+
+    /// <summary>Semicolon-separated, for spreadsheets in regions where the comma is the decimal mark.</summary>
+    CsvSemicolon = 1,
+
+    /// <summary>Tab-separated, quoted the way spreadsheets copy their own cells.</summary>
+    Tsv = 2,
+
+    /// <summary>A lined-up pipe table, for another markdown document.</summary>
+    Markdown = 3,
+}
+
+/// <summary>What a copied table's cells hold in the CSV and tab-separated forms.</summary>
+public enum TableCopyCellText
+{
+    /// <summary>The words the preview shows: emphasis, link addresses and escapes taken away.</summary>
+    Plain = 0,
+
+    /// <summary>The markdown as written, with only the table's own escapes undone.</summary>
+    Markdown = 1,
+}

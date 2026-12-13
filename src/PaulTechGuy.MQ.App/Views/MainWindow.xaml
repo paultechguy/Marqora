@@ -644,6 +644,38 @@
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
 
+                        <!--
+                            The table at the caret, out as text for a spreadsheet or another
+                            document. It reads and never writes, so unlike Format > Table it stays
+                            lit on a read-only document; it is here rather than under Format for
+                            that reason, since the whole Format menu grays on one. The format is
+                            picked each time, and the one used last carries the shortcut that
+                            opens this list at the caret. While two or more body rows are
+                            selected the title says so, and only those rows copy.
+                        -->
+                        <MenuFlyoutSubItem Text="{x:Bind ViewModel.CopyTableMenuTitle, Mode=OneWay}"
+                                           IsEnabled="{x:Bind ViewModel.CanCopyTableAtCaret, Mode=OneWay}">
+                            <MenuFlyoutItem Text="CSV (Comma)"
+                                            Command="{x:Bind ViewModel.CopyTableCommand}"
+                                            CommandParameter="Csv"
+                                            KeyboardAcceleratorTextOverride="{x:Bind vm:MainViewModel.TableCopyShortcut('Csv', ViewModel.LastTableCopyFormat), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="CSV (Semicolon)"
+                                            Command="{x:Bind ViewModel.CopyTableCommand}"
+                                            CommandParameter="CsvSemicolon"
+                                            KeyboardAcceleratorTextOverride="{x:Bind vm:MainViewModel.TableCopyShortcut('CsvSemicolon', ViewModel.LastTableCopyFormat), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Tab-Separated"
+                                            Command="{x:Bind ViewModel.CopyTableCommand}"
+                                            CommandParameter="Tsv"
+                                            KeyboardAcceleratorTextOverride="{x:Bind vm:MainViewModel.TableCopyShortcut('Tsv', ViewModel.LastTableCopyFormat), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Markdown"
+                                            Command="{x:Bind ViewModel.CopyTableCommand}"
+                                            CommandParameter="Markdown"
+                                            KeyboardAcceleratorTextOverride="{x:Bind vm:MainViewModel.TableCopyShortcut('Markdown', ViewModel.LastTableCopyFormat), Mode=OneWay}" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Save Table as CSV File..."
+                                            Command="{x:Bind ViewModel.SaveTableAsCsvCommand}" />
+                        </MenuFlyoutSubItem>
+
                         <MenuFlyoutItem Text="Select All"
                                         Command="{x:Bind ViewModel.EditActionCommand}"
                                         CommandParameter="selectAll"
@@ -1068,6 +1100,10 @@
                                         Command="{x:Bind ViewModel.InsertTableCommand}"
                                         ToolTipService.ToolTip="Choose a size, then type into the first heading" />
 
+                        <MenuFlyoutItem Text="Table from CSV File..."
+                                        Command="{x:Bind ViewModel.InsertTableFromFileCommand}"
+                                        ToolTipService.ToolTip="Read a .csv, .tsv or .psv file into a table at the caret, with a preview first" />
+
                         <MenuFlyoutItem Text="Horizontal Rule"
                                         Command="{x:Bind ViewModel.ApplyMarkdownCommand}"
                                         CommandParameter="HorizontalRule"
@@ -1245,6 +1281,16 @@
                         </MenuFlyoutItem>
 
                         <MenuFlyoutSeparator />
+
+                        <!--
+                            Lines of delimited text - the selection, the block at the caret, or
+                            a csv fence - made into a table through a dialog with a preview.
+                            Before Format > Table because it makes a table rather than working
+                            on one.
+                        -->
+                        <MenuFlyoutItem Text="Convert to Table..."
+                                        Command="{x:Bind ViewModel.ConvertToTableCommand}"
+                                        ToolTipService.ToolTip="Make comma, tab or other separated lines into a table, with a preview first" />
 
                         <!--
                             Format > Table: the commands for the table at the caret. The source

@@ -73,8 +73,15 @@ public sealed class PaneContextMenuEventArgs(
     LinkFindingHit? linkFinding,
     DiagramHit? diagram,
     int sourceLine = -1,
-    string? openableImage = null) : EventArgs
+    string? openableImage = null,
+    int tableLine = -1) : EventArgs
 {
+    /// <summary>
+    /// The zero-based source line of the header of the table right-clicked in the preview, as the
+    /// preview drew it; -1 when the click was not on a table.
+    /// </summary>
+    public int TableLine { get; } = tableLine;
+
     /// <summary>
     /// The address of the picture under the pointer, as the preview loaded it, when that
     /// picture can open in a window of its own; null otherwise. Unlike <see cref="ImageUrl"/>
@@ -127,6 +134,17 @@ public sealed class ReferenceRequestedEventArgs(double x, double y, bool hasSele
 
     /// <summary>Whether text is selected, which is what decides that it becomes the link.</summary>
     public bool HasSelection { get; } = hasSelection;
+}
+
+/// <summary>
+/// Where to put Copy Table As's list when it was asked for from the keyboard: just below the
+/// caret, in the WebView's own coordinates like <see cref="PaneContextMenuEventArgs"/>.
+/// </summary>
+public sealed class TableCopyRequestedEventArgs(double x, double y) : EventArgs
+{
+    public double X { get; } = x;
+
+    public double Y { get; } = y;
 }
 
 /// <summary>
@@ -517,6 +535,12 @@ public interface IPreviewHost
     event EventHandler<ReferenceRequestedEventArgs>? ReferenceRequested;
 
     /// <summary>
+    /// The source pane wants Copy Table As's list at the caret: Ctrl+Shift+Alt+C in the editor, or
+    /// the shell's answer to <see cref="RequestTableCopyAsync"/>.
+    /// </summary>
+    event EventHandler<TableCopyRequestedEventArgs>? TableCopyRequested;
+
+    /// <summary>
     /// Ctrl+V arrived with an image on the clipboard, and the editor stood down so the host
     /// could take it.
     ///
@@ -898,6 +922,12 @@ public interface IPreviewHost
     /// only the shell knows where the caret is on screen.
     /// </summary>
     Task RequestReferenceAsync();
+
+    /// <summary>
+    /// Asks the source pane where its caret is, for Copy Table As's list. The answer comes back
+    /// through <see cref="TableCopyRequested"/>.
+    /// </summary>
+    Task RequestTableCopyAsync();
 
     // ------------------------------------------------------------------ copying
 

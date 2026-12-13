@@ -123,4 +123,20 @@ public interface IMarkdownEditor
     /// wider marker would otherwise leave them outside their item.
     /// </summary>
     EditResult RenumberList(ListNumbering numbering, EditContext context);
+
+    /// <summary>
+    /// What Convert to Table would replace: the selection's lines, the block at the caret, or the
+    /// inside of a csv, tsv or psv fence. Refused, with the reason, when there is nothing there to
+    /// convert. Needs <see cref="EditContextScope.Document"/>: a fence or a list around the caret
+    /// starts at no known distance from it.
+    /// </summary>
+    TableSource FindTableSource(EditContext context);
+
+    /// <summary>
+    /// Replaces <paramref name="source"/>'s lines with the table the options make of them, and
+    /// selects the first header cell. <paramref name="context"/> is read after the dialog closes:
+    /// when the lines have moved they are found again, and when they have changed the edit is
+    /// refused rather than written over text the user has since typed.
+    /// </summary>
+    EditResult ConvertToTable(EditContext context, TableSource source, ConvertToTableOptions options);
 }

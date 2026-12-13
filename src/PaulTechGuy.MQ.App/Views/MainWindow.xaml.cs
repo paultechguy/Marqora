@@ -679,6 +679,16 @@ public sealed partial class MainWindow : Window
         // Rich-text copy, alongside the plain Ctrl+C the editor already handles.
         Add(VirtualKey.C, ctrlShift, () => ViewModel.CopyAsRichTextCommand.Execute(null));
 
+        // Copy Table As at the caret, for when the chrome holds focus; the webshell answers the
+        // same keys while the caret is in the editor, since only it knows where the caret is.
+        Add(VirtualKey.C, ctrlShift | VirtualKeyModifiers.Menu, () =>
+        {
+            if (!IsTextInputFocused() && ViewModel.CanCopyTableAtCaret)
+            {
+                ViewModel.RequestTableCopyCommand.Execute(null);
+            }
+        });
+
         // The cheatsheet. F1 alone is left for Windows' own help conventions.
         Add(VirtualKey.F1, ctrl, () => ViewModel.ToggleCheatsheetCommand.Execute(null));
 
@@ -889,6 +899,7 @@ public sealed partial class MainWindow : Window
             _previewHost.ViewportLineChanged += OnViewportLineChanged;
             _previewHost.ContextMenuRequested += OnContextMenuRequested;
             _previewHost.ReferenceRequested += OnReferenceRequested;
+            _previewHost.TableCopyRequested += OnTableCopyRequested;
             _previewHost.DiagramActivated += OnDiagramActivated;
             _previewHost.ImageActivated += OnImageActivated;
             _previewHost.DiagramUpdated += OnDiagramUpdated;

@@ -161,6 +161,12 @@ public sealed partial class MainWindow
     /// </summary>
     private MenuFlyoutSubItem? _tableItem;
 
+    /// <summary>
+    /// Convert to Table, shown outside a table when there is a selection, or when the block that
+    /// was clicked splits on a separator with confidence. It writes, so a read-only document grays it.
+    /// </summary>
+    private MenuFlyoutItem? _convertToTableItem;
+
     private RadioMenuFlyoutItem? _layoutDownItem;
 
     private RadioMenuFlyoutItem? _layoutAcrossItem;
@@ -255,6 +261,10 @@ public sealed partial class MainWindow
 
             // Shown only on a click in a table: the right-click menu is fitted to what was clicked.
             Show(_tableItem, ViewModel.TableAt(e.SourceLine));
+            FitCopyTableItems(e);
+
+            // Read-only shows it grayed, through Writes; it is offered by what was clicked.
+            Show(_convertToTableItem, ViewModel.OffersConvertToTable(e.SourceLine, e.HasSelection));
 
             NoteReferenceContext(e);
         }
@@ -279,6 +289,8 @@ public sealed partial class MainWindow
             // Only while the document in front is under review: anywhere else the item could
             // only answer that commenting has not started.
             Show(_commentDiagramItem, e.Diagram is not null && ViewModel.IsActiveDocumentUnderReview);
+
+            FitCopyTableItems(e);
 
             if (_previewCopyItem is not null) { _previewCopyItem.IsEnabled = e.HasSelection; }
         }
@@ -756,7 +768,16 @@ public sealed partial class MainWindow
         _diagramLayoutItem.Items.Add(_layoutAcrossItem);
         menu.Items.Add(_diagramLayoutItem);
 
+        _convertToTableItem = new MenuFlyoutItem { Text = "Convert to Table...", Visibility = Visibility.Collapsed };
+        _convertToTableItem.Click += (_, _) => ViewModel.ConvertToTableCommand.Execute(null);
+        menu.Items.Add(Writes(_convertToTableItem));
+
         _tableItem = new MenuFlyoutSubItem { Text = "Table", Visibility = Visibility.Collapsed };
+
+        // First, and not registered with Writes: copying reads, so it stays lit on a read-only
+        // table while everything below it grays.
+        _tableItem.Items.Add(BuildSourceCopyTableItem());
+        _tableItem.Items.Add(new MenuFlyoutSeparator());
         _tableItem.Items.Add(TableItem("Align Table", "Align"));
         _tableItem.Items.Add(new MenuFlyoutSeparator());
         _tableItem.Items.Add(TableItem("Insert Row Above", "InsertRowAbove"));
@@ -914,6 +935,10 @@ public sealed partial class MainWindow
         richText.Click += (_, _) => ViewModel.CopyAsRichTextCommand.Execute(null);
 
         menu.Items.Add(NeedsContent(richText));
+
+        // The table under the pointer, by the source line the preview drew it from. Shown only
+        // over a table, like the diagram items below. It copies; nothing on this menu writes.
+        menu.Items.Add(BuildPreviewCopyTableItem());
         menu.Items.Add(new MenuFlyoutSeparator());
 
         // The diagram under the pointer: the two ways to open it, then the two formats its

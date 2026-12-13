@@ -1386,6 +1386,96 @@ grid - two rows, two columns, every row as wide - because a line of prose that h
 a tab must stay prose; it also runs before the image check, since Excel puts a picture of the
 cells beside their text. The shell only guesses (two lines and a tab) and lets the host decide.
 
+Edit > Paste as Table also takes delimited text that is not a spreadsheet's. A row with a tab
+between cells, or a copy carrying Excel's own clipboard formats ("XML Spreadsheet", "Csv"), still
+pastes at once: Excel's text is tab-separated even for one column, and "Smith, John" in a single
+cell must not open a question about commas. Text that splits with confidence on another separator
+opens the Convert to Table dialog instead; anything else pastes as one column, as before. Ctrl+V's
+paste never opens the dialog.
+
+### Data in and out
+
+**Copy Table As** puts the table at the caret, or the one right-clicked in the preview, on the
+clipboard as CSV, semicolon CSV, tab-separated text or Markdown. The format is picked at each copy
+from a submenu, never in Preferences; the one used last is remembered, carries the
+`Ctrl+Shift+Alt+C` label, and is where the list at the caret starts. It reads and never writes,
+so it lives under Edit rather than Format, whose whole menu grays on a read-only document.
+
+`TableExport` (Rendering) is the one implementation, shared with `marqora-cli tables`. It parses
+the whole document with the renderer's pipeline and takes the Markdig `Table` on the header line,
+because a reference link or a footnote can be defined anywhere in the document. Its cell walker
+gives the words the preview shows: `<br>` is a line break, math keeps its TeX, an autolink its
+address, an image its alt text, footnote marks are dropped. "Markdown as written" in Preferences
+copies the source cells instead.
+
+The text slot holds exactly the chosen format. CSV and tab-separated copies also carry an HTML
+table, built from the same walk with a short allowlist (bold, italic, code, strikethrough,
+sub/superscript, and links only for http, https and mailto), so a spreadsheet or a letter pastes
+cells. A line break in HTML is `<br style="mso-data-placement:same-cell">`; a plain `<br>` makes
+Excel split the cell into two rows. The borders are `windowtext`, a system color, so no color is
+written in C#. A Markdown copy carries no HTML: Word, Outlook and Teams take HTML when it is
+there, and would paste a drawn table to someone who asked for the markdown.
+
+Spreadsheets run a pasted cell that starts with `=`, `+`, `-` or `@` as a formula, and an
+`=HYPERLINK` in a copied cell is a live link. The formula guard, on by default, keeps such a cell
+as text: an apostrophe before it in CSV and tab-separated text, and `mso-number-format:"\@"` on
+the HTML cell, which Excel reads as "text". Excel hides an apostrophe only when one is typed into
+a cell; in pasted or imported text it shows. The HTML form shows the cell exactly as written, and
+it is the one a spreadsheet takes when both are on the clipboard. Numbers with a sign (`-1,5`,
+`-5%`) and cells of only dashes are left alone. The HTML marks some unguarded cells as text too:
+ones a spreadsheet would turn into something else, such as `02134`, `1/2` and sixteen-digit IDs.
+
+**Save Table as CSV File** writes the same text, without the HTML, as UTF-8 with a byte order
+mark and CRLF after every row. It is on the Edit menu, at the end of each Copy Table As submenu,
+and on the preview's right-click over a table, where it saves the table drawn there; it writes a
+file, never the document, so the preview may offer it. Its Save dialog always opens on a CSV type,
+since the command says CSV, and a save does not change the format a copy repeats.
+
+With two or more body rows selected, the submenu reads "Copy 3 Rows As" and only those rows copy,
+under the header. A selection inside one cell never narrows the copy. The preview copies from what
+it drew: each document keeps a reference to the text it last rendered, and a right-click on a
+table sends the source line of its header, so the copy is the table that was clicked even while
+the source is being typed in.
+
+**Convert to Table** makes a table from the selection's lines, the block at the caret, or the
+inside of a fence tagged `csv`, `tsv` or `psv`, through a dialog with a live preview.
+`DelimitedText` (Markdown) reads every separator, with honest differences: tab follows a
+spreadsheet's clipboard quoting, comma and semicolon follow RFC 4180 with spaces allowed around a
+quoted field, pipe reads each line as the table model reads a row and drops divider rows, and
+aligned columns cut each line where every line has a space, so `ls -l` and `docker ps` read as
+they look. The same reader is behind `TabularPaste`.
+
+Detection scores each separator on the first fifty records: the column count most records agree
+on, and the share that do. Four in five agreeing on two or more columns is a candidate. Comma
+and semicolon drop out when the cells read as sentences, since a paragraph with commas in it
+splits evenly enough to fool a count. Ties go tab, pipe, semicolon, comma, aligned: in
+`a;1,5;2,25` both comma and semicolon give three cells, and a decimal comma is far commoner than a
+semicolon in data. Text where every line has a pipe that splits it is pipe text. One line is only
+trusted when nothing else would split it. Below that, the dialog opens on the separator used last.
+
+`TableBlock` (Editing) finds the block by structure: the run of lines in one container, stopping
+at headings, rules, tables, fences, math, HTML and front matter. A list of one kind is the whole
+list, its markers removed. The table goes back into the container it came from. Quote markers
+and a list item's content indent are the only prefixes; indentation outside a container never
+is, since four spaces of it would make the table a code block. A blank line follows the table
+only where Markdig needs one: a line of text straight after a table would otherwise join it.
+Inside any other fence, Convert refuses, because a table there would render as code.
+
+`TableFromDelimited` (Editing) writes the table, and Markdig is the authority on whether it is
+one. A test parses every converted fixture with the renderer's pipeline and checks it gets back a
+table with the same rows, columns and cell text. Two rules come from that test. A pipe is escaped
+except inside a code span, where Markdig keeps it in the cell and a backslash would show. A
+backtick that does not close a code span within its cell is escaped, because Markdig gives code
+spans precedence over column pipes: one stray backtick in each of two rows pairs up across the row
+break, and the whole table becomes a paragraph. A column whose body cells all have one
+culture-free number shape is right-aligned.
+
+The edit follows Renumber List: the document is read before the dialog and again after it. The
+lines are found where they now are, and the edit is refused only if those lines themselves
+changed. Insert > Table from CSV File reads the file's byte order mark; without one it tries strict
+UTF-8, then Windows-1252 (the legacy code pages are registered at startup) and says so. It refuses
+a workbook (`PK`), a file holding NUL bytes, and anything over 20 MB, before reading it whole.
+
 ---
 
 ## The outline panel
