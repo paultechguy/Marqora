@@ -288,7 +288,7 @@ internal sealed class SplashWindow : Window
 
         words.Children.Add(new TextBlock
         {
-            Text = "Offline by default",
+            Text = "Private by design · No account · No cloud",
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(AccentColors.Dark),

@@ -18,3 +18,5 @@ They look the same wherever the document goes: the preview, print, PDF, HTML, Fo
 ## Fixes
 
 **The preview's caret bar is easier to follow.** The bar beside the caret's block in Side by Side view now shows inside code blocks, marking the line the caret is on, and is gray so it suits any color theme.
+
+**A small wording change to the splash screen's tagline.** It now reads "Private by design · No account · No cloud".
