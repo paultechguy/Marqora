@@ -29,6 +29,11 @@ namespace PaulTechGuy.MQ.Formatting;
 ///   a properly numbered document keeps its year while its neighbors lose their numbers.</item>
 /// </list>
 ///
+/// A count may also start at zero: "## 0. In one page", "## 1. What exists today". Only 0 and 1
+/// are tried, so the rule that a run must begin at the start of a count still rejects years and
+/// versions. One-based is tried first and zero has to beat it outright, so a document that reads
+/// correctly from one is never re-read as counting from zero.
+///
 /// One shape no counter explains: sub-sections numbered within a parent that names its number
 /// in words, "### 1.1" under "## Phase 1". When no start level agrees, the detector checks that
 /// run by run instead; see <see cref="SiblingAgreements"/>.
@@ -102,10 +107,16 @@ public static class HeadingNumberDetector
     /// <see cref="HeadingNumbers.Compute"/>'s own convention, and is what keeps a caller from
     /// having to re-derive the judgment from a filtered set.
     /// </param>
+    /// <param name="FirstNumber">
+    /// What the author calls the first section at <paramref name="StartLevel"/>: 1, or 0 for a
+    /// document that counts from zero. A renumber passes it on, so such a document stays
+    /// zero-based. Always 1 for a document that does not number itself.
+    /// </param>
     public sealed record Scan(
         HeadingNumbering StartLevel,
         IReadOnlyList<HeadingScanner.ScannedHeading> Headings,
-        IReadOnlyList<bool> Numbered)
+        IReadOnlyList<bool> Numbered,
+        int FirstNumber = 1)
     {
         /// <summary>Whether the document writes its own numbers.</summary>
         public bool IsNumbered => StartLevel != HeadingNumbering.Off;
@@ -151,6 +162,7 @@ public static class HeadingNumberDetector
         var best = HeadingNumbering.Off;
         bool[] bestAgreements = new bool[headings.Count];
         int bestMatched = 0;
+        int bestFirst = 1;
 
         // Every start level is tried straight before any of them is tried with headings stepped
         // over, and a later reading has to beat the best strictly. The order is the rule: a
@@ -160,17 +172,24 @@ public static class HeadingNumberDetector
         // sections counts from "##", but drop the title as unnumbered and the sections look like
         // a top-level count instead - the two are indistinguishable once a heading is stepped
         // over, because a leading zero is dropped. Reading straight first gives the right answer.
-        foreach (Reading reading in (Reading[])[Reading.EveryHeading, Reading.NumberedOnly])
+        //
+        // Counting from one goes through both readings before counting from zero is tried at all,
+        // for the same reason: zero is the unusual answer, and has to be the better one to win.
+        foreach (int first in (int[])[1, 0])
         {
-            foreach (HeadingNumbering start in Candidates)
+            foreach (Reading reading in (Reading[])[Reading.EveryHeading, Reading.NumberedOnly])
             {
-                bool[] agreements = Agreements(headings, levels, start, reading, out int matched);
-
-                if (matched >= MinimumMatches && matched * 2 >= wearingNumbers && matched > bestMatched)
+                foreach (HeadingNumbering start in Candidates)
                 {
-                    best = start;
-                    bestMatched = matched;
-                    bestAgreements = agreements;
+                    bool[] agreements = Agreements(headings, levels, start, first, reading, out int matched);
+
+                    if (matched >= MinimumMatches && matched * 2 >= wearingNumbers && matched > bestMatched)
+                    {
+                        best = start;
+                        bestMatched = matched;
+                        bestAgreements = agreements;
+                        bestFirst = first;
+                    }
                 }
             }
         }
@@ -188,7 +207,7 @@ public static class HeadingNumberDetector
             }
         }
 
-        return new Scan(best, headings, bestAgreements);
+        return new Scan(best, headings, bestAgreements, best == HeadingNumbering.Off ? 1 : bestFirst);
     }
 
     /// <summary>
@@ -289,6 +308,7 @@ public static class HeadingNumberDetector
         IReadOnlyList<HeadingScanner.ScannedHeading> headings,
         int[] levels,
         HeadingNumbering start,
+        int first,
         Reading reading,
         out int matched)
     {
@@ -333,7 +353,7 @@ public static class HeadingNumberDetector
             return agreements;
         }
 
-        IReadOnlyList<string> ours = HeadingNumbers.Compute(countedLevels, start);
+        IReadOnlyList<string> ours = HeadingNumbers.Compute(countedLevels, start, first);
 
         for (int k = 0; k < counted.Length; k++)
         {

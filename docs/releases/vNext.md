@@ -19,4 +19,6 @@ They look the same wherever the document goes: the preview, print, PDF, HTML, Fo
 
 **The preview's caret bar is easier to follow.** The bar beside the caret's block in Side by Side view now shows inside code blocks, marking the line the caret is on, and is gray so it suits any color theme.
 
+**Section numbers that start at 0 are recognized.** A document numbering its sections 0, 1, 2… was read as unnumbered, so Remove Section Numbers said there was nothing to remove and the preview and outline showed Marqora's numbers beside the document's own. Such a document is now recognized: Remove Section Numbers takes the numbers out, the preview leaves them alone, and Number Sections renumbers it from 0. The same applies to `marqora-cli number` and `unnumber`.
+
 **A small wording change to the splash screen's tagline.** It now reads "Private by design · No account · No cloud".

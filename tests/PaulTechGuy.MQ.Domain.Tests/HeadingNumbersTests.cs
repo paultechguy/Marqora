@@ -190,4 +190,37 @@ public class HeadingNumbersTests
     {
         HeadingNumbers.SwitchedOn(preference, HeadingNumbering.Off).ShouldBe(expected);
     }
+
+    /// <summary>
+    /// Counting from zero moves the start level alone: section 0's first sub-section is "0.1",
+    /// and the levels beneath still count from one.
+    /// </summary>
+    [Fact]
+    public void A_count_from_zero_moves_only_the_start_level()
+    {
+        HeadingNumbers.Compute([2, 2, 3, 3, 2], HeadingNumbering.FromHeading2, firstNumber: 0)
+            .ShouldBe(["0", "1", "1.1", "1.2", "2"]);
+    }
+
+    /// <summary>
+    /// Section 0 is a real section, not a level the document skipped, so its zero is written
+    /// even though a skipped level's zero is dropped.
+    /// </summary>
+    [Fact]
+    public void Section_zero_keeps_its_zero_while_a_skipped_level_still_drops_one()
+    {
+        HeadingNumbers.Compute([1, 3, 2], HeadingNumbering.FromHeading1, firstNumber: 0)
+            .ShouldBe(["0", "0.0.1", "0.1"]);
+        HeadingNumbers.Compute([3, 2], HeadingNumbering.FromHeading1, firstNumber: 0)
+            .ShouldBe(["1", "1"]);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public void Only_zero_and_one_can_start_a_count(int firstNumber)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(
+            () => HeadingNumbers.Compute([1], HeadingNumbering.FromHeading1, firstNumber));
+    }
 }

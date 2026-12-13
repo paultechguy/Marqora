@@ -335,4 +335,68 @@ public class HeadingNumberDetectorTests
         scan.IsNumbered.ShouldBeTrue();
         scan.NumberedCount.ShouldBe(2);
     }
+
+    // ------------------------------------------------------------ counting from zero
+
+    [Fact]
+    public void A_document_counting_its_sections_from_zero_is_recognized()
+    {
+        // The shape of a plan that opens with a "section 0" summary, with sub-sections left
+        // unnumbered and one carrying a letter suffix that is words rather than a number.
+        HeadingNumberDetector.Scan scan = Read(
+            """
+            # Table data: a plan
+            ## 0. In one page
+            ## 1. What exists today
+            ## 2. Decisions
+            ### Settled
+            ### 2a. Settled later
+            ## 3. Risks
+            """);
+
+        scan.IsNumbered.ShouldBeTrue();
+        scan.StartLevel.ShouldBe(HeadingNumbering.FromHeading2);
+        scan.FirstNumber.ShouldBe(0);
+        scan.Numbered.ShouldBe([false, true, true, true, false, false, true]);
+    }
+
+    [Fact]
+    public void A_document_counting_from_one_still_reads_as_counting_from_one()
+    {
+        HeadingNumberDetector.Scan scan = Read(
+            """
+            # 1 Alpha
+            # 2 Beta
+            # 3 Gamma
+            """);
+
+        scan.FirstNumber.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Numbers_that_start_neither_at_zero_nor_one_are_still_not_numbering()
+    {
+        HeadingNumberDetector.Scan scan = Read(
+            """
+            ## 2026 Budget
+            ## 2027 Budget
+            ## 2028 Budget
+            """);
+
+        scan.IsNumbered.ShouldBeFalse();
+        scan.FirstNumber.ShouldBe(1);
+    }
+
+    [Fact]
+    public void A_lone_section_zero_is_not_evidence()
+    {
+        HeadingNumberDetector.Scan scan = Read(
+            """
+            # 0 Preface
+            # Introduction
+            # Method
+            """);
+
+        scan.IsNumbered.ShouldBeFalse();
+    }
 }

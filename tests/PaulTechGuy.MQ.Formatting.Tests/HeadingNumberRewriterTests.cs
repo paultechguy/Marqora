@@ -497,4 +497,71 @@ public class HeadingNumberRewriterTests
         // Alpha was already "1" and did not move; the other two did.
         result.Changed.ShouldBe(2);
     }
+
+    // ------------------------------------------------------------ counting from zero
+
+    private const string ZeroBased =
+        """
+        # Plan
+        ## 0. Summary
+        ## 1. Today
+        ### Settled
+        ### 1a. Settled later
+        ## 2. Risks
+        """;
+
+    [Fact]
+    public void Removing_numbers_from_a_document_counting_from_zero_takes_them_all()
+    {
+        Strip(ZeroBased).ShouldBe(
+            """
+            # Plan
+            ## Summary
+            ## Today
+            ### Settled
+            ### 1a. Settled later
+            ## Risks
+            """);
+    }
+
+    [Fact]
+    public void A_document_counting_from_zero_is_renumbered_from_zero()
+    {
+        // A section inserted ahead of "Today" moves everything below it up by one, from zero.
+        Number(
+            """
+            # Plan
+            ## 0. Summary
+            ## Inserted
+            ## 1. Today
+            ## 2. Risks
+            """,
+            HeadingNumbering.FromHeading2,
+            HeadingNumberStyle.DotSpace).ShouldBe(
+            """
+            # Plan
+            ## 0. Summary
+            ## 1. Inserted
+            ## 2. Today
+            ## 3. Risks
+            """);
+    }
+
+    [Fact]
+    public void Renumbering_a_count_from_zero_at_another_level_starts_from_one()
+    {
+        Number(
+            """
+            # Plan
+            ## 0. Summary
+            ## 1. Today
+            """,
+            HeadingNumbering.FromHeading1,
+            HeadingNumberStyle.DotSpace).ShouldBe(
+            """
+            # 1. Plan
+            ## 1.1. Summary
+            ## 1.2. Today
+            """);
+    }
 }

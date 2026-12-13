@@ -129,6 +129,10 @@ public static class HeadingNumberRewriter
     ///
     /// A heading above <paramref name="start"/> gets no number, and loses one it was carrying:
     /// renumbering from "##" is also a decision that the title should not be numbered.
+    ///
+    /// A document that counts from zero keeps counting from zero when it is renumbered from the
+    /// level it already counts from. Renumbered from another level it is a new numbering, and
+    /// starts at 1 like any other.
     /// </summary>
     public static Result Apply(string markdown, HeadingNumbering start, HeadingNumberStyle style)
     {
@@ -156,7 +160,8 @@ public static class HeadingNumberRewriter
             levels[i] = scan.Headings[i].Level;
         }
 
-        IReadOnlyList<string> numbers = HeadingNumbers.Compute(levels, start);
+        int first = scan.IsNumbered && scan.StartLevel == start ? scan.FirstNumber : 1;
+        IReadOnlyList<string> numbers = HeadingNumbers.Compute(levels, start, first);
         string?[] rewritten = new string?[scan.Headings.Count];
 
         for (int i = 0; i < scan.Headings.Count; i++)

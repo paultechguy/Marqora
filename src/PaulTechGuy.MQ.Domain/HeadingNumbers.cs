@@ -84,9 +84,19 @@ public static class HeadingNumbers
     /// starts at - gets an empty string rather than a gap, so the result stays index-for-index
     /// with the input.
     /// </summary>
-    public static IReadOnlyList<string> Compute(IReadOnlyList<int> levels, HeadingNumbering numbering)
+    /// <param name="firstNumber">
+    /// What the first heading at the start level is called: 1, or 0 for a document that counts
+    /// its sections from zero ("0. In one page", "1. What exists today"). Only the start level
+    /// moves; the levels beneath it count from one as before, so section 0's first sub-section
+    /// is "0.1". Marqora's own numbers always start at 1; zero exists so that a document which
+    /// writes its own numbers that way can be recognized and renumbered without being shifted.
+    /// </param>
+    public static IReadOnlyList<string> Compute(
+        IReadOnlyList<int> levels, HeadingNumbering numbering, int firstNumber = 1)
     {
         ArgumentNullException.ThrowIfNull(levels);
+        ArgumentOutOfRangeException.ThrowIfLessThan(firstNumber, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(firstNumber, 1);
 
         string[] numbers = new string[levels.Count];
         Array.Fill(numbers, string.Empty);
@@ -148,7 +158,10 @@ public static class HeadingNumbers
                     builder.Append('.');
                 }
 
-                builder.Append(counters[c]);
+                // The offset is applied to what is written, never to the counter, so the
+                // dropped-zero test above still means "a level this document never used" and a
+                // zero-based document's real section 0 is not mistaken for a skipped level.
+                builder.Append(c == start - 1 ? counters[c] + firstNumber - 1 : counters[c]);
             }
 
             if (builder.Length == 0)
