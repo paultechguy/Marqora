@@ -3,6 +3,7 @@
 
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Parsers.Inlines;
 
 namespace PaulTechGuy.MQ.Rendering;
 
@@ -56,6 +57,18 @@ public static class MarqoraMarkdownPipeline
         if (builder.Extensions.Find<AutoIdentifierExtension>() is { } autoIdentifiers)
         {
             builder.Extensions.Remove(autoIdentifiers);
+        }
+
+        // ==highlight== opens and closes only at a word's edge, the rule markdown already keeps
+        // for _ so that snake_case_name is not italic. The extension's own descriptor allows it
+        // inside a word, and "processing==0 && inFlightSubmits==0" came out as a highlight
+        // running from one comparison to the next. Registered here, before Build, the
+        // EmphasisExtraExtension finds '=' already present and does not add its own.
+        if (builder.InlineParsers.FindExact<EmphasisInlineParser>() is { } emphasis
+            && !emphasis.EmphasisDescriptors.Exists(d => d.Character == '='))
+        {
+            emphasis.EmphasisDescriptors.Add(
+                new EmphasisDescriptor('=', minimumCount: 2, maximumCount: 2, enableWithinWord: false));
         }
 
         builder.DocumentProcessed += GitHubHeadingSlug.FixIdentifiers;

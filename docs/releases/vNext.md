@@ -14,3 +14,5 @@
 Every code block in the preview carries a faint copy icon in its top right corner, which brightens when you point at it. Clicking it puts the block's code on the clipboard exactly as written, without the syntax coloring. The icon belongs to Marqora's preview pane alone: it never appears in a print, a PDF, an exported HTML file, a Folio or a rich-text copy, so a code block in an exported page is copied the usual way, by selecting it.
 
 ## Fixes
+
+**Equals signs inside words are no longer a highlight.** A line such as `processing==0 && inFlightSubmits==0` came out with everything between the two comparisons highlighted in yellow. A `==highlight==` now has to open and close at the edge of a word, the same rule that keeps `snake_case_name` from turning italic, so comparisons and other in-word equals signs show as typed. The same change reaches Word and PDF exports and the Folio. A highlight written around whole words, punctuation included, is unchanged.
