@@ -1804,6 +1804,7 @@
       // the sync: a picture arriving moves every tick below it either way.
       scheduleBookmarkRail();
       placeCaretBar();
+      placeCodeCopies();
 
       if (syncOwner !== 'preview') { reanchorPreview(); }
     }).observe(els.preview);
@@ -3259,6 +3260,120 @@
   els.preview.addEventListener('mouseleave', hideImageHint);
   els.previewPane.addEventListener('scroll', hideImageHint, { passive: true });
 
+  /*
+    The Copy icon at the top right of every code block: two pages, one over the other, always
+    there but faint, and solid under the pointer. A check mark stands in for a moment after a
+    click.
+
+    The icons stand in a layer of their own inside the pane, beside the article, as the caret
+    bar does - never in the blocks themselves. Copy as Rich Text, the HTML export and the printer
+    all read the article, and an icon in every block would have gone out with them. Inside the
+    pane rather than fixed to the window, they scroll with the page. Measured rather than laid
+    out, so placeCodeCopies runs after every render and from the article's ResizeObserver, which
+    sees pictures arriving, diagrams drawn, a zoom step and the pane changing width.
+
+    A diagram is a pre too but is left out: its corner already carries "Double-click to open",
+    and its own right-click menu copies it.
+
+    What is copied is the code element's text, which is the fenced block's content as written:
+    syntax coloring and review marks are elements around the text, never text of their own.
+    Markdig ends every block with a newline the author did not see as a line, so it is dropped.
+    The page hands the text to the host, which owns the clipboard (ClipboardText). Reading only,
+    so it is allowed from the preview.
+  */
+  var CODE_COPY_ICON =
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" '
+    + 'stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">'
+    + '<rect x="5.5" y="5.5" width="8" height="9" rx="1.5"/>'
+    + '<path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v7A1.5 1.5 0 0 0 4 11.5h.5"/>'
+    + '</svg>';
+  var CODE_COPIED_ICON =
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" '
+    + 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M3 8.5l3.2 3L13 4.5"/>'
+    + '</svg>';
+
+  // The icon's square (app.css) and its inset from the block's corner.
+  var CODE_COPY_SIZE = 24;
+  var CODE_COPY_INSET = 4;
+
+  var codeCopyLayer = document.createElement('div');
+  codeCopyLayer.className = 'mq-code-copy-layer';
+  els.previewPane.appendChild(codeCopyLayer);
+
+  /// The blocks the icons stand for, in the order of the layer's buttons.
+  var codeCopyBlocks = [];
+
+  function copyableCodeBlocks() {
+    return Array.prototype.filter.call(els.preview.querySelectorAll('pre:not(.mermaid)'), function (pre) {
+      return !!pre.querySelector(':scope > code');
+    });
+  }
+
+  function showCodeCopyIcon(button, copied) {
+    button.innerHTML = copied ? CODE_COPIED_ICON : CODE_COPY_ICON;
+    button.title = copied ? 'Copied' : 'Copy';
+  }
+
+  function makeCodeCopyButton() {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mq-code-copy';
+    button.setAttribute('aria-label', 'Copy this code block');
+    showCodeCopyIcon(button, false);
+    return button;
+  }
+
+  function placeCodeCopies() {
+    // Hoisted, so a render that runs before this part of the file has would find no layer.
+    if (!codeCopyLayer) { return; }
+
+    var blocks = copyableCodeBlocks();
+    var buttons = codeCopyLayer.children;
+
+    while (buttons.length < blocks.length) { codeCopyLayer.appendChild(makeCodeCopyButton()); }
+    while (buttons.length > blocks.length) { codeCopyLayer.removeChild(codeCopyLayer.lastChild); }
+
+    codeCopyBlocks = blocks;
+    if (blocks.length === 0) { return; }
+
+    var pane = els.previewPane;
+    var paneBox = pane.getBoundingClientRect();
+
+    for (var i = 0; i < blocks.length; i++) {
+      var box = blocks[i].getBoundingClientRect();
+      var button = buttons[i];
+
+      // Source view leaves the preview no width, and nothing in it laid out to sit over.
+      button.hidden = box.width < CODE_COPY_SIZE + 2 * CODE_COPY_INSET;
+      button.style.top = (box.top - paneBox.top + pane.scrollTop + CODE_COPY_INSET) + 'px';
+      button.style.left = (box.right - paneBox.left + pane.scrollLeft - CODE_COPY_SIZE - CODE_COPY_INSET) + 'px';
+    }
+  }
+
+  // Pressing the icon must not take away a selection the reader has made.
+  codeCopyLayer.addEventListener('mousedown', function (e) {
+    if (e.target.closest('.mq-code-copy')) { e.preventDefault(); }
+  });
+
+  codeCopyLayer.addEventListener('click', function (e) {
+    var button = e.target.closest('.mq-code-copy');
+    if (!button) { return; }
+
+    e.preventDefault();
+
+    var pre = codeCopyBlocks[Array.prototype.indexOf.call(codeCopyLayer.children, button)];
+    var code = pre && pre.isConnected ? pre.querySelector(':scope > code') : null;
+    var text = (code ? code.textContent : '').replace(/\r?\n$/, '');
+    if (!text) { return; }
+
+    post('copyCodeBlock', { text: text });
+
+    showCodeCopyIcon(button, true);
+    window.clearTimeout(button.mqCopiedTimer);
+    button.mqCopiedTimer = window.setTimeout(function () { showCodeCopyIcon(button, false); }, 1500);
+  });
+
   els.preview.addEventListener('click', function (e) {
     // A comment wins over a link it sits on while a review is on: the reviewer is reading, and
     // following the link would take them away from the comment they just clicked. A click that
@@ -3391,6 +3506,10 @@
     applyChangedPictures();
     markBlockedMedia();
 
+    // The code blocks' Copy icons stand beside the article, so they are placed again now, and
+    // once more when diagrams, math and highlighting have settled.
+    placeCodeCopies();
+
     // Now rather than when the render settles, so the bar does not blink off with every
     // keystroke while diagrams and math are still being drawn.
     restoreActiveBlock();
@@ -3402,6 +3521,7 @@
     lastRender =Promise.all([renderDiagrams(), renderMath(), highlightCode()]).then(function () {
       buildLineMap();
       scheduleBookmarkRail();
+      placeCodeCopies();
 
       if (generation === state.renderGeneration) {
         state.renderSettled = generation;

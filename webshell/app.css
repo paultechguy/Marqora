@@ -1261,6 +1261,48 @@ a.mq-blocked-media {
 .mq-image-hint[hidden] { display: none; }
 .mq-image-hint--on { opacity: 1; }
 
+/*
+  The Copy icon at every code block's top right (placeCodeCopies in app.js). The panel-header
+  tier's square - 24 across, radius 4, a 12-14 glyph - since it is a glyph in a corner rather
+  than a command. Always there, so a reader knows it is, but faint so it does not sit heavily on
+  the code under it; solid under the pointer. In a layer of its own beside the article, inside
+  the pane so it scrolls with the page, so no export or copy of the preview carries it.
+  CODE_COPY_SIZE in app.js is the same 24.
+*/
+.mq-code-copy-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+}
+
+.mq-code-copy {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mq-text);
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+  cursor: pointer;
+}
+
+.mq-code-copy[hidden] { display: none; }
+.mq-code-copy:hover {
+  opacity: 1;
+  border-color: var(--mq-border-strong);
+  background: var(--mq-bg);
+}
+.mq-code-copy:active { background: var(--mq-bg-subtle); }
+
 .mq-preview pre.mermaid svg {
   max-width: 100%;
   height: auto;
@@ -2137,4 +2179,5 @@ a.mq-blocked-media {
   .mq-preview img { outline: none !important; }
 
   .mq-comment-button { display: none; }
+  .mq-code-copy-layer { display: none; }
 }

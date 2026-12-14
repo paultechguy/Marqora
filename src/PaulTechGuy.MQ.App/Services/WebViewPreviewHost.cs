@@ -2073,6 +2073,12 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             // The shell saw a paste it decided was an image and stood down so the host could
             // take it. No payload: the bytes are read from the Windows clipboard on this side,
             // which is the whole reason the message carries nothing.
+            // The Copy button over a code block in the preview. The page sends the block's text;
+            // the host owns the clipboard, as it does for every other copy.
+            case "copyCodeBlock":
+                ClipboardText.Set(ReadString(payload, "text"), _logger);
+                break;
+
             case "imagePaste":
                 ImagePasteRequested?.Invoke(this, EventArgs.Empty);
                 break;
