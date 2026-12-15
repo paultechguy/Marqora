@@ -48,6 +48,21 @@ public sealed partial class MainWindow
         _folderView.SectionCollapsedChanged += (_, _) => LayOutLeftColumn();
         FolderSectionHost.Child = _folderView;
 
+        // A folder dragged from Explorer onto the panel makes it the root, as Open Folder does.
+        // Docked, nothing under the panel had a background - not the panel, not the column, not
+        // the root grid, so the window's Mica shows through - and an element with no background
+        // is not hit by a drag any more than by a click. Explorer found no drop target over the
+        // panel's empty space and showed the no-drop sign. A clear brush draws nothing and makes
+        // the whole panel a target. The slid-out host already paints a background of its own.
+        //
+        // The panel is then a drop target in its own right, handed to the window's handlers.
+        // Handled events too, so a row list that marks the drag its own on the way past is still
+        // overruled; a drag that carries no files, such as an image row's, is left alone.
+        _folderView.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _folderView.AllowDrop = true;
+        _folderView.AddHandler(UIElement.DragOverEvent, new DragEventHandler(OnDragOver), handledEventsToo: true);
+        _folderView.AddHandler(UIElement.DropEvent, new DragEventHandler(OnFolderPanelDrop), handledEventsToo: true);
+
         // An image row dropped on the source pane (WP-8). Handled events too: the web view may
         // mark the drag its own on the way past, while not taking it.
         RootGrid.AddHandler(UIElement.DragOverEvent, new DragEventHandler(OnFolderImageDragOver), handledEventsToo: true);
@@ -389,6 +404,23 @@ public sealed partial class MainWindow
         {
             ViewModel.NotifyFolderPanelFocused();
         }
+    }
+
+    // ------------------------------------------------- Explorer dropped on the panel
+
+    /// <summary>
+    /// A drop from Explorer on the folder panel: the window's drop, marked handled so it is not
+    /// run a second time as it bubbles up to the root grid. A dropped folder becomes the root.
+    /// </summary>
+    private void OnFolderPanelDrop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        OnDrop(sender, e);
     }
 
     // ------------------------------------------------- an image dropped on the source
