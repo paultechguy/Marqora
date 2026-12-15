@@ -327,6 +327,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void EndStartup()
     {
+        _newTabsOpenSideBySide = true;
+
         if (_workspace.HasDocuments && !HasDocument)
         {
             _settleWhenActive = true;
@@ -338,6 +340,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Startup ended with documents open but none active yet; see <see cref="EndStartup"/>.</summary>
     private bool _settleWhenActive;
+
+    /// <summary>
+    /// Whether a tab opened now switches the window to Side by Side; false until startup has
+    /// opened what it was going to. The tabs startup brings back - the restored session, a file
+    /// named on the command line, the welcome document, the startup preference's blank tab -
+    /// come up in the view the user left the app in, or that saved mode would never be seen.
+    /// See <see cref="OnWorkspaceChanged"/>.
+    /// </summary>
+    private bool _newTabsOpenSideBySide;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
@@ -1654,14 +1665,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// so the shell is told to focus the tab only once it has been given it. It belongs here
     /// rather than on the add button, because the same command is on the File menu and on
     /// Ctrl+N, and only one of those three surfaces used to hand the keyboard back.
+    ///
+    /// Like every new tab it opens in Side by Side (<see cref="OpenNewTabSideBySideAsync"/>),
+    /// but switched here rather than left to the workspace queue, because this command owes
+    /// the keyboard back and the switch is what places it: the active pane becomes the editor
+    /// first, so coming from Preview the keyboard lands in the source rather than in a
+    /// preview with nothing to read.
     /// </summary>
     [RelayCommand]
-    private void NewTab()
+    private async Task NewTabAsync()
     {
         _workspace.CreateUntitled();
         StatusText = "New document";
 
-        RestoreDocumentFocusAfterChrome();
+        await ApplyViewModeAsync(ViewMode.SideBySide, persist: false, takeFocus: true).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -3653,16 +3670,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     ///
     /// Chaining is enough to fix it because every change is applied on the UI thread, so the
     /// assignment below cannot race with itself.
+    ///
+    /// Whether an opened tab switches to Side by Side is decided here, as the change is raised,
+    /// and not when the queue gets to it. Startup awaits each of its opens but not the queue, so
+    /// a restored document can still be waiting in it after startup has ended, and asking then
+    /// would split a view the user had left in Source or Preview.
     /// </summary>
-    private void OnWorkspaceChanged(object? sender, WorkspaceChangedEventArgs e) =>
-        _ui.Post(() => _workspaceChain = ApplyAfterAsync(_workspaceChain, e));
+    private void OnWorkspaceChanged(object? sender, WorkspaceChangedEventArgs e)
+    {
+        bool sideBySide = _newTabsOpenSideBySide && e.Change == WorkspaceChange.Opened;
 
-    private async Task ApplyAfterAsync(Task previous, WorkspaceChangedEventArgs e)
+        _ui.Post(() => _workspaceChain = ApplyAfterAsync(_workspaceChain, e, sideBySide));
+    }
+
+    private async Task ApplyAfterAsync(Task previous, WorkspaceChangedEventArgs e, bool sideBySide)
     {
         // ApplyWorkspaceChangeAsync swallows its own failures, so the chain never faults and
         // one bad change cannot stall every change after it.
         await previous.ConfigureAwait(true);
         await ApplyWorkspaceChangeAsync(e).ConfigureAwait(true);
+
+        if (sideBySide)
+        {
+            await OpenNewTabSideBySideAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Every tab opened once startup is over comes up in Side by Side: New, Open, the recent
+    /// list, a link, a Find All jump, the folder panel, the clipboard, a reopened closed tab.
+    /// Switching to a tab that is already open does not count; only a new one does.
+    ///
+    /// Not persisted, so the app still starts in the mode the user picked. The keyboard is not
+    /// taken: each route into a new tab places it already, and Find All in particular has to
+    /// keep it in its results list. Coming from Preview the active pane becomes the source,
+    /// so wherever that route puts the keyboard in the document, it is the editor - a focused
+    /// preview in split view shows no caret and looks like focus went nowhere.
+    /// </summary>
+    private async Task OpenNewTabSideBySideAsync()
+    {
+        if (ViewMode == ViewMode.SideBySide)
+        {
+            return;
+        }
+
+        if (ViewMode == ViewMode.Preview)
+        {
+            ActivePane = EditorPane.Source;
+        }
+
+        await ApplyViewModeAsync(ViewMode.SideBySide, persist: false, takeFocus: false).ConfigureAwait(true);
     }
 
     private async Task ApplyWorkspaceChangeAsync(WorkspaceChangedEventArgs e)
@@ -9913,10 +9970,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// reader that deleting anything in the data folder is safe - so this has to work after
     /// somebody has taken it at its word.
     ///
-    /// The view mode is left alone, unlike the once-per-release showing, which switches to
-    /// preview. That one happens before any work has started; this one can arrive in the middle
-    /// of some, and changing what the user's own document looks like afterwards is too much to
-    /// do to somebody who asked to read a page.
+    /// It is not switched to preview, unlike the once-per-release showing. That one happens
+    /// before any work has started; this one can arrive in the middle of some. Opened in a new
+    /// tab, it comes up in Side by Side like any other (<see cref="OpenNewTabSideBySideAsync"/>);
+    /// already open, it is surfaced and the view is left alone.
     /// </summary>
     [RelayCommand]
     private async Task ShowWelcomeDocumentAsync()
@@ -11164,7 +11221,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     break;
 
                 case "newTab":
-                    NewTabCommand.Execute(null);
+                    await NewTabCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
 
                 case "bookmarks.clearDocument" when ClearDocumentBookmarksCommand.CanExecute(null):
