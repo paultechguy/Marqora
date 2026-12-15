@@ -59,9 +59,9 @@ public interface IHtmlExporter
 /// A contents list for an exported page, and where it goes.
 /// </summary>
 /// <param name="Markup">The list itself.</param>
-/// <param name="BeforeAnchor">
-/// The id of the heading the list is placed just before: the first heading it lists, so a title
-/// and any opening words above the first section stay above it. Null, or an id the page does
-/// not carry, puts it at the top.
+/// <param name="BeforeAnchors">
+/// The ids of the headings the list may be placed just before, in order: the headings it lists,
+/// so a title and any opening words above the first section stay above it. The first that is
+/// found on a heading in the page wins; none found, or none given, puts it at the top.
 /// </param>
-public sealed record PageContents(string Markup, string? BeforeAnchor);
+public sealed record PageContents(string Markup, IReadOnlyList<string> BeforeAnchors);

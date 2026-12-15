@@ -155,15 +155,37 @@ public sealed partial class HtmlContentsTests
     }
 
     [Fact]
-    public void A_list_whose_heading_is_not_found_goes_at_the_top()
+    public void A_list_whose_headings_are_not_found_goes_at_the_top()
     {
-        var contents = new PageContents("<nav></nav>", "elsewhere");
+        var contents = new PageContents("<nav></nav>", ["elsewhere"]);
 
         HtmlContents.Place("<h2 id=\"setup\">Setup</h2>", contents).ShouldStartWith("<nav></nav>");
 
-        // An anchor written by hand with the same name is not taken for the heading.
-        HtmlContents.Place("<p><a id=\"setup\"></a>Words</p><h2>Setup</h2>", contents with { BeforeAnchor = "setup" })
+        // An anchor written by hand is not a heading, so on its own it is not a place to put the list.
+        HtmlContents.Place("<p><a id=\"setup\"></a>Words</p><h2>Setup</h2>", contents with { BeforeAnchors = ["setup"] })
             .ShouldStartWith("<nav></nav>");
+    }
+
+    [Fact]
+    public void A_hand_written_anchor_above_a_heading_does_not_hide_the_heading()
+    {
+        // The shape a document converted from Word or Google Docs has: the anchor, then the
+        // heading under the same name. The list goes before the heading, not at the top.
+        const string page = "<h1 id=\"guide\">Guide</h1><p><a id=\"history\"></a></p><h3 id=\"history\">History</h3>";
+
+        string placed = HtmlContents.Place(page, new PageContents("<nav></nav>", ["history"]));
+
+        placed.ShouldBe("<h1 id=\"guide\">Guide</h1><p><a id=\"history\"></a></p><nav></nav>" + Environment.NewLine + "<h3 id=\"history\">History</h3>");
+    }
+
+    [Fact]
+    public void A_heading_that_cannot_be_placed_before_gives_way_to_the_next()
+    {
+        const string page = "<h1 id=\"guide\">Guide</h1><h2 id=\"setup\">Setup</h2>";
+
+        string placed = HtmlContents.Place(page, new PageContents("<nav></nav>", ["gone", "setup"]));
+
+        placed.ShouldStartWith("<h1 id=\"guide\">Guide</h1><nav></nav>");
     }
 
     [GeneratedRegex("href=\"#([^\"]*)\"")]

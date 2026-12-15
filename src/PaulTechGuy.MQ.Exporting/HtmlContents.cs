@@ -70,21 +70,21 @@ public static class HtmlContents
 
         html.Append("</ol></nav>");
 
-        string? before = entries.FirstOrDefault(heading => !heading.IsNested)?.Slug;
-
-        return new PageContents(html.ToString(), before);
+        return new PageContents(html.ToString(), [.. entries.Where(heading => !heading.IsNested).Select(heading => heading.Slug)]);
     }
 
     /// <summary>
-    /// The page with the list in it: just before the heading <see cref="PageContents.BeforeAnchor"/>
-    /// names, or at the top when the page has no such heading.
+    /// The page with the list in it: just before the first heading of
+    /// <see cref="PageContents.BeforeAnchors"/> the page carries, or at the top when it carries none.
     /// </summary>
     public static string Place(string body, PageContents contents)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(contents);
 
-        int at = contents.BeforeAnchor is { } anchor ? HeadingStart(body, anchor) : -1;
+        int at = contents.BeforeAnchors
+            .Select(anchor => HeadingStart(body, anchor))
+            .FirstOrDefault(start => start >= 0, -1);
 
         return at < 0
             ? contents.Markup + Environment.NewLine + body
@@ -92,28 +92,36 @@ public static class HtmlContents
     }
 
     /// <summary>
-    /// Where the heading carrying the id opens, or -1. The id is found first and the tag it sits
-    /// in is walked back to; anything but a heading's own tag (an anchor of the same name written
-    /// by hand, say) is not taken for it.
+    /// Where the heading carrying the id opens, or -1.
+    ///
+    /// Every element carrying the id is looked at, not only the first. A document converted from
+    /// Word or Google Docs often puts a hand-written <c>&lt;a id="..."&gt;&lt;/a&gt;</c> just above
+    /// a heading under the heading's own name, and taking that for the only match put the list at
+    /// the top of the page instead of after the title.
     /// </summary>
     private static int HeadingStart(string body, string anchor)
     {
-        int id = body.IndexOf($"id=\"{AttributeValue(anchor)}\"", StringComparison.Ordinal);
+        string attribute = $"id=\"{AttributeValue(anchor)}\"";
 
-        if (id < 0)
+        for (int id = body.IndexOf(attribute, StringComparison.Ordinal);
+             id >= 0;
+             id = body.IndexOf(attribute, id + attribute.Length, StringComparison.Ordinal))
         {
-            return -1;
+            int open = body.LastIndexOf('<', id);
+
+            bool isHeading = open >= 0
+                && open + 2 < body.Length
+                && body[open + 1] is 'h' or 'H'
+                && body[open + 2] is >= '1' and <= '6'
+                && body.IndexOf('>', open, id - open) < 0;
+
+            if (isHeading)
+            {
+                return open;
+            }
         }
 
-        int open = body.LastIndexOf('<', id);
-
-        bool isHeading = open >= 0
-            && open + 2 < body.Length
-            && body[open + 1] is 'h' or 'H'
-            && body[open + 2] is >= '1' and <= '6'
-            && body.IndexOf('>', open, id - open) < 0;
-
-        return isHeading ? open : -1;
+        return -1;
     }
 
     /// <summary>
