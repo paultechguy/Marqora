@@ -32,7 +32,7 @@ public sealed class ExportJobTests
         var renderer = new RecordingRenderer { Rendering = BridgeOutcome.TimedOut<RenderedDocument>() };
         var exporter = new RecordingHtmlExporter();
 
-        ExportOutcome outcome = await new HtmlExportJob(exporter)
+        ExportOutcome outcome = await new HtmlExportJob(exporter, new FixedMarkdown())
             .RunAsync(renderer, new HtmlExportRequest(Guide, "out.html", "Guide", DocumentImages.None, 0), Ct);
 
         outcome.Written.ShouldBeFalse();
@@ -46,7 +46,7 @@ public sealed class ExportJobTests
         var renderer = new RecordingRenderer();
         var exporter = new RecordingHtmlExporter { Skipped = ["huge.png"] };
 
-        ExportOutcome outcome = await new HtmlExportJob(exporter)
+        ExportOutcome outcome = await new HtmlExportJob(exporter, new FixedMarkdown())
             .RunAsync(renderer, new HtmlExportRequest(Guide, "out.html", "Guide", DocumentImages.None, 820), Ct);
 
         renderer.Asked.ShouldBe(["render forest"]);
@@ -58,6 +58,43 @@ public sealed class ExportJobTests
         row.Problem.ShouldBe(HtmlExportJob.TooLargeToEmbed);
         row.Item.ShouldBe("huge.png");
     }
+
+    [Fact]
+    public async Task An_HTML_export_without_contents_does_not_parse_the_document_again()
+    {
+        var markdown = new FixedMarkdown(Heading(2, "Setup", "setup"));
+        var exporter = new RecordingHtmlExporter();
+
+        await new HtmlExportJob(exporter, markdown)
+            .RunAsync(new RecordingRenderer(), new HtmlExportRequest(Guide, "out.html", "Guide", DocumentImages.None, 0), Ct);
+
+        markdown.Renders.ShouldBe(0);
+        exporter.Contents.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task An_HTML_export_with_contents_lists_the_headings_the_page_carries()
+    {
+        var renderer = new RecordingRenderer { Rendering = BridgeOutcome.Rendered(new RenderedDocument("<h2 id=\"setup\">Setup</h2>")) };
+        var markdown = new FixedMarkdown(Heading(2, "Setup", "setup"), Heading(2, "Typed a moment ago", "typed-a-moment-ago"));
+        var exporter = new RecordingHtmlExporter();
+
+        await new HtmlExportJob(exporter, markdown)
+            .RunAsync(
+                renderer,
+                new HtmlExportRequest(Guide, "out.html", "Guide", DocumentImages.None, 0, new HtmlExportSetup { IncludeTableOfContents = true }),
+                Ct);
+
+        markdown.Renders.ShouldBe(1);
+        string contents = exporter.Contents.ShouldNotBeNull().Markup;
+        contents.ShouldContain("href=\"#setup\"");
+
+        // In the outline but not yet in the page the preview handed over: left out, not a dead link.
+        contents.ShouldNotContain("typed-a-moment-ago");
+    }
+
+    private static OutlineHeading Heading(int level, string text, string slug) =>
+        new() { Level = level, Text = text, Slug = slug, SourceLine = 0 };
 
     [Fact]
     public async Task A_PDF_is_rendered_then_printed_and_its_rows_come_back_in_line_order()
@@ -222,11 +259,14 @@ public sealed class ExportJobTests
 
         public int Measure { get; private set; }
 
+        public PageContents? Contents { get; private set; }
+
         public Task<IReadOnlyList<string>> WriteAsync(
-            string outputPath, string title, string renderedHtml, DocumentImages images, int measurePixels = 0, CancellationToken cancellationToken = default)
+            string outputPath, string title, string renderedHtml, DocumentImages images, int measurePixels = 0, PageContents? contents = null, CancellationToken cancellationToken = default)
         {
             Markup = renderedHtml;
             Measure = measurePixels;
+            Contents = contents;
             return Task.FromResult(Skipped);
         }
     }
@@ -266,11 +306,17 @@ public sealed class ExportJobTests
         }
     }
 
-    private sealed class FixedMarkdown : IMarkdownRenderer
+    private sealed class FixedMarkdown(params OutlineHeading[] outline) : IMarkdownRenderer
     {
-        public RenderedMarkdown Render(string markdown) => RenderedMarkdown.Empty;
+        public int Renders { get; private set; }
 
-        public RenderedMarkdown Render(string markdown, HeadingNumbering headingNumbering) => RenderedMarkdown.Empty;
+        public RenderedMarkdown Render(string markdown) => Render(markdown, HeadingNumbering.Off);
+
+        public RenderedMarkdown Render(string markdown, HeadingNumbering headingNumbering)
+        {
+            Renders++;
+            return RenderedMarkdown.Empty with { Outline = outline };
+        }
     }
 
     private sealed class FixedAnalyzer(params LinkFinding[] findings) : IMarkdownAnalyzer

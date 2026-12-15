@@ -222,6 +222,11 @@ public sealed class AppSettingsTests : IDisposable
         settings.LayoutDefaults.IncludeHeaderAndFooter.ShouldBeTrue();
         settings.LayoutDefaults.IncludeTableOfContents.ShouldBeFalse();
         settings.LayoutDefaults.IncludeCoverPage.ShouldBeFalse();
+
+        // The HTML export's own setup came last. No contents list unless asked for.
+        settings.HtmlSetup.ShouldBeNull();
+        settings.HtmlDefaults.ShouldBe(HtmlExportSetup.Default);
+        settings.HtmlDefaults.IncludeTableOfContents.ShouldBeFalse();
     }
 
     [Fact]
@@ -262,6 +267,7 @@ public sealed class AppSettingsTests : IDisposable
                 Margin = PageMargin.Moderate,
             },
             Layout = new ExportLayout { IncludeTableOfContents = true, IncludeCoverPage = true, IncludeHeaderAndFooter = false },
+            HtmlSetup = new HtmlExportSetup { IncludeTableOfContents = true },
             LogRetentionDays = 30,
             SpellCheckEnabled = false,
             FindSelectFirstResult = true,

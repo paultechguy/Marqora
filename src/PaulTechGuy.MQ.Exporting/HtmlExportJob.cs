@@ -8,13 +8,16 @@ using PaulTechGuy.MQ.Domain;
 namespace PaulTechGuy.MQ.Exporting;
 
 /// <summary>What an HTML export is of, and where it goes.</summary>
+/// <param name="Title">The page's title: what the Document name box was left saying, or in the CLI the document's own title.</param>
 /// <param name="MeasurePixels">The page width, the reader's own <c>PreviewMaxWidth</c>; zero for none.</param>
+/// <param name="Setup">The HTML export's own questions; <see cref="HtmlExportSetup.Default"/> when null.</param>
 public sealed record HtmlExportRequest(
     RenderRequest Document,
     string OutputPath,
     string Title,
     DocumentImages Images,
-    int MeasurePixels);
+    int MeasurePixels,
+    HtmlExportSetup? Setup = null);
 
 /// <summary>
 /// Exports one document as a self-contained HTML file: the renderer's finished markup, packaged
@@ -24,7 +27,7 @@ public sealed record HtmlExportRequest(
 /// Awaited on the caller's context, as every job here is. The app calls from the UI thread,
 /// where the preview has to be spoken to; the CLI has no context, so it costs it nothing.
 /// </summary>
-public sealed class HtmlExportJob(IHtmlExporter exporter)
+public sealed class HtmlExportJob(IHtmlExporter exporter, IMarkdownRenderer markdown)
 {
     /// <summary>The problem an HTML export's row names, for a picture it linked instead of embedding.</summary>
     public const string TooLargeToEmbed = "Too large to embed";
@@ -51,6 +54,8 @@ public sealed class HtmlExportJob(IHtmlExporter exporter)
             return ExportOutcome.NotRendered(rendered.IsRendered ? BridgeResult.Failed : rendered.Result);
         }
 
+        PageContents? contents = await ContentsAsync(request, rendered.Value.Html, cancellationToken).ConfigureAwait(true);
+
         IReadOnlyList<string> skipped = await exporter
             .WriteAsync(
                 request.OutputPath,
@@ -58,11 +63,33 @@ public sealed class HtmlExportJob(IHtmlExporter exporter)
                 rendered.Value.Html,
                 request.Images,
                 request.MeasurePixels,
+                contents,
                 cancellationToken)
             .ConfigureAwait(true);
 
         return ExportOutcome.Wrote(
             request.OutputPath,
             [.. skipped.Select(item => new ExportIssue { Problem = TooLargeToEmbed, Item = item })]);
+    }
+
+    /// <summary>
+    /// The contents list, when the setup asks for one. Read from a parse of the request's own
+    /// markdown, with its own numbering, so the levels and numbers are the ones the page shows;
+    /// off the caller's thread, because that is the UI thread in the app.
+    /// </summary>
+    private async Task<PageContents?> ContentsAsync(HtmlExportRequest request, string renderedHtml, CancellationToken cancellationToken)
+    {
+        if (!(request.Setup ?? HtmlExportSetup.Default).IncludeTableOfContents)
+        {
+            return null;
+        }
+
+        RenderRequest document = request.Document;
+
+        RenderedMarkdown parsed = await Task
+            .Run(() => markdown.Render(document.Markdown, document.Numbering), cancellationToken)
+            .ConfigureAwait(true);
+
+        return HtmlContents.Markup(parsed.Outline, document.Numbering, renderedHtml);
     }
 }

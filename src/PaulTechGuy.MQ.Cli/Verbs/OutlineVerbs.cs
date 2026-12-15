@@ -27,14 +27,13 @@ internal static class TocVerb
         ArgumentNullException.ThrowIfNull(context);
 
         HeadingNumbering numbering = (await SettingsSource.LoadAsync(context).ConfigureAwait(false)).Settings.HeadingNumbering;
-        (int first, int last) = ContentsListing.Levels(numbering);
+        int first = ContentsListing.Levels(numbering).First;
         var renderer = new MarkdigMarkdownRenderer(new ReporterLogger<MarkdigMarkdownRenderer>(context.Reporter));
 
         return await ReportVerbRunner.RunAsync(context, parse, inputs, document =>
         {
-            string[] lines = [.. renderer.Render(document.File.Text, numbering).Outline
-                .Where(heading => heading.Level >= first && heading.Level <= last && heading.Slug.Length > 0)
-                .Select(heading => $"{new string(' ', (heading.Level - first) * 2)}- [{Escape(Label(heading))}](#{heading.Slug})")];
+            string[] lines = [.. ContentsListing.Entries(renderer.Render(document.File.Text, numbering).Outline, numbering)
+                .Select(heading => $"{new string(' ', (heading.Level - first) * 2)}- [{Escape(ContentsListing.Label(heading))}](#{heading.Slug})")];
 
             return new Report(lines, [], Fails: false)
             {
@@ -42,10 +41,6 @@ internal static class TocVerb
             };
         }).ConfigureAwait(false);
     }
-
-    /// <summary>The heading as the preview shows it: its number, when it has one, then its words.</summary>
-    internal static string Label(OutlineHeading heading) =>
-        heading.Number.Length > 0 ? $"{heading.Number} {heading.Text}" : heading.Text;
 
     /// <summary>Brackets and backslashes in a heading would end the link's label early.</summary>
     private static string Escape(string text) =>
@@ -71,9 +66,9 @@ internal static class OutlineVerb
 
             string[] lines = [.. outline.Select(heading => string.Create(
                 CultureInfo.InvariantCulture,
-                $"{heading.SourceLine + 1,5}  {new string(' ', (heading.Level - 1) * 2)}{TocVerb.Label(heading)}"))];
+                $"{heading.SourceLine + 1,5}  {new string(' ', (heading.Level - 1) * 2)}{ContentsListing.Label(heading)}"))];
 
-            JsonHeading[] headings = [.. outline.Select(heading => new JsonHeading(heading.Level, TocVerb.Label(heading), heading.Slug, heading.SourceLine + 1))];
+            JsonHeading[] headings = [.. outline.Select(heading => new JsonHeading(heading.Level, ContentsListing.Label(heading), heading.Slug, heading.SourceLine + 1))];
 
             return new Report(lines, [], Fails: false) { Json = line => line with { Headings = headings } };
         }).ConfigureAwait(false);

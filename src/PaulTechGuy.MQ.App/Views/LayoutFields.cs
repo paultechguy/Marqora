@@ -14,22 +14,16 @@ namespace PaulTechGuy.MQ.App.Views;
 /// One class rather than three checkboxes written into each dialog, because the record is
 /// shared and the labels, order and defaults must be too: a box called "Title page" in one
 /// dialog and "Cover page" in the other would read as two settings when it is one. The name
-/// box is here for the same reason - one rule (<see cref="DocumentTitle"/>), one message, in
-/// all three dialogs.
+/// box comes with them, from <see cref="DocumentNameField"/>, which Export to HTML shares.
 /// </summary>
 internal sealed class LayoutFields
 {
     private readonly CheckBox _headerAndFooter;
     private readonly CheckBox _tableOfContents;
     private readonly CheckBox _coverPage;
-    private readonly TextBox _name;
-    private readonly TextBlock _nameError;
+    private readonly DocumentNameField _name;
 
-    /// <param name="suggestedTitle">
-    /// What the name box starts with: the front matter's title, or the file name without its
-    /// extension. Not remembered from the last export - a name typed for one document has no
-    /// business turning up on the next.
-    /// </param>
+    /// <param name="suggestedTitle">What the name box starts with; see <see cref="DocumentNameField"/>.</param>
     public LayoutFields(ExportLayout current, string suggestedTitle)
     {
         ArgumentNullException.ThrowIfNull(current);
@@ -38,31 +32,8 @@ internal sealed class LayoutFields
         _tableOfContents = new CheckBox { Content = "Table of contents", IsChecked = current.IncludeTableOfContents };
         _coverPage = new CheckBox { Content = "Title page", IsChecked = current.IncludeCoverPage };
 
-        _name = new TextBox
-        {
-            Text = suggestedTitle ?? string.Empty,
-            PlaceholderText = "The name on the title page and header",
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        // Styled as Print's page-range error is: the inherited foreground reads in both themes,
-        // and the sentence with the disabled button carries the warning.
-        _nameError = new TextBlock
-        {
-            FontSize = 12,
-            Opacity = 0.9,
-            TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed,
-        };
-
-        StackPanel nameField = DialogFields.Labeled("Document name", _name);
-
-        nameField.Children.Add(_nameError);
-        NameField = nameField;
-
-        _name.TextChanged += (_, _) => Check();
-
-        Check();
+        _name = new DocumentNameField(suggestedTitle, "The name on the title page and header");
+        _name.ValidityChanged += (_, _) => ValidityChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -75,13 +46,13 @@ internal sealed class LayoutFields
     public IEnumerable<CheckBox> Boxes => [_headerAndFooter, _tableOfContents, _coverPage];
 
     /// <summary>The name box with its caption and error line, for the dialog to place.</summary>
-    public FrameworkElement NameField { get; }
+    public FrameworkElement NameField => _name.Element;
 
     /// <summary>True when the name box holds a name <see cref="DocumentTitle"/> accepts.</summary>
-    public bool IsValid { get; private set; }
+    public bool IsValid => _name.IsValid;
 
     /// <summary>The name as it will be used, trimmed. Only meaningful when <see cref="IsValid"/>.</summary>
-    public string ChosenTitle => DocumentTitle.Clean(_name.Text);
+    public string ChosenTitle => _name.ChosenTitle;
 
     /// <summary>What the boxes say now.</summary>
     public ExportLayout Layout => new()
@@ -90,20 +61,4 @@ internal sealed class LayoutFields
         IncludeTableOfContents = _tableOfContents.IsChecked ?? false,
         IncludeCoverPage = _coverPage.IsChecked ?? false,
     };
-
-    private void Check()
-    {
-        string? problem = DocumentTitle.Problem(_name.Text);
-
-        _nameError.Text = problem ?? string.Empty;
-        _nameError.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-
-        bool valid = problem is null;
-
-        if (valid != IsValid)
-        {
-            IsValid = valid;
-            ValidityChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
 }

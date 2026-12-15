@@ -36,6 +36,10 @@ public interface IHtmlExporter
     /// which put a wide band of empty background down both sides of a file opened on a large
     /// screen - the very complaint that took the measure out of the preview.
     /// </param>
+    /// <param name="contents">
+    /// A contents list for the page, already built, or null for none. Its look is added to the
+    /// page's styles only when there is one.
+    /// </param>
     /// <returns>
     /// Images that were too large to embed and were left as links, so the caller can say so.
     /// An export with a hole in it is otherwise found by whoever opens the file, somewhere else,
@@ -47,5 +51,17 @@ public interface IHtmlExporter
         string renderedHtml,
         DocumentImages images,
         int measurePixels = 0,
+        PageContents? contents = null,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// A contents list for an exported page, and where it goes.
+/// </summary>
+/// <param name="Markup">The list itself.</param>
+/// <param name="BeforeAnchor">
+/// The id of the heading the list is placed just before: the first heading it lists, so a title
+/// and any opening words above the first section stay above it. Null, or an id the page does
+/// not carry, puts it at the top.
+/// </param>
+public sealed record PageContents(string Markup, string? BeforeAnchor);

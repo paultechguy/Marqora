@@ -241,6 +241,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly ComboBox _wordMargin;
     private readonly CheckBox _layoutHeaderFooter;
     private readonly CheckBox _layoutContents;
+    private readonly CheckBox _htmlContents;
     private readonly CheckBox _layoutCoverPage;
 
     private readonly NumberBox _logRetention;
@@ -647,6 +648,8 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         _layoutContents = BuildCheck("Table of contents");
         Bind(_layoutContents, v => UpdateLayoutAsync(layout => layout with { IncludeTableOfContents = v }));
+        _htmlContents = BuildCheck("Table of contents after the title");
+        Bind(_htmlContents, v => UpdateHtmlAsync(html => html with { IncludeTableOfContents = v }));
 
         _layoutCoverPage = BuildCheck("Title page");
         Bind(_layoutCoverPage, v => UpdateLayoutAsync(layout => layout with { IncludeCoverPage = v }));
@@ -1450,6 +1453,16 @@ internal sealed class PreferencesWindow : PaletteWindow
             + "these too. The title page is read from the front matter, and a line it does not "
             + "fill is left out."));
 
+        panel.Children.Add(Divider());
+
+        panel.Children.Add(Heading("HTML"));
+        panel.Children.Add(_htmlContents);
+
+        panel.Children.Add(Note(
+            "Kept apart from the Word and PDF boxes: a web page has no title page or page "
+            + "numbers, and a contents list asked for here does not change the next Word "
+            + "export. Export to HTML changes this too."));
+
         return panel;
     }
 
@@ -2051,6 +2064,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _layoutHeaderFooter.IsChecked = layout.IncludeHeaderAndFooter;
             _layoutContents.IsChecked = layout.IncludeTableOfContents;
             _layoutCoverPage.IsChecked = layout.IncludeCoverPage;
+            _htmlContents.IsChecked = s.HtmlDefaults.IncludeTableOfContents;
 
             UpdateEnabledState();
             RefreshFontHints();
@@ -2184,6 +2198,9 @@ internal sealed class PreferencesWindow : PaletteWindow
 
     private Task UpdateDocxAsync(Func<DocxExportSetup, DocxExportSetup> mutate) =>
         _vm.UpdateAsync(s => s with { DocxSetup = mutate(s.DocxDefaults) });
+
+    private Task UpdateHtmlAsync(Func<HtmlExportSetup, HtmlExportSetup> mutate) =>
+        _vm.UpdateAsync(s => s with { HtmlSetup = mutate(s.HtmlDefaults) });
 
     // ---------------------------------------------------------------------- plumbing
 

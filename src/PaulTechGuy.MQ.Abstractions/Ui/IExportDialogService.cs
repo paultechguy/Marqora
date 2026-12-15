@@ -55,4 +55,17 @@ public interface IExportDialogService
         DocxExportSetup current,
         ExportLayout layout,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the chosen HTML setup and page title, or null when the user cancels. The layout
+    /// in the answer is <see cref="ExportLayout.Default"/> and is not read: a web page has no
+    /// cover and no running header.
+    /// </summary>
+    /// <param name="current">What the dialog opens on, held in preferences as the other setups are.</param>
+    /// <param name="suggestedTitle">What the Document name box starts with, as for the PDF dialog.</param>
+    Task<ExportChoice<HtmlExportSetup>?> RequestHtmlSetupAsync(
+        string documentName,
+        string suggestedTitle,
+        HtmlExportSetup current,
+        CancellationToken cancellationToken = default);
 }

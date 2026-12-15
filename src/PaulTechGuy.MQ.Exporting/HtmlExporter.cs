@@ -30,6 +30,7 @@ public sealed class HtmlExporter(RenderedHtmlPackager packager, ILogger<HtmlExpo
         string renderedHtml,
         DocumentImages images,
         int measurePixels = 0,
+        PageContents? contents = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -57,6 +58,13 @@ public sealed class HtmlExporter(RenderedHtmlPackager packager, ILogger<HtmlExpo
         builder.AppendLine(styles);
         builder.AppendLine(HtmlPageLayout.PageCss(measurePixels));
         builder.AppendLine(DiagramViewer.CssFor(body));
+
+        if (contents is not null)
+        {
+            builder.AppendLine(HtmlContents.Css);
+            body = HtmlContents.Place(body, contents);
+        }
+
         builder.AppendLine("</style>");
         builder.AppendLine("</head>");
         builder.AppendLine("<body>");

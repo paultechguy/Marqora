@@ -39,4 +39,26 @@ public static class ContentsListing
 
         return (first, first + 2);
     }
+
+    /// <summary>
+    /// The headings a contents list built from the outline lists: those within
+    /// <see cref="Levels"/> that have an anchor to link to. marqora-cli's <c>toc</c> and the
+    /// HTML export's contents both ask here, so they cannot list different headings.
+    /// </summary>
+    public static IEnumerable<OutlineHeading> Entries(IEnumerable<OutlineHeading> outline, HeadingNumbering numbering)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+
+        (int first, int last) = Levels(numbering);
+
+        return outline.Where(heading => heading.Level >= first && heading.Level <= last && heading.Slug.Length > 0);
+    }
+
+    /// <summary>The heading as the preview shows it: its number, when it has one, then its words.</summary>
+    public static string Label(OutlineHeading heading)
+    {
+        ArgumentNullException.ThrowIfNull(heading);
+
+        return heading.Number.Length > 0 ? $"{heading.Number} {heading.Text}" : heading.Text;
+    }
 }

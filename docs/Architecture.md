@@ -1326,6 +1326,21 @@ error. Neither front end does any of the export's work, which is what lets the C
 compared byte for byte with the app's: the baseline comparison in
 `build/Compare-ExportBaseline.ps1` is how that was shown, format by format.
 
+**The HTML contents list is built from the outline.** Export to HTML can add a contents list,
+placed just before the first heading it lists, so a document's title and opening words stay
+above it. Word's is a field Word fills in, and the PDF's is built in the browser by
+`print.js`, but the HTML one is written in C#, by `HtmlContents`, from the outline a fresh parse
+of the document gives. The outline already carries each heading's level, its words, its number
+apart from its words, and its anchor, which comes from the same Markdig pass that writes the
+heading's `id`. Building it in the shell would have meant a new field through the bridge and both
+render hosts for a list this side can already write. Which headings are listed, and how each line
+reads, come from `ContentsListing`, which marqora-cli's `toc` uses as well. The page comes from
+the live preview and the outline from the text, and those can differ for a moment while the
+preview catches up after typing. So an entry whose anchor the page does not carry is left out,
+as the PDF's contents leaves out a heading with no `id`. The list's setting, `HtmlExportSetup`,
+is kept apart from the paper exports' shared `ExportLayout`: a web page has no cover or running
+header, and a contents list asked for in a web page should not change the next Word export.
+
 **A run's browser.** marqora-cli starts its host with the first export of a run and keeps it for
 the rest, in a data folder of its own under `%TEMP%\Marqora-cli` named for the process and its
 start time, swept when a run that was killed left one behind. The PDF engine prints in that same

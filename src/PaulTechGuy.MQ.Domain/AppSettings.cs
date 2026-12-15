@@ -836,6 +836,16 @@ public sealed record AppSettings
     public DocxExportSetup DocxDefaults => DocxSetup ?? DocxExportSetup.SeededFrom(PdfDefaults);
 
     /// <summary>
+    /// What the HTML export dialog opens on. Nullable for the same reason as
+    /// <see cref="PdfSetup"/>; read it through <see cref="HtmlDefaults"/>.
+    /// </summary>
+    public HtmlExportSetup? HtmlSetup { get; set; }
+
+    /// <summary>The HTML export setup, safe to use whatever the settings file held.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public HtmlExportSetup HtmlDefaults => HtmlSetup ?? HtmlExportSetup.Default;
+
+    /// <summary>
     /// The cover, contents and header boxes both export dialogs open on. Nullable for the same
     /// reason as <see cref="PdfSetup"/>; read it through <see cref="LayoutDefaults"/>, and write
     /// it through <see cref="WithLayout"/>.

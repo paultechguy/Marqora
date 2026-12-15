@@ -7808,7 +7808,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Exports the active document as a self-contained HTML file.
     ///
     /// The markup comes from the live preview rather than a fresh render, so diagrams,
-    /// math and highlighting are exported exactly as they appear on screen.
+    /// math and highlighting are exported exactly as they appear on screen. A small dialog
+    /// asks first for the page's title and whether it opens with a contents list.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanActOnContent))]
     private async Task ExportHtmlAsync()
@@ -7824,6 +7825,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             return;
         }
+
+        if (await _exportDialogs
+                .RequestHtmlSetupAsync(document.DisplayName, SuggestedTitleOf(document), _settings.Current.HtmlDefaults)
+                .ConfigureAwait(true) is not { } choice)
+        {
+            return;
+        }
+
+        // Saved on accepting the dialog, as the Word and PDF setups are.
+        _settings.Update(s => s with { HtmlSetup = choice.Setup });
 
         string? path = await _fileDialogs
             .PickExportFileAsync(SuggestedExportName(document, ".html"), "HTML document", [".html", ".htm"])
@@ -7847,9 +7858,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     new HtmlExportRequest(
                         RenderRequestFor(document),
                         path,
-                        document.DisplayName,
+                        choice.DocumentTitle,
                         ImagesFor(document),
-                        _settings.Current.PreviewMaxWidth))
+                        _settings.Current.PreviewMaxWidth,
+                        choice.Setup))
                 .ConfigureAwait(true);
 
             if (!outcome.Written)

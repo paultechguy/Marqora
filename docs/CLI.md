@@ -652,7 +652,10 @@ marqora-cli tables --json Guide.md
 Exports each document as one HTML page, as **File > Export > HTML** does: its diagrams drawn, its
 math and code finished, its pictures inside the page, so the one file is all there is to send.
 The page is as wide as the reading width in the settings' Preview options, or as the window it is
-opened in when that has no limit. [Exports](#exports-where-they-go-and-what-they-need) says where
+opened in when that has no limit. It carries a contents list, after the title and before the first
+section, when the settings' HTML export asks for one (**Preferences > Export & Print > HTML**), listing the headings the PDF's contents
+lists; there is no option for it here, as there is none for the PDF's. The page's title is the
+front matter's title, or the document's file name. [Exports](#exports-where-they-go-and-what-they-need) says where
 each page goes and what the run needs.
 
 | Option                  | What it does                                                                                                                       |
@@ -842,7 +845,7 @@ defaults.
 
 The commands that use settings are `format` (the formatting options), `number`, `toc` and
 `outline` (heading numbering), `folio` (the color theme), and the exports: the color theme and the
-heading numbering for all three, the reading width for `export html`, and the PDF's and Word's
+heading numbering for all three, the reading width and the contents list for `export html`, and the PDF's and Word's
 page setup, cover, contents and header and footer for `export pdf` and `export word`. The others
 ignore `--settings`.
 
