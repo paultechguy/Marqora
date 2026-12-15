@@ -198,6 +198,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly NumberBox _wrapColumn;
 
     private readonly CheckBox _selectFirstResult;
+    private readonly CheckBox _referenceInOtherHalf;
 
     private readonly CheckBox _scrollSync;
     private readonly ComboBox _scrollFollow;
@@ -459,6 +460,11 @@ internal sealed class PreferencesWindow : PaletteWindow
         // to push and nothing to tell: a window already open picks this up on its next search.
         _selectFirstResult = BuildCheck("Select the first result when a search finishes");
         Bind(_selectFirstResult, v => _vm.UpdateAsync(s => s with { FindSelectFirstResult = v }));
+
+        // Read live by MainViewModel off ISettingsService.Current at each answer, so the next F12
+        // follows it with nothing to push.
+        _referenceInOtherHalf = BuildCheck("When the source is split, show Go to Reference in the other half");
+        Bind(_referenceInOtherHalf, v => _vm.UpdateAsync(s => s with { GoToReferenceInOtherHalf = v }));
 
         // ------------------------------------------------------------------ preview
         // Both exist before the box is bound: its handler grays the choice, and a Checked event
@@ -1255,6 +1261,18 @@ internal sealed class PreferencesWindow : PaletteWindow
             + "open tabs can change which tab you are on: the first match is often not in the "
             + "document you were reading."));
 
+        panel.Children.Add(Divider());
+        panel.Children.Add(Heading("GO TO REFERENCE"));
+        panel.Children.Add(_referenceInOtherHalf);
+
+        panel.Children.Add(Note(
+            "F12, or right-click > Go to Reference, goes to what the caret is on: a footnote's "
+            + "definition, a link's target, an abbreviation's meaning, and back to their uses. "
+            + "With one source pane the caret moves there, as Find moves it.\n\n"
+            + "With the source split and this on, the answer appears in the other half instead, "
+            + "and the half you are writing in stays where it was. Off, the caret moves in the "
+            + "half you are in, as it does with one pane."));
+
         return panel;
     }
 
@@ -1971,6 +1989,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _tableCopyGuardsFormulas.IsChecked = s.TableCopyGuardsFormulas;
             _wrapColumn.Value = s.Formatting.WrapColumn;
             _selectFirstResult.IsChecked = s.FindSelectFirstResult;
+            _referenceInOtherHalf.IsChecked = s.GoToReferenceInOtherHalf;
 
             _scrollSync.IsChecked = s.ScrollSyncEnabled;
             _scrollFollow.SelectedIndex = (int)s.ScrollFollow;

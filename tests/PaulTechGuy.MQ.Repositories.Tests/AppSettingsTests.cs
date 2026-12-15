@@ -185,6 +185,9 @@ public sealed class AppSettingsTests : IDisposable
         // another tab - the moment a search finishes.
         settings.FindSelectFirstResult.ShouldBeFalse();
 
+        // Go to Reference answers in the other half of a split source unless turned off.
+        settings.GoToReferenceInOtherHalf.ShouldBeTrue();
+
         // Session restore was unconditional before it was a preference.
         settings.Startup.ShouldBe(StartupBehavior.RestoreSession);
         settings.RecentFilesLimit.ShouldBe(AppSettings.DefaultRecentFilesLimit);
@@ -262,6 +265,7 @@ public sealed class AppSettingsTests : IDisposable
             LogRetentionDays = 30,
             SpellCheckEnabled = false,
             FindSelectFirstResult = true,
+            GoToReferenceInOtherHalf = false,
             UpdateReminderDays = 60,
 
             // The reminder's own record, which is state rather than a preference but is written

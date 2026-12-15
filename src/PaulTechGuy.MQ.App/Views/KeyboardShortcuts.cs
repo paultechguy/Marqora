@@ -84,6 +84,8 @@ internal static class KeyboardShortcuts
             new("Replace", "Ctrl+H"),
             new("Replace all", "Ctrl+Shift+H"),
             new("Go to line", "Ctrl+G"),
+            new("Go to reference, and back again", "F12"),
+            new("Go to the next use of a footnote, link target or abbreviation", "Shift+F12"),
             new("Undo", "Ctrl+Z"),
             new("Redo", "Ctrl+Y"),
             new("Select all", "Ctrl+A"),
@@ -144,6 +146,10 @@ internal static class KeyboardShortcuts
             new("Source only", "Alt+1"),
             new("Split", "Alt+2"),
             new("Preview only", "Alt+3"),
+
+            new("Split the source, or close the split", "Ctrl+\\"),
+            new("Even the source halves", "Ctrl+Shift+\\"),
+            new("Move to the next pane, or the previous", "F6 / Shift+F6"),
 
             new("Dock the outline, or move it to the window edge", "Alt+4"),
             new("Go to the outline, and back", "Alt+Shift+4"),

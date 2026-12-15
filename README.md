@@ -211,6 +211,7 @@ would rather not reach for the mouse.
 | 🎨  | **A formatting bar that pays attention** | Bold, lists, headings and the rest, one click away — and the buttons light up for whatever the caret is sitting inside                                                                                                                   |
 | 🔍  | **Find All**                             | Every match in one window, across one tab or all of them, grouped by document. Walk the list with the arrow keys and the editor follows along                                                                                            |
 | 🔁  | **Replace All**                          | The same window with a replacement box, across every open tab at once. Regular-expression capture groups, a count to confirm against, and one undo per document                                                                          |
+| ✂️  | **Split source**                         | The source twice, one half above the other, each scrolling on its own. Drag the grip down or press `Ctrl+\`; `F12` shows what the caret is on - a footnote, a reference link, an anchor's heading - in the other half          |
 | 🔖  | **Bookmarks**                            | `Ctrl+F2` marks a line, `F2` jumps between marks, and `Alt+F2` carries on into your other files. A window lists every bookmark in every file. Kept by Marqora, never written into your documents                                        |
 | 🧭  | **Outline panel**                        | Every heading beside the document, highlighting whichever section you are reading. `Alt+Shift+4` puts the keyboard in it, and the arrow keys walk the document from there. Docked, or tucked on the window's edge until you want it   |
 | 🧹  | **One-key document formatting**          | Sixteen independently switchable tidy-up rules, `Shift+Alt+F` to run them, `Ctrl+Z` to take the whole thing back. Never changes a single rendered word                                                                                   |
@@ -345,6 +346,28 @@ In split view the panes scroll together, mapped through source line numbers rath
 scroll percentage, so tall diagrams and images do not throw the alignment off. Drag the
 divider to resize. Double-clicking evens the split up again — either on the divider itself or
 on the **Split** button on the menu bar, which is a much larger target than a six-pixel rule.
+
+**Split source**
+
+The source pane can show the document twice, one half above the other, each scrolling on its
+own, in Source and Split views. The preview never splits; in Split view it follows the half you
+are working in, which wears a light teal strip down its left edge, and the status bar names it.
+
+| Command                  | Mouse or shortcut                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| Split the source         | Drag the grip at the top right of the source pane down, or `Ctrl+\`               |
+| Two equal halves         | Double-click the grip, Shift+double-click the bar, or `Ctrl+Shift+\`              |
+| Resize                   | Drag the bar; a half can go down to one line                                      |
+| Close the split          | Double-click the bar, drag it past the last line to an edge, or `Ctrl+\`          |
+| Move between panes       | `F6` / `Shift+F6`: top half, bottom half, preview                                 |
+| Go to reference          | `F12` goes to what the caret refers to, and `F12` again comes back                |
+| Go to next use           | `Shift+F12` walks the uses of a footnote, link target or abbreviation, wrapping   |
+
+Go to Reference and Go to Next Use move the caret, as Find does, when the source is one pane;
+when it is split, the answer appears in the other half and your half stays put (Preferences >
+Editor can make them move the caret in place there too). They are unavailable in Preview view.
+They follow footnotes, reference links, links to a heading or an anchor in the same document,
+and abbreviations. The split belongs to each tab while Marqora is open.
 
 The menu bar row thins out as the window narrows rather than clipping: below about 900px the
 view switcher tightens and the scroll-sync toggle steps aside, and below about 720px the

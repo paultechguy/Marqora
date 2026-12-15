@@ -728,6 +728,30 @@ public sealed partial class MainWindow : Window
             }
         });
 
+        /*
+            Split source, and moving between panes, for when the chrome holds the keyboard; the
+            webshell answers the same keys while it has it.
+
+            The backslash is VirtualKey 220 (VK_OEM_5), the key that types it, as the page
+            matches it by keyCode: on a UK keyboard that is the key beside the left Shift, not
+            the US one above Enter. F6 from the tab strip or a panel puts the keyboard in the next
+            pane; F12 stands down in a text box, where it means nothing to the document.
+        */
+        Add((VirtualKey)220, ctrl, () => ViewModel.ToggleSourceSplitCommand.Execute(null));
+        Add((VirtualKey)220, ctrlShift, () => ViewModel.EvenSourceSplitCommand.Execute(null));
+        Add(VirtualKey.F6, VirtualKeyModifiers.None, () => ViewModel.CyclePanesCommand.Execute("next"));
+        Add(VirtualKey.F6, VirtualKeyModifiers.Shift, () => ViewModel.CyclePanesCommand.Execute("previous"));
+        AddWhen(
+            VirtualKey.F12,
+            VirtualKeyModifiers.None,
+            () => !IsTextInputFocused(),
+            () => ViewModel.GoToReferenceCommand.Execute(null));
+        AddWhen(
+            VirtualKey.F12,
+            VirtualKeyModifiers.Shift,
+            () => !IsTextInputFocused(),
+            () => ViewModel.GoToNextUseCommand.Execute(null));
+
         // Opening the menus from the keyboard. Format takes O because File has F, the way
         // Windows menus have always split those two.
         Add(VirtualKey.F, alt, () => OpenMenu(FileMenu));
@@ -1006,7 +1030,7 @@ public sealed partial class MainWindow : Window
         ViewModel.UpdateHistoryState(history.CanUndo, history.CanRedo);
 
     private void OnStatsChanged(object? sender, EditorStats stats) =>
-        ViewModel.UpdateStats(stats.Line, stats.Column, stats.Words, stats.Characters);
+        ViewModel.UpdateStats(stats.Line, stats.Column, stats.Words, stats.Characters, stats.Half);
 
     private void OnPaneFocused(object? sender, EditorPane pane) => ViewModel.SetActivePane(pane);
 

@@ -707,6 +707,18 @@ public sealed partial class MainWindow
         menu.Items.Add(NeedsContent(Edit("Find...", "find", "Ctrl+F")));
         menu.Items.Add(Writes(NeedsContent(Edit("Replace...", "replace", "Ctrl+H"))));
         menu.Items.Add(NeedsContent(Edit("Go to Line...", "gotoLine", "Ctrl+G")));
+
+        // Go to Reference and Go to Next Use: what was right-clicked, in place or in the other
+        // half when split. Not Writes: they move a caret and change no text, so they stay lit on
+        // a read-only document. Lit on anything, too, and says so in the status bar when there is nothing to go to, so the
+        // menu keeps one shape whatever is under the pointer.
+        var goToReference = new MenuFlyoutItem { Text = "Go to Reference", KeyboardAcceleratorTextOverride = "F12" };
+        goToReference.Click += (_, _) => ViewModel.GoToReferenceCommand.Execute(null);
+        menu.Items.Add(NeedsContent(goToReference));
+
+        var goToNextUse = new MenuFlyoutItem { Text = "Go to Next Use", KeyboardAcceleratorTextOverride = "Shift+F12" };
+        goToNextUse.Click += (_, _) => ViewModel.GoToNextUseCommand.Execute(null);
+        menu.Items.Add(NeedsContent(goToNextUse));
         menu.Items.Add(new MenuFlyoutSeparator());
 
         // A link to one of the document's own headings, at the caret or around the selection.

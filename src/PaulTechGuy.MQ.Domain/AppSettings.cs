@@ -381,6 +381,16 @@ public sealed record AppSettings
     public bool FindSelectFirstResult { get; set; }
 
     /// <summary>
+    /// With the source split, Go to Reference shows its answer in the other half and leaves the
+    /// half being written in, caret and all, where it was. Off, it moves the caret in the half it
+    /// was asked from, as it always does with one source pane.
+    ///
+    /// On by default: reading a definition beside the text that uses it is what the split is
+    /// for. It moves a caret and never changes a document, so either default is safe.
+    /// </summary>
+    public bool GoToReferenceInOtherHalf { get; set; } = true;
+
+    /// <summary>
     /// Recent search terms, most recent first. Nullable for the same reason as
     /// <see cref="OpenDocuments"/>; read it through <see cref="RecentSearches"/>.
     /// </summary>

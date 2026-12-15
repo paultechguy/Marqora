@@ -525,6 +525,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsSourceView))]
     [NotifyPropertyChangedFor(nameof(IsPreviewView))]
     [NotifyPropertyChangedFor(nameof(IsSplitView))]
+    [NotifyPropertyChangedFor(nameof(CanToggleSourceSplit))]
+    [NotifyPropertyChangedFor(nameof(CanGoToReference))]
     [NotifyPropertyChangedFor(nameof(CanFormat))]
     [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
     [NotifyCanExecuteChangedFor(nameof(ApplyMarkdownCommand))]
@@ -1206,6 +1208,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         AttachReviewHost(host);
         AttachBookmarksHost(host);
+        AttachSourceSplitHost(host);
     }
 
     /// <summary>
@@ -2661,6 +2664,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(PreviousBookmarkCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditText))]
     [NotifyPropertyChangedFor(nameof(CanReplace))]
+    [NotifyPropertyChangedFor(nameof(CanToggleSourceSplit))]
+    [NotifyPropertyChangedFor(nameof(CanGoToReference))]
     public partial bool HasContent { get; set; }
 
     // ------------------------------------------------------------------ closing
@@ -11192,6 +11197,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     StatusText = "Paste an image into the source pane";
                     break;
 
+                // Split source's keys answered with words rather than a change: Preview view,
+                // too little room, or F6 with one pane on screen. See MainViewModel.SplitSource.
+                case "sourceSplitNeedsSource" or "sourceSplitNoRoom" or "nothingToMoveTo":
+                    TryShowSourceSplitStatus(command);
+                    break;
+
                 // Ctrl+V of what looks like spreadsheet cells, with the preference on. The shell only
                 // guesses; the paste decides, and pastes plain text when the cells are not a grid.
                 case "pasteTabular":
@@ -11663,8 +11674,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Applied from the shell's status reports.</summary>
-    public void UpdateStats(int line, int column, int words, int characters)
+    public void UpdateStats(int line, int column, int words, int characters, string? half = null)
     {
+        UpdateSourceHalf(half);
         CursorLine = line;
         CursorColumn = column;
         WordCount = words;

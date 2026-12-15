@@ -10,9 +10,10 @@ expect it.
 
 ---
 
-## Why F12 and right-click do nothing
+## Why F12 and right-click do not open the browser's tools
 
-`WebViewPreviewHost.AttachAsync` turns off two settings deliberately:
+F12 is Marqora's Go to Reference, and a right-click opens Marqora's own menu: neither reaches the
+browser. `WebViewPreviewHost.AttachAsync` turns off two settings deliberately:
 
 | Setting | Why it is off |
 |---------|---------------|

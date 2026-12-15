@@ -87,7 +87,28 @@
   <div id="root" class="mq-root" data-view="SideBySide">
 
     <section id="source-pane" class="mq-pane mq-pane--source" aria-label="Markdown source">
+      <!--
+        Split source. The grip is the way in: dragged down it opens a second view of the same
+        document below the first, and it is hidden while the source is split, so the bar is
+        then the only handle. See the "split source" section of app.js.
+      -->
+      <div id="source-grip"
+           class="mq-source-grip"
+           role="separator"
+           aria-orientation="horizontal"
+           aria-label="Split the source"
+           title="Drag down to split the source. Double-click for two equal halves (Ctrl+\)"></div>
       <div id="monaco-host" class="mq-monaco-host"></div>
+      <div id="source-splitter"
+           class="mq-source-splitter"
+           role="separator"
+           aria-orientation="horizontal"
+           aria-label="Resize the source halves"
+           aria-valuemin="0"
+           aria-valuemax="100"
+           title="Drag to resize. Double-click to close, Shift+double-click for equal halves"
+           tabindex="0"></div>
+      <div id="monaco-host-bottom" class="mq-monaco-host mq-monaco-host--bottom"></div>
     </section>
 
     <div id="splitter"
@@ -95,6 +116,7 @@
          role="separator"
          aria-orientation="vertical"
          aria-label="Resize panes"
+         title="Drag to resize. Double-click for equal widths"
          tabindex="0">
       <span class="mq-splitter__grip" aria-hidden="true"></span>
     </div>

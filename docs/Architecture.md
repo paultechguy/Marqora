@@ -63,8 +63,9 @@ Each layer registers itself: `AddMarqoraRepositories()`, `AddMarqoraRendering()`
 
 ## Tabs, and the one editor behind them
 
-Every open document is a tab, but there is still exactly **one** WebView and **one** Monaco
-editor. What changes per tab is the model.
+Every open document is a tab, but there is still exactly **one** WebView and one Monaco
+editor for the source - two while a tab's source is split, both showing the same model (see
+[Split source](#split-source)). What changes per tab is the model.
 
 `IWorkspaceService` owns an ordered list of `MarkdownDocument` records plus which one is
 active. The records are immutable, so a change replaces an entry rather than mutating it,
@@ -76,9 +77,9 @@ In the shell, each tab owns a Monaco `ITextModel`. Switching tabs swaps the mode
 single editor and restores the view state captured when the tab was last left:
 
 ```js
-rememberActiveTab();                       // saveViewState + preview scrollTop
+rememberActiveTab();                       // saveViewState per half + preview scrollTop
 editor.setModel(tabs[id].model);           // undo history travels with the model
-editor.restoreViewState(tabs[id].viewState);
+editor.restoreViewState(tabs[id].viewState.top);
 ```
 
 That is what makes undo history, selection and scroll position survive a tab switch.
@@ -92,6 +93,75 @@ redrawn until it is shown.
 Only the active document's folder is mapped to the `marqora.document` origin. The mapping
 moves *before* the incoming tab's preview is injected, or its relative images would resolve
 against the outgoing tab's folder.
+
+### Split source
+
+The source pane can show a tab's document twice, one half above the other, each scrolling on
+its own. The preview never splits; in Split view it follows whichever half is active.
+
+**Two editors, one model.** A second Monaco editor over the same `ITextModel`. Text, undo,
+markers and the decorations the model owns - bookmarks, spelling, link findings - are shared
+without any work. Caret, selection, scroll and the find widget belong to each editor. The bottom
+editor is made the first time any tab splits, from `state.editorOptions`, and kept; an unsplit
+tab leaves it holding no model, so a hidden half never answers events or keeps an old document
+alive.
+
+**`state.editor` is the active half.** That one rule keeps most of `app.js` correct untouched:
+a command, a find, a caret report or a sync reads `state.editor` at the moment it runs and gets
+the half the user is working in. A half becomes active when its editor takes focus - a click, a
+right-click, a gutter click, a drop, F6 - or when a navigation lands in it. `setActiveHalf`
+re-sends the caret to the status bar and the outline, lets go of any placement still settling
+from the other half's scroll, and in Split view puts the preview under the new half.
+
+**Wiring is split in two, because `addCommand` is global.** Monaco's standalone keybinding
+service is shared by every editor, and `addCommand` registers its key with no editor condition:
+registering the same key on the second editor would simply replace the first registration.
+So `wireShell` registers every key, provider and page listener once, against the top editor,
+and each handler acts on `state.editor` when it runs; `wireEditor(editor, half)` holds only the
+per-editor subscriptions, and those that report to the host or move the preview stand down
+unless their editor is the active one. Anything new that registers a key goes in `wireShell`.
+
+**What is per editor.** Options go through `setEditorOptions`, which writes `state.editorOptions`
+and both editors; writing one to `state.editor` alone leaves the other half behind. The
+selected-text ink is an editor-owned decoration collection, not a model decoration, or one
+half's selection would be inked in the other. The wrap-glyph overlay has a layer per half. View
+state is saved per half (`tab.viewState.top` / `.bottom`). A whole-document rewrite
+(`replaceAllText`, `setTabText`) puts back the caret and scroll of every editor showing the
+model, not only the active one.
+
+**Navigation picks a half.** `navigationEditor()` returns the active half, or the top one when
+the source has never been worked in on that tab - a tab opened in Preview view has no "last
+half" to go back to. The outline, Find All, bookmarks, Go to Line's host paths and Ctrl+Home /
+Ctrl+End all land through it, and take the keyboard only when they always did.
+
+**The grip, the bar, the room.** Unsplit, the editor sits below a 16px band holding the grip - a split-window button above the scroll bar -
+so the grip never covers the scroll bar's thumb, the overview ruler or the find widget. The band
+goes while split. A half can be dragged down to one line (`minimumHalfHeight`: the editor's top
+padding plus a line); dragged past that, it fades, and letting go closes the split keeping the
+half still showing. A resize or a zoom never closes a split: `clampSourceSplit` moves the bar so
+both keep their line. The page reports `sourceSplitChanged` with whether there is room, which is
+all the host keeps: the check mark on View > Split Source and whether it is lit.
+
+**Keys.** Ctrl+\ and Ctrl+Shift+\ match the backslash by the key that types it (keyCode 220,
+`VK_OEM_5`) on both sides, not by its place on the keyboard. F6 cycles the panes on screen and
+reports `paneFocused` for the preview from the keyboard as well as the pointer. Each key is
+answered twice, in `HOST_SHORTCUTS` and the window's accelerators, as every key is.
+
+**Go to Reference** is resolved in C#, by `ReferenceResolver` in `PaulTechGuy.MQ.Rendering`,
+against the same Markdig parse the preview is drawn from, so an anchor resolves exactly when
+clicking it in the preview would and a code span is never a link. The page sends the live text,
+the caret and the text's version; the answer comes back with the version, and the page drops one
+that no longer matches. In one source pane the caret moves to the target, as Find Next moves
+it, and the pane is never split for it. In a split source the target is revealed in the *other*
+half, and the active half and its caret are left alone, unless the `GoToReferenceInOtherHalf`
+preference is off; the host reads it as it answers and tells the page which, so the page has no
+copy of it to keep in step. In place, F12 at the place the last F12 landed goes back to where it
+came from without asking the host, so F12 swaps between a use and its definition. **Go to Next
+Use** (Shift+F12) is `ReferenceResolver.NextUse`: the use after the caret's own, or the first
+from a definition; in the other half, the page sends where that half's last use was, so each
+press steps on while the caret stays put. The anchors it knows - generic
+attribute ids included - are the ones link checking judges `#links` against, so the two never
+disagree.
 
 ### Session persistence has one sharp edge
 
@@ -489,6 +559,10 @@ And two things that are not positions:
   placement must not be cleared by the first switch's timer.
 - **A document shorter than the pane** with a preview taller than it, such as a page of images.
   The caret carries the position there, and the preview must follow it into preview view.
+
+With the source split, the editor in this table is the active half. Run the Split rows once
+more with the bottom half active and the top half scrolled somewhere else: the preview must land
+under the bottom half, and the top half must not move.
 
 ### Following scrolling instead of the caret
 

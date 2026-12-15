@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.RegularExpressions;
+using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using MarkdigDocument = Markdig.Syntax.MarkdownDocument;
@@ -9,7 +10,8 @@ using MarkdigDocument = Markdig.Syntax.MarkdownDocument;
 namespace PaulTechGuy.MQ.Rendering;
 
 /// <summary>
-/// Collects the anchor ids an author wrote by hand as raw HTML.
+/// Collects the anchor ids an author wrote by hand: as raw HTML, or with the generic attributes
+/// syntax on something that is not a heading.
 ///
 /// The convention long predates markdown's own heading anchors and is still the only way to
 /// give something that is not a heading a link target: a paragraph, a glossary entry, a row
@@ -39,6 +41,18 @@ internal static partial class MarkdownAnchorReader
             for (int i = 0; i < block.Lines.Count; i++)
             {
                 AddFrom(block.Lines.Lines[i].Slice.ToString(), anchors);
+            }
+        }
+
+        // An id given with the generic attributes syntax - ::: {#x}, or {#x} after a fence, a
+        // table, an image or a paragraph. The preview writes it as the element's id, so a link to
+        // it goes there, and link checking has to agree rather than call it dead. A heading's
+        // explicit {#x} is its slug, which the outline already carries.
+        foreach (MarkdownObject node in document.Descendants())
+        {
+            if (node is not HeadingBlock && node.TryGetAttributes()?.Id is { Length: > 0 } id)
+            {
+                anchors.Add(id);
             }
         }
 

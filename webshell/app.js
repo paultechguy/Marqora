@@ -36,8 +36,7 @@
     brush left armed while the keyboard is elsewhere does no harm. A tab or view switch, a
     read-only tab and a new copy are the host's to notice.
   */
-  function wireFormatBrush() {
-    var editor = state.editor;
+  function wireFormatBrush(editor) {
     var types = state.monaco.editor.MouseTargetType;
 
     editor.onMouseUp(function (e) {
@@ -90,6 +89,9 @@
     preview: document.getElementById('preview'),
     splitter: document.getElementById('splitter'),
     monacoHost: document.getElementById('monaco-host'),
+    monacoHostBottom: document.getElementById('monaco-host-bottom'),
+    sourceGrip: document.getElementById('source-grip'),
+    sourceSplitter: document.getElementById('source-splitter'),
     zoomBadge: document.getElementById('zoom-badge'),
     linkStatus: document.getElementById('link-status'),
     bookmarkRail: document.getElementById('bookmark-rail'),
@@ -137,7 +139,30 @@
   }());
 
   var state = {
+    /*
+      The editor the user is working in. With the source split, the active half's - and the
+      active half is what every command, find, navigation and caret report acts on - so most of
+      this file can go on saying "the editor" and mean the right one. Unsplit, the top editor.
+      See the "split source" section.
+    */
     editor: null,
+
+    // Both editors over the active tab's model: the top, always, and the bottom, created the
+    // first time any tab is split and kept from then on. See ensureBottomEditor.
+    editors: { top: null, bottom: null },
+    activeHalf: 'top',
+
+    /*
+      The options every editor shares, as last set: the source of truth for creating the bottom
+      editor late. Every handler that changes an editor option goes through setEditorOptions,
+      which writes here as well, so a second editor made after the user changed tab size, line
+      numbers or the font starts out matching the first.
+    */
+    editorOptions: {},
+
+    // The current-line band the preference asks for: 'line' or 'none'. Only the active half
+    // draws it; see lineBandFor.
+    lineBand: 'line',
     monaco: null,
     /*
       Read back off the document rather than assumed. The head script has already set
@@ -293,7 +318,8 @@
   var resizeProbe = 0;
 
   window.addEventListener('resize', function () {
-    if (state.editor) { state.editor.layout(); }
+    layoutEditors();
+    clampSourceSplit();
     state.lineMapDirty = true;
 
     if (resizeProbe) { clearTimeout(resizeProbe); }
@@ -330,9 +356,8 @@
 
   function applySourceZoom(percent, announce) {
     state.sourceZoom = percent;
-    if (state.editor) {
-      state.editor.updateOptions({ fontSize: state.sourceFontBase * (percent / 100) });
-    }
+    setEditorOptions({ fontSize: state.sourceFontBase * (percent / 100) });
+    clampSourceSplit();
     if (announce) { flashZoomBadge('Source', percent); }
   }
 
@@ -518,7 +543,7 @@
         block, where a table would be the wrong thing to make.
       */
       if (plain && state.pasteTabularAsTable && looksLikeCells(plain)
-        && state.editor && state.editor.hasTextFocus() && !editorIsReadOnly() && !caretInCodeOrTable()) {
+        && focusedEditor() && !editorIsReadOnly() && !caretInCodeOrTable()) {
         e.preventDefault();
         e.stopPropagation();
         post('command', { name: 'pasteTabular' });
@@ -549,7 +574,7 @@
       // still does, because there the user asked for a paste rather than pressing a key over a
       // surface that only reads. Asking the editor whether it has the keyboard is the reliable
       // test: view mode alone would miss a click into the preview while both panes are up.
-      if (!state.editor || !state.editor.hasTextFocus()) {
+      if (!focusedEditor()) {
         post('command', { name: 'imagePasteNeedsSource' });
         return;
       }
@@ -567,6 +592,14 @@
         // Chromium is already told not to draw a menu, but a page that leaves the default
         // action in place also leaves a caret-moving side effect behind on some elements.
         e.preventDefault();
+
+        // The half under the pointer is the one the menu's commands act on, so it becomes the
+        // active half first. Monaco usually focuses it on the press already; this covers a
+        // right-click that did not.
+        if (pane === 'Source') {
+          var half = editorAtPoint(e.clientX, e.clientY);
+          if (half && half !== state.editor) { half.focus(); }
+        }
 
         var anchor = e.target.closest ? e.target.closest('a[href]') : null;
         var image = e.target.closest ? e.target.closest('img[src]') : null;
@@ -642,9 +675,10 @@
     diagram the caret is not in is a question about that diagram.
   */
   function sourceLineAt(pane, clientX, clientY) {
-    if (pane !== 'Source' || !state.editor) { return -1; }
+    var editor = pane === 'Source' ? editorAtPoint(clientX, clientY) : null;
+    if (!editor) { return -1; }
 
-    var target = state.editor.getTargetAtClientPoint(clientX, clientY);
+    var target = editor.getTargetAtClientPoint(clientX, clientY);
 
     return target && target.position ? target.position.lineNumber - 1 : -1;
   }
@@ -660,12 +694,13 @@
     Only the source pane has markers; the preview is HTML.
   */
   function spellingAt(pane, clientX, clientY) {
-    if (pane !== 'Source' || !state.editor || !state.monaco) { return null; }
+    var editor = pane === 'Source' ? editorAtPoint(clientX, clientY) : null;
+    if (!editor || !state.monaco) { return null; }
 
-    var model = state.editor.getModel();
+    var model = editor.getModel();
     if (!model) { return null; }
 
-    var target = state.editor.getTargetAtClientPoint(clientX, clientY);
+    var target = editor.getTargetAtClientPoint(clientX, clientY);
     if (!target || !target.position) { return null; }
 
     return spellingAtPosition(model, target.position);
@@ -681,12 +716,13 @@
     The dead link under the pointer, or null. The pointer half; linkFindingAtPosition is shared.
   */
   function linkFindingAt(pane, clientX, clientY) {
-    if (pane !== 'Source' || !state.editor || !state.monaco) { return null; }
+    var editor = pane === 'Source' ? editorAtPoint(clientX, clientY) : null;
+    if (!editor || !state.monaco) { return null; }
 
-    var model = state.editor.getModel();
+    var model = editor.getModel();
     if (!model) { return null; }
 
-    var target = state.editor.getTargetAtClientPoint(clientX, clientY);
+    var target = editor.getTargetAtClientPoint(clientX, clientY);
     if (!target || !target.position) { return null; }
 
     return linkFindingAtPosition(model, target.position);
@@ -815,7 +851,7 @@
 
     if (!visible) { return; }
 
-    var host = els.monacoHost.getBoundingClientRect();
+    var host = editor.getDomNode().getBoundingClientRect();
 
     post('tableCopyRequested', {
       x: Math.round(host.left + visible.left),
@@ -834,7 +870,7 @@
 
     if (!visible) { return; }
 
-    var host = els.monacoHost.getBoundingClientRect();
+    var host = editor.getDomNode().getBoundingClientRect();
 
     post('referenceRequested', {
       x: Math.round(host.left + visible.left),
@@ -870,7 +906,7 @@
 
     if (!visible) { return; }
 
-    var host = els.monacoHost.getBoundingClientRect();
+    var host = editor.getDomNode().getBoundingClientRect();
 
     post('contextMenu', {
       pane: 'Source',
@@ -4570,7 +4606,7 @@
     function apply(fraction) {
       document.documentElement.style.setProperty('--mq-split', String(fraction));
       state.lineMapDirty = true;
-      if (state.editor) { state.editor.layout(); }
+      layoutEditors();
     }
 
     function resetSplit() {
@@ -4585,20 +4621,15 @@
 
       preventDefault below stops the browser starting a text selection as the splitter is
       dragged, which it must - but that same call suppresses the compatibility mouse events,
-      and dblclick is one of them. A dblclick listener here would simply never run.
+      and dblclick is one of them. A dblclick listener here would simply never run. See
+      doubleClickDetector, which the source pane's grip and bar share.
     */
-    var lastDownAt = 0;
-    var lastDownX = 0;
+    var isSecondClick = doubleClickDetector();
 
     els.splitter.addEventListener('pointerdown', function (e) {
-      var isSecondClick = (e.timeStamp - lastDownAt) < 400 && Math.abs(e.clientX - lastDownX) < 6;
-
-      lastDownAt = e.timeStamp;
-      lastDownX = e.clientX;
-
-      if (isSecondClick) {
-        // Not a third click's opener.
-        lastDownAt = 0;
+      // Shift or not: a double-click evens it either way, so Shift+double-click means equal halves
+      // on this bar and on the source pane's alike.
+      if (isSecondClick(e)) {
         resetSplit();
         e.preventDefault();
         return;
@@ -4663,6 +4694,913 @@
     });
   }());
 
+  // ----------------------------------------------------------- split source
+
+  /*
+    The source pane can show the document twice, one view above the other, each scrolling on its
+    own: a second Monaco editor over the same model. Text, undo, markers and the decorations the
+    model owns (bookmarks, spelling, link findings) are shared for free; caret, selection, scroll
+    and find belong to each editor.
+
+    state.editor is always the active half's editor, and the active half is the one the user last
+    worked in. That one rule is what keeps the rest of this file correct: a command, a find, a
+    caret report or a sync reads state.editor at the moment it runs and gets the half the user
+    means. Nothing captures an editor when it is wired, apart from the per-editor subscriptions in
+    wireEditor, which are given their own.
+
+    Per tab and for the session only: tab.split says whether it is split, where the bar is, and
+    which half is active. Nothing is written to disk.
+
+    The preview never splits. In Split view it follows the active half, through the sync functions
+    reading state.editor.
+  */
+
+  // The bar's height; app.css's --mq-source-bar says the same.
+  var SPLIT_BAR_PX = 8;
+  var SPLIT_DRAG_THRESHOLD_PX = 4;
+
+  // The top padding the editors are created with; a half's one line is measured below it.
+  var SOURCE_LEADING_PADDING_PX = 18;
+
+  /*
+    The band the grip sits in, above the unsplit editor; app.css's --mq-source-grip-band says the
+    same. The top editor's own padding gives this much back while the band is there, so the first
+    line sits exactly where it did before the band existed.
+  */
+  var SOURCE_GRIP_BAND_PX = 16;
+
+  function topEditorPadding(split) {
+    return {
+      top: split ? SOURCE_LEADING_PADDING_PX : Math.max(2, SOURCE_LEADING_PADDING_PX - SOURCE_GRIP_BAND_PX),
+      bottom: SOURCE_TRAILING_PADDING_PX
+    };
+  }
+
+  /*
+    Double-click from the pointer stream.
+
+    preventDefault on pointerdown is what stops a drag handle starting a text selection, and the
+    same call suppresses the compatibility mouse events, dblclick among them. So a handle that
+    is dragged has to see its own second click. Shared by the vertical splitter, the grip and the
+    source bar, so all three agree on what a double-click is.
+  */
+  function doubleClickDetector() {
+    var lastAt = 0;
+    var lastX = 0;
+    var lastY = 0;
+
+    return function (e) {
+      var second = (e.timeStamp - lastAt) < 400
+        && Math.abs(e.clientX - lastX) < 6
+        && Math.abs(e.clientY - lastY) < 6;
+
+      // A second click is not also a third click's opener.
+      lastAt = second ? 0 : e.timeStamp;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      return second;
+    };
+  }
+
+  function forEachEditor(fn) {
+    if (state.editors.top) { fn(state.editors.top, 'top'); }
+    if (state.editors.bottom) { fn(state.editors.bottom, 'bottom'); }
+  }
+
+  /*
+    Every option change goes through here: both editors take it, and state.editorOptions keeps it
+    for a bottom editor created later. Writing an option to state.editor alone would leave the
+    other half on the old value until the next restart.
+  */
+  function setEditorOptions(options) {
+    for (var key in options) {
+      if (Object.prototype.hasOwnProperty.call(options, key)) { state.editorOptions[key] = options[key]; }
+    }
+
+    forEachEditor(function (editor) { editor.updateOptions(options); });
+  }
+
+  function layoutEditors() {
+    forEachEditor(function (editor) { editor.layout(); });
+  }
+
+  /// The editor holding the keyboard, text or one of its widgets, or null.
+  function editorWithFocus() {
+    var found = null;
+
+    forEachEditor(function (editor) {
+      if (!found && editor.hasWidgetFocus && editor.hasWidgetFocus()) { found = editor; }
+    });
+
+    return found;
+  }
+
+  /// The editor whose text has the keyboard, or null. What a paste is about.
+  function focusedEditor() {
+    var found = null;
+
+    forEachEditor(function (editor) {
+      if (!found && editor.hasTextFocus()) { found = editor; }
+    });
+
+    return found;
+  }
+
+  function anyEditorHasFocus() {
+    return editorWithFocus() !== null;
+  }
+
+  /// The half under a point on the page, for a right-click, a drop or a hover.
+  function editorAtPoint(clientX, clientY) {
+    var bottom = state.editors.bottom;
+
+    if (bottom && isSourceSplit()) {
+      var box = els.monacoHostBottom.getBoundingClientRect();
+      if (clientY >= box.top && clientY <= box.bottom && clientX >= box.left && clientX <= box.right) {
+        return bottom;
+      }
+    }
+
+    return state.editors.top;
+  }
+
+  function halfOf(editor) {
+    return editor && editor === state.editors.bottom ? 'bottom' : 'top';
+  }
+
+  /// The active tab's split record, made on first use.
+  function splitOf(tab) {
+    if (!tab) { return null; }
+
+    if (!tab.split) {
+      tab.split = { open: false, fraction: 0.5, activeHalf: 'top', sourceEverActive: false };
+    }
+
+    return tab.split;
+  }
+
+  function isSourceSplit() {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    return !!(tab && tab.split && tab.split.open && state.editors.bottom);
+  }
+
+  /*
+    The editor a navigation lands in: the active half, or the top one while the source has never
+    been worked in on this tab - a tab opened in Preview view, say, whose bottom half nobody chose.
+    Makes that half active without taking the keyboard; a caller that wants the keyboard asks.
+  */
+  function navigationEditor() {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+
+    if (split && isSourceSplit() && !split.sourceEverActive) { setActiveHalf('top'); }
+    if (split) { split.sourceEverActive = true; }
+
+    return state.editor;
+  }
+
+  /*
+    The current-line band, for one half: the preference's value in the active half and none in
+    the other, so the band is one of the marks that says which half the next key goes to. Unsplit
+    the single editor has the preference's value. A user who turned the band off never gets it
+    back from here.
+  */
+  function lineBandFor(editor) {
+    if (!isSourceSplit()) { return state.lineBand; }
+    return editor === state.editor ? state.lineBand : 'none';
+  }
+
+  function applyLineBands() {
+    forEachEditor(function (editor) {
+      editor.updateOptions({ renderLineHighlight: lineBandFor(editor) });
+    });
+  }
+
+  /*
+    Makes one half the active one. Everything that reads state.editor follows from here: the
+    status bar and the outline are told the caret again, a placement still settling from the other
+    half's scroll is let go, and in Split view with sync on the preview is put under this half.
+  */
+  function setActiveHalf(half) {
+    var editor = half === 'bottom' && state.editors.bottom ? state.editors.bottom : state.editors.top;
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+
+    if (split) { split.activeHalf = halfOf(editor); }
+
+    if (state.editor === editor) {
+      paintActiveHalf();
+      return;
+    }
+
+    state.editor = editor;
+    state.activeHalf = halfOf(editor);
+
+    // These described the other half's scroll.
+    cancelModeSwitch();
+    placedEditorScrollTop = null;
+    missedSourceScroll = false;
+
+    applyLineBands();
+    paintActiveHalf();
+
+    emitStats();
+    emitCaretState();
+
+    if (state.viewMode === 'SideBySide' && isSourceSplit()) { syncEditorToPreview(); }
+  }
+
+  /// The strip down the active half's left edge, and the separator's reading for a screen reader.
+  function paintActiveHalf() {
+    var split = isSourceSplit();
+    var bottomActive = split && state.editor === state.editors.bottom;
+
+    els.monacoHost.classList.toggle('is-active-half', split && !bottomActive);
+    els.monacoHostBottom.classList.toggle('is-active-half', bottomActive);
+  }
+
+  /*
+    The faint strip while the keyboard is somewhere else: the half it marks is still where the next
+    jump lands. Asked after a blur settles, because focus moving from one half to the other blurs
+    the first before the second takes it.
+  */
+  function noteSourceFocusLeft() {
+    setTimeout(function () {
+      els.sourcePane.classList.toggle('is-away', !anyEditorHasFocus());
+    }, 0);
+  }
+
+  /// The one-line minimum for a half, in pixels: the top padding, a line, and a horizontal scroll bar when lines do not wrap.
+  function minimumHalfHeight() {
+    var editor = state.editors.top;
+    var lineHeight = editor && state.monaco
+      ? editor.getOption(state.monaco.editor.EditorOption.lineHeight)
+      : 20;
+
+    return SOURCE_LEADING_PADDING_PX + lineHeight + (state.wordWrap ? 0 : 12);
+  }
+
+  /// Whether the source pane is tall enough to hold two one-line halves and the bar.
+  function canSplitSource() {
+    var height = els.sourcePane.clientHeight;
+
+    // A pane that is not laid out has not been asked; say yes, and let the open itself clamp.
+    if (height === 0) { return state.viewMode !== 'Preview'; }
+
+    return height >= (2 * minimumHalfHeight()) + SPLIT_BAR_PX;
+  }
+
+  /// The bar's fraction kept inside the one-line minimum at both ends.
+  function clampSplitFraction(fraction) {
+    var height = els.sourcePane.clientHeight;
+    if (height === 0) { return clamp(fraction, 0.1, 0.9); }
+
+    var low = (minimumHalfHeight() + (SPLIT_BAR_PX / 2)) / height;
+    var high = 1 - low;
+
+    if (low > high) { return 0.5; }
+
+    return clamp(fraction, low, high);
+  }
+
+  /*
+    The window, the zoom or a preference changed the room. An open split is never closed by it:
+    the bar moves so both halves keep their line. Only the user closes a split.
+  */
+  function clampSourceSplit() {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+
+    if (split && split.open) {
+      var clamped = clampSplitFraction(split.fraction);
+      if (clamped !== split.fraction) { setSplitFraction(clamped); }
+    }
+
+    reportSourceSplitIfChanged();
+  }
+
+  /// The bottom editor, made the first time any tab splits and kept from then on.
+  function ensureBottomEditor() {
+    if (state.editors.bottom || !state.monaco) { return state.editors.bottom; }
+
+    var options = {};
+    for (var key in state.editorOptions) {
+      if (Object.prototype.hasOwnProperty.call(state.editorOptions, key)) { options[key] = state.editorOptions[key]; }
+    }
+
+    options.model = null;
+    options.ariaLabel = 'Markdown source, bottom half';
+
+    // Monaco's theme is global, and naming one at create time sets it for every editor: the one
+    // in force now, not the one the top editor was made with.
+    options.theme = monacoThemeName();
+    options.renderLineHighlight = 'none';
+
+    var bottom = state.monaco.editor.create(els.monacoHostBottom, options);
+
+    state.editors.bottom = bottom;
+    wireEditor(bottom, 'bottom');
+
+    return bottom;
+  }
+
+  function setSplitFraction(fraction) {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+
+    if (split) { split.fraction = fraction; }
+
+    els.sourcePane.style.setProperty('--mq-source-split', String(fraction));
+    els.sourceSplitter.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
+
+    layoutSourceHalves();
+  }
+
+  /*
+    Laid out inside layingOutForModeSwitch, as the vertical splitter's moves are: a re-wrap from the
+    new size raises a scroll event, and the scroll handler would take it for the reader moving.
+  */
+  function layoutSourceHalves() {
+    state.lineMapDirty = true;
+    layingOutForModeSwitch = true;
+    try { layoutEditors(); } finally { layingOutForModeSwitch = false; }
+    updateWrapGlyphs();
+  }
+
+  /// Puts the pane's shape and marks in step with the active tab's split.
+  function applySplitLayout() {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+    var open = !!(split && split.open && state.editors.bottom);
+
+    els.sourcePane.classList.toggle('is-split', open);
+    els.sourcePane.classList.remove('is-collapsing-top', 'is-collapsing-bottom');
+
+    if (open) {
+      els.sourcePane.style.setProperty('--mq-source-split', String(split.fraction));
+      els.sourceSplitter.setAttribute('aria-valuenow', String(Math.round(split.fraction * 100)));
+    }
+
+    state.editors.top.updateOptions({
+      ariaLabel: open ? 'Markdown source, top half' : 'Markdown source',
+      padding: topEditorPadding(open)
+    });
+
+    applyLineBands();
+    paintActiveHalf();
+    layoutSourceHalves();
+  }
+
+  var reportedSplit = null;
+
+  /// Tells the host whether the active tab is split and whether it could be, when either changed.
+  function reportSourceSplitIfChanged() {
+    var id = state.activeTabId;
+    if (!id) { return; }
+
+    var open = isSourceSplit();
+    var canSplit = open || canSplitSource();
+    var key = id + '|' + open + '|' + canSplit;
+
+    if (key === reportedSplit) { return; }
+
+    reportedSplit = key;
+    post('sourceSplitChanged', { documentId: id, open: open, canSplit: canSplit });
+  }
+
+  /*
+    Opens the split at a fraction: the tab's last one, unless the caller names one. The bottom half
+    starts where the top one is, so nothing on screen jumps, and the top half stays active.
+
+    Returns false, having said why, when it cannot: in Preview view, or with too little room.
+  */
+  function openSourceSplit(fraction) {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+
+    if (!split) { return false; }
+
+    if (state.viewMode === 'Preview') {
+      post('command', { name: 'sourceSplitNeedsSource' });
+      return false;
+    }
+
+    if (!canSplitSource()) {
+      post('command', { name: 'sourceSplitNoRoom' });
+      return false;
+    }
+
+    if (split.open && state.editors.bottom) {
+      if (typeof fraction === 'number') { setSplitFraction(clampSplitFraction(fraction)); }
+      return true;
+    }
+
+    var bottom = ensureBottomEditor();
+    if (!bottom) { return false; }
+
+    var top = state.editors.top;
+    var place = top.saveViewState();
+
+    state.suppressEditorEvents = true;
+    try {
+      bottom.setModel(tab.model);
+      if (place) { bottom.restoreViewState(place); }
+    } finally {
+      state.suppressEditorEvents = false;
+    }
+
+    split.open = true;
+    split.fraction = clampSplitFraction(typeof fraction === 'number' ? fraction : split.fraction);
+
+    applySplitLayout();
+    paintSelectionForeground();
+
+    // After the layout: the half has a size only now, and the restored scroll is put back
+    // against it.
+    if (place) { bottom.restoreViewState(place); }
+
+    reportSourceSplitIfChanged();
+    return true;
+  }
+
+  /*
+    Closes the split, keeping one half: its caret, selection and scroll move to the single editor.
+    Ctrl+\, the menu and a double-click on the bar keep the active half; a drag to the edge keeps
+    the half still showing.
+  */
+  function closeSourceSplit(keep) {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+    var split = splitOf(tab);
+    var top = state.editors.top;
+    var bottom = state.editors.bottom;
+
+    if (!split || !split.open) { return; }
+
+    var keepHalf = keep === 'bottom' || keep === 'top' ? keep : split.activeHalf;
+    var hadKeyboard = anyEditorHasFocus();
+    var place = keepHalf === 'bottom' && bottom && bottom.getModel() ? bottom.saveViewState() : null;
+
+    if (place) {
+      state.suppressEditorEvents = true;
+      try { top.restoreViewState(place); } finally { state.suppressEditorEvents = false; }
+    }
+
+    split.open = false;
+    split.activeHalf = 'top';
+    state.editor = top;
+    state.activeHalf = 'top';
+
+    if (bottom) {
+      state.suppressEditorEvents = true;
+      try { bottom.setModel(null); } finally { state.suppressEditorEvents = false; }
+    }
+
+    applySplitLayout();
+    paintSelectionForeground();
+
+    // Again at the single editor's new height, so the kept half's scroll lands where it was.
+    if (place) { top.restoreViewState(place); }
+
+    if (hadKeyboard) { top.focus(); }
+
+    emitStats();
+    emitCaretState();
+    reportSourceSplitIfChanged();
+  }
+
+  /// The keys' way in: Preview view and an empty window answer for themselves.
+  function requestSourceSplit(action) {
+    if (!state.activeTabId) { return; }
+
+    if (state.viewMode === 'Preview') {
+      post('command', { name: 'sourceSplitNeedsSource' });
+      return;
+    }
+
+    if (action === 'even') { evenSourceSplit(); } else { toggleSourceSplit(); }
+  }
+
+  /// Ctrl+\ and View > Split Source.
+  function toggleSourceSplit() {
+    if (isSourceSplit()) {
+      closeSourceSplit();
+    } else {
+      openSourceSplit();
+    }
+  }
+
+  /// Ctrl+Shift+\: two equal halves, opening the split if it is closed.
+  function evenSourceSplit() {
+    if (isSourceSplit()) {
+      setSplitFraction(clampSplitFraction(0.5));
+    } else {
+      openSourceSplit(0.5);
+    }
+  }
+
+  /*
+    F6 and Shift+F6: the keyboard to the next pane on screen, in reading order - top half, bottom
+    half, preview - and around. Only a move: nothing in the preview gains a way to edit.
+  */
+  function cyclePanes(direction) {
+    var panes = [];
+
+    if (state.viewMode !== 'Preview') {
+      panes.push('top');
+      if (isSourceSplit()) { panes.push('bottom'); }
+    }
+
+    if (state.viewMode !== 'Source') { panes.push('preview'); }
+
+    if (panes.length < 2) {
+      post('command', { name: 'nothingToMoveTo' });
+      return;
+    }
+
+    var editor = editorWithFocus();
+    var inPreview = !editor && document.hasFocus() && document.activeElement === els.preview;
+    var next;
+
+    if (editor || inPreview) {
+      var at = panes.indexOf(editor ? halfOf(editor) : 'preview');
+      if (at < 0) { at = 0; }
+      next = panes[(at + (direction < 0 ? panes.length - 1 : 1)) % panes.length];
+    } else {
+      /*
+        From outside the panes - the tab strip, a panel, the bar - F6 goes back into the pane last
+        in use rather than past it: the active half, or the preview when that was where the
+        reader was.
+      */
+      var last = state.focusedPane === 'Preview' ? 'preview' : state.activeHalf;
+      next = panes.indexOf(last) >= 0 ? last : panes[0];
+    }
+
+    if (next === 'preview') {
+      els.preview.focus({ preventScroll: true });
+      state.focusedPane = 'Preview';
+      post('paneFocused', { pane: 'Preview' });
+      announce('Preview');
+      return;
+    }
+
+    var target = next === 'bottom' ? state.editors.bottom : state.editors.top;
+    target.focus();
+
+    /*
+      The keyboard arriving where the caret cannot be seen is a keyboard with nowhere visible to
+      type: a half scrolled by the wheel while it was inactive leaves its caret off screen. So the
+      caret is brought into view, in the middle of the half - but only when it is off screen; a
+      caret already showing stays exactly where it is, and so does the text around it.
+    */
+    var caret = target.getPosition();
+    if (caret) { target.revealPositionInCenterIfOutsideViewport(caret); }
+
+    announce(isSourceSplit() ? (next === 'bottom' ? 'Source, bottom half' : 'Source, top half') : 'Source');
+  }
+
+  /*
+    Go to Reference (F12) and Go to Next Use (Shift+F12), from the keys, the Edit menu and the
+    source pane's right-click menu. Two jobs, one key each:
+
+    - F12 swaps between where the caret is and what it refers to. On a use - a footnote marker, a
+      reference link, a #link, an abbreviation - it goes to the definition or target; pressed
+      again there, it goes back to exactly where it came from, and again to the definition. On a
+      definition or a heading it goes to the first use, and back the same way.
+    - Shift+F12 walks the uses of what the caret is on, wrapping: from a definition or a heading
+      the first use, from a use the one after it.
+
+    Where the answer is shown:
+
+    - In place: the caret moves there, as Find Next moves it, and the text scrolls only if the
+      place is off screen, to the middle. Always so with one source pane, which is never split for
+      it; with a split source too when Preferences turns "show in the other half" off.
+    - In the other half, with a split source and that preference on (the default): the other half
+      is taken there, and the half the user is working in, with its caret, stays where it was.
+      F12 then has nothing to come back from - the caret never left - so it is always a fresh
+      question; Shift+F12 steps the other half on from where its last answer put it.
+
+    The host says which with the answer, since it holds the preference. What is navigable is a
+    question about markdown, answered in C# against the same parse the preview is drawn from. The
+    live text travels with the request, so the answer is about the text on screen; the version
+    comes back with the answer, and one that no longer matches is dropped. The one move made
+    without asking is F12's way back, which only returns the caret to where it was.
+  */
+  var referenceStep = null;
+
+  function referenceRequest(nextUse) {
+    var id = state.activeTabId;
+    var editor = state.editor;
+    var model = editor && editor.getModel();
+    var position = editor && editor.getPosition();
+
+    if (!id || !model || !position) { return; }
+
+    if (state.viewMode === 'Preview') {
+      post('command', { name: 'sourceSplitNeedsSource' });
+      return;
+    }
+
+    var version = model.getVersionId();
+    var split = isSourceSplit();
+    var other = split ? otherHalfEditor() : null;
+    var last = referenceStep;
+
+    var same = !!(last && last.documentId === id && last.version === version
+      && last.split === split && last.half === state.activeHalf && last.target);
+
+    // F12 where the last F12 landed, in place: back to where it came from, without asking.
+    if (!nextUse && same && !last.inOtherHalf && last.kind === 'reference'
+      && samePosition(position, last.target)) {
+      var back = last.origin;
+      var range = new state.monaco.Range(back.lineNumber, back.column, back.lineNumber, back.column);
+
+      editor.setPosition(back);
+      editor.revealRangeInCenterIfOutsideViewport(range);
+      flashReference(editor, range);
+
+      last.origin = last.target;
+      last.target = { lineNumber: back.lineNumber, column: back.column };
+      return;
+    }
+
+    // Shift+F12 again with the caret unmoved and the other half still on its last use: the next
+    // one after that, since the caret's own use has not changed.
+    var after = null;
+
+    if (nextUse && same && last.inOtherHalf && last.kind === 'nextUse' && other
+      && samePosition(position, last.origin) && samePosition(other.getPosition(), last.target)) {
+      after = last.target;
+    }
+
+    referenceStep = {
+      documentId: id,
+      version: version,
+      kind: nextUse ? 'nextUse' : 'reference',
+      split: split,
+      half: state.activeHalf,
+      origin: { lineNumber: position.lineNumber, column: position.column },
+      inOtherHalf: false,
+      target: null
+    };
+
+    post('goToReference', {
+      documentId: id,
+      version: version,
+      text: model.getValue(),
+      line: position.lineNumber - 1,
+      column: position.column - 1,
+      nextUse: !!nextUse,
+      afterLine: after ? after.lineNumber - 1 : -1,
+      afterColumn: after ? after.column - 1 : 0
+    });
+  }
+
+  function goToReference() { referenceRequest(false); }
+
+  function goToNextUse() { referenceRequest(true); }
+
+  function otherHalfEditor() {
+    if (!state.editors.bottom) { return null; }
+    return state.editor === state.editors.bottom ? state.editors.top : state.editors.bottom;
+  }
+
+  function samePosition(a, b) {
+    return !!(a && b && a.lineNumber === b.lineNumber && a.column === b.column);
+  }
+
+  /// The host's answer: the target, zero-based, in the text of the version it was asked about.
+  function revealReference(p) {
+    var tab = state.tabs[p.documentId];
+    var step = referenceStep;
+
+    if (!tab || p.documentId !== state.activeTabId || !step) { return; }
+    if (tab.model.getVersionId() !== p.version || step.version !== p.version) { return; }
+
+    // The pane changed shape while the host was answering; the answer was for the other shape.
+    if (step.split !== isSourceSplit()) { return; }
+
+    var inOtherHalf = step.split && !!p.inOtherHalf;
+    var editor = inOtherHalf ? otherHalfEditor() : state.editor;
+    if (!editor) { return; }
+
+    var line = clamp(p.line + 1, 1, tab.model.getLineCount());
+    var column = clamp(p.column + 1, 1, tab.model.getLineMaxColumn(line));
+    var end = clamp(column + Math.max(0, p.length || 0), column, tab.model.getLineMaxColumn(line));
+    var range = new state.monaco.Range(line, column, line, end);
+
+    editor.setPosition({ lineNumber: line, column: column });
+    editor.revealRangeInCenterIfOutsideViewport(range);
+
+    step.inOtherHalf = inOtherHalf;
+    step.target = { lineNumber: line, column: column };
+
+    flashReference(editor, range);
+  }
+
+  /// A short highlight on where Go to Reference went, in that editor only.
+  function flashReference(editor, range) {
+    if (!editor.mqReferenceFlash) { editor.mqReferenceFlash = editor.createDecorationsCollection(); }
+
+    var flash = editor.mqReferenceFlash;
+    var whole = range.isEmpty();
+
+    flash.set([{
+      range: range,
+      options: whole
+        ? { isWholeLine: true, className: 'mq-reference-flash', description: 'marqora-reference' }
+        : { inlineClassName: 'mq-reference-flash', description: 'marqora-reference' }
+    }]);
+
+    clearTimeout(editor.mqReferenceFlashTimer);
+    editor.mqReferenceFlashTimer = setTimeout(function () { flash.clear(); }, 600);
+  }
+
+  /*
+    A short message for a screen reader, through a live region made on first use. Nothing a sighted
+    reader sees: the strip and the focus already show where the keyboard went.
+  */
+  var announcer = null;
+
+  function announce(text) {
+    if (!announcer) {
+      announcer = document.createElement('div');
+      announcer.className = 'mq-visually-hidden';
+      announcer.setAttribute('role', 'status');
+      announcer.setAttribute('aria-live', 'polite');
+      document.body.appendChild(announcer);
+    }
+
+    announcer.textContent = '';
+    setTimeout(function () { announcer.textContent = text; }, 30);
+  }
+
+  /*
+    The grip and the bar.
+
+    The grip opens: a drag down past the threshold opens the split with the bar under the pointer,
+    and from there it is the bar's drag; a double-click opens two equal halves. The bottom editor
+    is made on the grip's pointerdown, before the threshold, so the first drag does not stutter on
+    creating it.
+
+    The bar resizes, down to one line a half. Dragged past that toward an edge, the half beyond it
+    fades, and letting go there closes the split keeping the half still showing; dragging back
+    first brings it back. A double-click on the bar closes, keeping the active half.
+  */
+  function wireSourceSplitHandles() {
+    var gripClicks = doubleClickDetector();
+    var barClicks = doubleClickDetector();
+
+    // The drag in progress: { pointerId, startY, opened, handle }.
+    var drag = null;
+    var collapsing = null;
+
+    function fractionAt(clientY) {
+      var box = els.sourcePane.getBoundingClientRect();
+      if (box.height === 0) { return 0.5; }
+      return (clientY - box.top) / box.height;
+    }
+
+    /// Which half a pointer at this fraction is collapsing, or null while both keep their line.
+    function collapsingAt(fraction) {
+      var height = els.sourcePane.clientHeight;
+      var low = (minimumHalfHeight() + (SPLIT_BAR_PX / 2)) / height;
+      var slack = (minimumHalfHeight() / 2) / height;
+
+      if (fraction < low - slack) { return 'top'; }
+      if (fraction > 1 - low + slack) { return 'bottom'; }
+      return null;
+    }
+
+    function follow(clientY) {
+      var fraction = fractionAt(clientY);
+
+      showResizing(true);
+
+      collapsing = collapsingAt(fraction);
+      els.sourcePane.classList.toggle('is-collapsing-top', collapsing === 'top');
+      els.sourcePane.classList.toggle('is-collapsing-bottom', collapsing === 'bottom');
+
+      setSplitFraction(clampSplitFraction(fraction));
+    }
+
+    function begin(handle, e) {
+      drag = { pointerId: e.pointerId, startY: e.clientY, opened: isSourceSplit(), handle: handle };
+      collapsing = null;
+      handle.setPointerCapture(e.pointerId);
+      handle.classList.add('is-dragging');
+      e.preventDefault();
+    }
+
+    // The pointer shape for the whole page once a drag is really moving the bar, so it does not
+    // flicker to the I-beam over the text the bar passes.
+    function showResizing(on) {
+      document.body.classList.toggle('mq-row-resizing', on);
+    }
+
+    function finish(e) {
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.pointerId)) { return; }
+
+      var handle = drag.handle;
+      var opened = drag.opened;
+
+      drag = null;
+      handle.classList.remove('is-dragging');
+      showResizing(false);
+
+      if (e.pointerId !== undefined && handle.hasPointerCapture(e.pointerId)) {
+        handle.releasePointerCapture(e.pointerId);
+      }
+
+      els.sourcePane.classList.remove('is-collapsing-top', 'is-collapsing-bottom');
+
+      if (!opened) { return; }
+
+      // The half past its last line goes; the one still showing stays.
+      if (collapsing === 'top') { closeSourceSplit('bottom'); }
+      else if (collapsing === 'bottom') { closeSourceSplit('top'); }
+
+      collapsing = null;
+    }
+
+    els.sourceGrip.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) { return; }
+
+      if (gripClicks(e)) {
+        e.preventDefault();
+        openSourceSplit(0.5);
+        return;
+      }
+
+      if (state.viewMode === 'Preview' || !state.activeTabId) { return; }
+
+      // Made now, hidden, so the drag that follows has nothing to wait for.
+      ensureBottomEditor();
+      begin(els.sourceGrip, e);
+    });
+
+    els.sourceGrip.addEventListener('pointermove', function (e) {
+      if (!drag || drag.handle !== els.sourceGrip) { return; }
+
+      if (!drag.opened) {
+        if (e.clientY - drag.startY < SPLIT_DRAG_THRESHOLD_PX) { return; }
+
+        drag.opened = openSourceSplit(clampSplitFraction(fractionAt(e.clientY)));
+        if (!drag.opened) { finish(e); return; }
+      }
+
+      follow(e.clientY);
+    });
+
+    els.sourceGrip.addEventListener('pointerup', finish);
+    els.sourceGrip.addEventListener('pointercancel', finish);
+
+    els.sourceSplitter.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) { return; }
+
+      // A double-click closes, keeping the active half; with Shift held it evens the halves
+      // instead, the mouse's way to what Ctrl+Shift+\ does. Shift on the second click decides.
+      if (barClicks(e)) {
+        e.preventDefault();
+
+        if (e.shiftKey) {
+          setSplitFraction(clampSplitFraction(0.5));
+        } else {
+          closeSourceSplit();
+        }
+
+        return;
+      }
+
+      begin(els.sourceSplitter, e);
+    });
+
+    els.sourceSplitter.addEventListener('pointermove', function (e) {
+      if (!drag || drag.handle !== els.sourceSplitter) { return; }
+      follow(e.clientY);
+    });
+
+    els.sourceSplitter.addEventListener('pointerup', finish);
+    els.sourceSplitter.addEventListener('pointercancel', finish);
+
+    // Up and Down move the bar, Home evens it; never past a half's last line.
+    els.sourceSplitter.addEventListener('keydown', function (e) {
+      var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+      var split = splitOf(tab);
+      if (!split || !split.open) { return; }
+
+      var next;
+
+      if (e.key === 'ArrowUp') { next = split.fraction - 0.02; }
+      else if (e.key === 'ArrowDown') { next = split.fraction + 0.02; }
+      else if (e.key === 'Home') { next = 0.5; }
+      else { return; }
+
+      e.preventDefault();
+      setSplitFraction(clampSplitFraction(next));
+    });
+  }
+
   // ------------------------------------------------------------ wrap glyphs
 
   /*
@@ -4675,32 +5613,34 @@
     the last. Only the visible range is measured, so the cost does not grow with the file.
   */
 
-  var wrapLayer = null;
+  // One layer per editor, inside that editor's own host, so each half marks its own lines.
+  var wrapLayers = { top: null, bottom: null };
 
-  function ensureWrapLayer() {
-    if (!wrapLayer) {
-      wrapLayer = document.createElement('div');
-      wrapLayer.className = 'mq-wrap-layer';
-      wrapLayer.setAttribute('aria-hidden', 'true');
-      els.monacoHost.appendChild(wrapLayer);
+  function ensureWrapLayer(half) {
+    if (!wrapLayers[half]) {
+      var layer = document.createElement('div');
+      layer.className = 'mq-wrap-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      (half === 'bottom' ? els.monacoHostBottom : els.monacoHost).appendChild(layer);
+      wrapLayers[half] = layer;
     }
 
-    return wrapLayer;
+    return wrapLayers[half];
   }
 
   function updateWrapGlyphs() {
-    var editor = state.editor;
-    if (!editor || !state.monaco) { return; }
+    if (!state.monaco) { return; }
+    forEachEditor(updateWrapGlyphsFor);
+  }
 
-    var layer = ensureWrapLayer();
+  function updateWrapGlyphsFor(editor, half) {
+    var layer = ensureWrapLayer(half);
+    var model = editor.getModel();
 
-    if (!state.showWrapGlyph || !state.wordWrap) {
+    if (!state.showWrapGlyph || !state.wordWrap || !model) {
       if (layer.firstChild) { layer.textContent = ''; }
       return;
     }
-
-    var model = editor.getModel();
-    if (!model) { return; }
 
     var lineHeight = editor.getOption(state.monaco.editor.EditorOption.lineHeight);
     var layout = editor.getLayoutInfo();
@@ -5002,17 +5942,27 @@
 
     So the foreground is applied the way Monaco colors text everywhere else - an inline
     decoration over each selected range, carrying the class app.css paints from
-    --mq-selection-text. The decorations belong to the model rather than to the editor, so
-    they follow a tab across a switch instead of needing to be torn down and rebuilt.
+    --mq-selection-text. The decorations belong to the editor rather than to the model: with the
+    source split, each half has its own selection, and a model decoration would show one half's
+    selection inked in the other. Monaco drops an editor's decorations when its model changes,
+    so a tab switch paints them again from the selection it restored.
 
     The theme color is still set: it costs nothing, it is the documented way to say this,
     and it is what a high-contrast Windows theme would read. This is the part that shows.
   */
   function paintSelectionForeground() {
-    var editor = state.editor;
-    var tab = editor && state.activeTabId ? state.tabs[state.activeTabId] : null;
+    forEachEditor(paintSelectionForegroundIn);
+  }
 
-    if (!tab || !tab.model || editor.getModel() !== tab.model) { return; }
+  function paintSelectionForegroundIn(editor) {
+    var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+
+    if (!editor.mqSelectionInk) { editor.mqSelectionInk = editor.createDecorationsCollection(); }
+
+    if (!tab || !tab.model || editor.getModel() !== tab.model) {
+      editor.mqSelectionInk.clear();
+      return;
+    }
 
     var ink = [];
 
@@ -5029,7 +5979,7 @@
       }
     }
 
-    tab.selectionInk = tab.model.deltaDecorations(tab.selectionInk || [], ink);
+    editor.mqSelectionInk.set(ink);
   }
 
   var emitTextChange = debounce(function () {
@@ -5048,6 +5998,8 @@
     var words = text.match(/[^\s]+/g);
 
     post('stats', {
+      // Which half the line and column are from, while the source is split; absent otherwise.
+      half: isSourceSplit() ? state.activeHalf : undefined,
       line: position ? position.lineNumber : 1,
       column: position ? position.column : 1,
       lineCount: model.getLineCount(),
@@ -5143,7 +6095,7 @@
     if (state.viewMode === 'Source') { return 'Source'; }
     if (state.viewMode === 'Preview') { return 'Preview'; }
 
-    return state.editor && state.editor.hasWidgetFocus() ? 'Source' : 'Preview';
+    return anyEditorHasFocus() ? 'Source' : 'Preview';
   }
 
   function zoomActivePane(direction) {
@@ -5292,6 +6244,25 @@
     { shift: true, alt: true, code: 'F2', run: gotoBookmarkKey(-1, true) },
     { ctrl: true, shift: true, code: 'F2', run: 'bookmarks.clearDocument' },
     { alt: true, code: 'Digit7', run: 'bookmarks.window' },
+
+    /*
+      Split source. Ctrl+\ opens and closes it, Ctrl+Shift+\ evens it, F6 and Shift+F6 move the
+      keyboard between the panes on screen, and F12 goes to what the caret is on (in the other half when split).
+      All of it is decided on this side, which knows the view, the room and the halves.
+
+      The backslash is matched by the key that types it (keyCode 220, Windows' VK_OEM_5) rather
+      than by its place on the keyboard, as the window's own accelerator is: on a UK keyboard the
+      backslash is the key beside the left Shift, a different place from a US one. Where typing a
+      backslash takes AltGr, the menu item and the grip are the way in.
+
+      F12 takes Monaco's Go to Definition, which has no provider in markdown and does nothing.
+    */
+    { ctrl: true, code: 'Backslash', keyCode: 220, run: function () { requestSourceSplit('toggle'); } },
+    { ctrl: true, shift: true, code: 'Backslash', keyCode: 220, run: function () { requestSourceSplit('even'); } },
+    { code: 'F6', run: function () { cyclePanes(1); } },
+    { shift: true, code: 'F6', run: function () { cyclePanes(-1); } },
+    { code: 'F12', run: function () { goToReference(); } },
+    { shift: true, code: 'F12', run: function () { goToNextUse(); } },
 
     /*
       Zoom, answered here rather than by the host: the panes are this file's to scale, and
@@ -5600,17 +6571,19 @@
     suggestion widget can only appear where the provider would have something to say; anywhere
     else in the document, typing does exactly what it did before.
   */
-  function wireLinkCompletionTriggers(monaco) {
-    var editor = state.editor;
-
-    editor.addCommand(
+  function wireLinkCompletionKey(monaco) {
+    // Registered once: Monaco binds addCommand keys for every editor at once. It acts on the
+    // active half, which is the one with the keyboard when the key is pressed.
+    state.editors.top.addCommand(
       monaco.KeyMod.CtrlCmd | monaco.KeyCode.Space,
       function () {
         // Silent outside a link target. A list of file names offered in the middle of a sentence
         // is worse than no list, and Ctrl+Space having no effect there is what it already did.
-        if (atLinkTarget()) { editor.trigger('marqora', 'editor.action.triggerSuggest', {}); }
+        if (atLinkTarget(state.editor)) { state.editor.trigger('marqora', 'editor.action.triggerSuggest', {}); }
       });
+  }
 
+  function wireLinkCompletionTriggers(editor) {
     editor.onDidChangeModelContent(function () {
       // Only while typing at the caret with nothing selected: a paste, an undo or a replace-all
       // is not somebody working their way along a path.
@@ -5619,22 +6592,22 @@
       var selection = editor.getSelection();
       if (!selection || !selection.isEmpty()) { return; }
 
-      if (atLinkTarget()) { editor.trigger('marqora', 'editor.action.triggerSuggest', {}); }
+      if (atLinkTarget(editor)) { editor.trigger('marqora', 'editor.action.triggerSuggest', {}); }
     });
+  }
 
-    /// Whether the caret is inside the target half of a link or image reference.
-    function atLinkTarget() {
-      var model = editor.getModel();
-      var position = editor.getPosition();
+  /// Whether the caret is inside the target half of a link or image reference.
+  function atLinkTarget(editor) {
+    var model = editor.getModel();
+    var position = editor.getPosition();
 
-      if (!model || !position) { return false; }
+    if (!model || !position) { return false; }
 
-      var tab = state.tabs[state.activeTabId];
-      if (!tab || !tab.linkTargets || !tab.linkTargets.length) { return false; }
+    var tab = state.tabs[state.activeTabId];
+    if (!tab || !tab.linkTargets || !tab.linkTargets.length) { return false; }
 
-      return LINK_OPENER.test(model.getValueInRange(new state.monaco.Range(
-        position.lineNumber, 1, position.lineNumber, position.column)));
-    }
+    return LINK_OPENER.test(model.getValueInRange(new state.monaco.Range(
+      position.lineNumber, 1, position.lineNumber, position.column)));
   }
 
   function registerHostShortcuts() {
@@ -5652,24 +6625,9 @@
       if (entry.shift) { binding |= monaco.KeyMod.Shift; }
       if (entry.alt) { binding |= monaco.KeyMod.Alt; }
 
-      state.editor.addCommand(binding, function () { runShortcut(entry); });
-    });
-
-    /*
-      Ctrl+Shift+Alt+C, Copy Table As at the caret. Not a HOST_SHORTCUTS entry: on a keyboard
-      whose AltGr is Ctrl+Alt, Shift+AltGr+C types a letter (Ć in Polish), and only the key event
-      can tell the two apart. The shortcut entries are run without their event, so this one reads
-      its own and stands down for AltGr, leaving the letter to be typed.
-    */
-    state.editor.onKeyDown(function (e) {
-      var key = e.browserEvent;
-
-      if (!key || key.code !== 'KeyC' || !key.ctrlKey || !key.shiftKey || !key.altKey || key.metaKey) { return; }
-      if (key.getModifierState && key.getModifierState('AltGraph')) { return; }
-
-      e.preventDefault();
-      e.stopPropagation();
-      requestTableCopyAtCaret();
+      // Once, on the top editor: Monaco binds addCommand keys for every editor at once, so a
+      // second registration on the bottom editor would only replace this one.
+      state.editors.top.addCommand(binding, function () { runShortcut(entry); });
     });
 
     /*
@@ -5682,12 +6640,12 @@
     */
     window.addEventListener('keydown', function (e) {
       if (e.metaKey) { return; }
-      if (state.editor && state.editor.hasWidgetFocus && state.editor.hasWidgetFocus()) { return; }
+      if (anyEditorHasFocus()) { return; }
 
       for (var i = 0; i < HOST_SHORTCUTS.length; i++) {
         var entry = HOST_SHORTCUTS[i];
 
-        if (e.code !== entry.code) { continue; }
+        if (entry.keyCode ? e.keyCode !== entry.keyCode : e.code !== entry.code) { continue; }
         if (e.ctrlKey !== !!entry.ctrl) { continue; }
         if (e.shiftKey !== !!entry.shift) { continue; }
         if (e.altKey !== !!entry.alt) { continue; }
@@ -5708,7 +6666,7 @@
     window.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || e.defaultPrevented) { return; }
       if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) { return; }
-      if (state.editor && state.editor.hasWidgetFocus && state.editor.hasWidgetFocus()) { return; }
+      if (anyEditorHasFocus()) { return; }
 
       post('command', { name: 'escape' });
     });
@@ -5718,14 +6676,19 @@
     state.monaco = monaco;
     defineThemes(monaco);
 
-    state.editor = monaco.editor.create(els.monacoHost, {
-      // No implicit model: each tab supplies its own, so the editor starts empty.
-      model: null,
+    /*
+      Kept as the options every editor shares, so the bottom half - made later, the first time
+      any tab splits - starts out the same as the top. Every handler that changes one of these
+      goes through setEditorOptions, which updates this as well as both editors.
+    */
+    state.editorOptions = {
       theme: monacoThemeName(),
       automaticLayout: true,
       fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mq-font-mono').trim(),
       fontSize: state.sourceFontBase * (state.sourceZoom / 100),
       lineNumbers: 'on',
+      readOnly: false,
+      domReadOnly: false,
 
       // The bookmark column. On by Monaco's default as well, and
       // said here so the gutter does not hang on a default.
@@ -5767,7 +6730,7 @@
       smoothScrolling: true,
       cursorSmoothCaretAnimation: 'on',
       cursorBlinking: 'smooth',
-      padding: { top: 18, bottom: SOURCE_TRAILING_PADDING_PX },
+      padding: { top: SOURCE_LEADING_PADDING_PX, bottom: SOURCE_TRAILING_PADDING_PX },
       renderWhitespace: 'selection',
       occurrencesHighlight: 'off',
       selectionHighlight: false,
@@ -5825,20 +6788,67 @@
         horizontalScrollbarSize: 12,
         useShadows: false
       }
-    });
+    };
 
+    var options = {};
+    for (var key in state.editorOptions) {
+      if (Object.prototype.hasOwnProperty.call(state.editorOptions, key)) { options[key] = state.editorOptions[key]; }
+    }
 
-    state.editor.onDidChangeModelContent(function () {
+    // No implicit model: each tab supplies its own, so the editor starts empty.
+    options.model = null;
+    options.ariaLabel = 'Markdown source';
+
+    // Less top padding while the grip's band is above it; see topEditorPadding.
+    options.padding = topEditorPadding(false);
+
+    state.editors.top = monaco.editor.create(els.monacoHost, options);
+    state.editor = state.editors.top;
+    state.activeHalf = 'top';
+
+    wireEditor(state.editors.top, 'top');
+    wireShell(monaco);
+    wireSourceSplitHandles();
+
+    // Pulls the markdown grammar before the shell reports ready, so the first paint of a
+    // large document is already tokenized rather than briefly plain.
+    return monaco.editor.colorize('', 'markdown', {})
+      .catch(function () { /* Warm-up only; a failure here is not interesting. */ })
+      .then(function () {
+        els.boot.classList.add('is-hidden');
+        setTimeout(function () { els.boot.style.display = 'none'; }, 260);
+
+        post('ready', { sourceFont: DEFAULT_FONTS.mono, previewFont: DEFAULT_FONTS.ui });
+
+        reportResolvedFonts();
+      });
+  }
+
+  /*
+    The subscriptions one editor needs for itself: called for the top editor at startup and for
+    the bottom one when it is made. Each acts on the editor it was given, and the ones that report
+    to the host or move the preview stand down unless that editor is the active half - the other
+    half's scroll or caret is its own business.
+  */
+  function wireEditor(editor, half) {
+    var monaco = state.monaco;
+
+    editor.onDidChangeModelContent(function () {
       updateWrapGlyphs();
 
+      // Both halves see every edit, being on one model; one report is enough.
+      if (editor !== state.editor) { return; }
       if (state.suppressEditorEvents) { return; }
       emitTextChange();
       emitStats();
       emitCaretState();
     });
 
-    state.editor.onDidScrollChange(function (e) {
-      updateWrapGlyphs();
+    editor.onDidScrollChange(function (e) {
+      updateWrapGlyphsFor(editor, half);
+
+      // The inactive half scrolls on its own; the preview follows the active one.
+      if (editor !== state.editor) { return; }
 
       // Anything but the echo of the preview placing the editor is the reader, and is owed a
       // sync once the preview lets go. A view mode change settling is neither, and has its own
@@ -5877,9 +6887,13 @@
       syncEditorToPreview();
     });
 
-    state.editor.onDidLayoutChange(updateWrapGlyphs);
+    editor.onDidLayoutChange(function () { updateWrapGlyphsFor(editor, half); });
 
-    state.editor.onDidChangeCursorPosition(function (e) {
+    editor.onDidChangeCursorPosition(function (e) {
+      // An edit in the other half moves this half's caret along with the text; that is not the
+      // reader going anywhere.
+      if (editor !== state.editor) { return; }
+
       emitStats();
       highlightActiveBlock(e.position.lineNumber - 1);
 
@@ -5900,7 +6914,7 @@
       */
       if (state.suppressEditorEvents || syncOwner === 'preview') { return; }
       if (e.source === 'restoreState') { return; }
-      if (!state.editor.hasWidgetFocus()) { return; }
+      if (!editor.hasWidgetFocus()) { return; }
 
       forgetPlaceBeforeSync();
 
@@ -5916,24 +6930,77 @@
 
     // Selection rather than position: this also fires when a selection grows or shrinks
     // without the caret itself landing anywhere new, which changes what the toggles mean.
-    state.editor.onDidChangeCursorSelection(function () {
-      emitCaretState();
-      paintSelectionForeground();
+    editor.onDidChangeCursorSelection(function () {
+      paintSelectionForegroundIn(editor);
+      if (editor === state.editor) { emitCaretState(); }
     });
 
+    /*
+      Ctrl+Shift+Alt+C, Copy Table As at the caret. Not a HOST_SHORTCUTS entry: on a keyboard
+      whose AltGr is Ctrl+Alt, Shift+AltGr+C types a letter (Ć in Polish), and only the key event
+      can tell the two apart. The shortcut entries are run without their event, so this one reads
+      its own and stands down for AltGr, leaving the letter to be typed.
+    */
+    editor.onKeyDown(function (e) {
+      var key = e.browserEvent;
+
+      if (!key || key.code !== 'KeyC' || !key.ctrlKey || !key.shiftKey || !key.altKey || key.metaKey) { return; }
+      if (key.getModifierState && key.getModifierState('AltGraph')) { return; }
+
+      e.preventDefault();
+      e.stopPropagation();
+      requestTableCopyAtCaret();
+    });
+
+    /*
+      The host needs to know which pane the user is working in, so toolbar and keyboard zoom
+      commands act on the pane the user is actually looking at. Remembered here as well, for the
+      one thing this side decides by it: which pane a bookmark moves in split view with sync off.
+      See revealBookmarkLine.
+
+      Taking the keyboard is also what makes a half the active one: a click, a right-click, a
+      gutter click or F6 all arrive here.
+    */
+    editor.onDidFocusEditorWidget(function () {
+      var tab = state.activeTabId ? state.tabs[state.activeTabId] : null;
+      var split = splitOf(tab);
+
+      if (split) { split.sourceEverActive = true; }
+
+      setActiveHalf(half);
+      els.sourcePane.classList.remove('is-away');
+
+      state.focusedPane = 'Source';
+      post('paneFocused', { pane: 'Source' });
+    });
+
+    editor.onDidBlurEditorWidget(noteSourceFocusLeft);
+
+    wireBookmarkGutter(monaco, editor);
+    wireFormatBrush(editor);
+    wireLinkCompletionTriggers(editor);
+  }
+
+  /*
+    Everything wired once for the page, whichever editors exist: the keys, the language providers,
+    the page's own listeners. Monaco's addCommand binds a key for every editor at once, so these
+    are registered on the top editor only and act on state.editor - the active half - when they
+    run. See the "split source" section.
+  */
+  function wireShell(monaco) {
     // Ctrl+S and friends belong to the host so they hit the same command pipeline as the
     // toolbar buttons. One table, bound to Monaco and to the page: see HOST_SHORTCUTS.
     registerHostShortcuts();
     registerImageHover(monaco);
     registerLinkCompletion(monaco);
-    wireLinkCompletionTriggers(monaco);
+    wireLinkCompletionKey(monaco);
 
     // The precondition leaves Enter alone wherever a widget owns it, so accepting a find
     // result or a suggestion still works.
     var authoringKey = 'editorTextFocus && !suggestWidgetVisible && !renameInputVisible && !inSnippetMode';
 
     // Inside a table Enter is the table's, with the table keys on; see "tables" below.
-    state.editor.addCommand(monaco.KeyCode.Enter, function () {
+    state.editors.top.addCommand(monaco.KeyCode.Enter, function () {
       if (!tableEnter()) { continueList(); }
     }, authoringKey);
 
@@ -5952,11 +7019,11 @@
       inserted where the command promises to do nothing. Swallowing the key when the host then
       declines costs nothing, so single-line non-list is the only case that falls through.
     */
-    state.editor.addCommand(monaco.KeyCode.Tab, function () {
+    state.editors.top.addCommand(monaco.KeyCode.Tab, function () {
       if (!tableTab(1)) { indentList('md.increaseIndent', 'tab'); }
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Tab, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Tab, function () {
       if (!tableTab(-1)) { indentList('md.decreaseIndent', 'outdent'); }
     }, authoringKey);
 
@@ -5965,27 +7032,27 @@
       is not in a table: a new line, Monaco's insert-line-below and line moves. Alt+Left and
       Alt+Right have no meaning outside a table, so there they do nothing, as before.
     */
-    state.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, function () {
       if (!tableLineBreak()) { state.editor.trigger('keyboard', 'type', { text: '\n' }); }
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
+    state.editors.top.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
       if (!tableRowBelow()) { state.editor.trigger('keyboard', 'editor.action.insertLineAfter', {}); }
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.UpArrow, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.UpArrow, function () {
       if (!tableMoveRow(true)) { state.editor.trigger('keyboard', 'editor.action.moveLinesUpAction', {}); }
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.DownArrow, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.DownArrow, function () {
       if (!tableMoveRow(false)) { state.editor.trigger('keyboard', 'editor.action.moveLinesDownAction', {}); }
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.LeftArrow, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.LeftArrow, function () {
       tableMoveColumn(true);
     }, authoringKey);
 
-    state.editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.RightArrow, function () {
+    state.editors.top.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.RightArrow, function () {
       tableMoveColumn(false);
     }, authoringKey);
 
@@ -6031,7 +7098,7 @@
 
       // Belt and braces for the bubble-phase rule above: with the editor focused these
       // never arrive, and if one ever did it would be Monaco's press to answer, not ours.
-      if (state.editor.hasWidgetFocus && state.editor.hasWidgetFocus()) { return; }
+      if (anyEditorHasFocus()) { return; }
 
       var command = null;
 
@@ -6046,42 +7113,18 @@
       runFindCommand(command, findSeedFor(command));
     });
 
-    // The host needs to know which pane the user is working in, so toolbar and keyboard
-    // zoom commands act on the pane the user is actually looking at.
-    // Remembered here as well, for the one thing this side decides by it: which pane a bookmark
-    // moves in split view with sync off. See revealBookmarkLine.
-    state.editor.onDidFocusEditorWidget(function () {
-      state.focusedPane = 'Source';
-      post('paneFocused', { pane: 'Source' });
-    });
-
+    // The pointer in the preview, which the editors' own focus event cannot report.
     els.previewPane.addEventListener('pointerdown', function () {
       state.focusedPane = 'Preview';
       post('paneFocused', { pane: 'Preview' });
     });
 
-    wireBookmarkGutter(monaco);
-
-    wireFormatBrush();
-
-    wireCtrlWheelZoom(els.monacoHost, 'Source');
+    // On the whole source pane, so Ctrl+wheel zooms over either half, or over the bar.
+    wireCtrlWheelZoom(els.sourcePane, 'Source');
     wireCtrlWheelZoom(els.previewPane, 'Preview');
 
     wireImagePaste();
     wirePaneContextMenus();
-
-    // Pulls the markdown grammar before the shell reports ready, so the first paint of a
-    // large document is already tokenized rather than briefly plain.
-    return monaco.editor.colorize('', 'markdown', {})
-      .catch(function () { /* Warm-up only; a failure here is not interesting. */ })
-      .then(function () {
-        els.boot.classList.add('is-hidden');
-        setTimeout(function () { els.boot.style.display = 'none'; }, 260);
-
-        post('ready', { sourceFont: DEFAULT_FONTS.mono, previewFont: DEFAULT_FONTS.ui });
-
-        reportResolvedFonts();
-      });
   }
 
   // --------------------------------------------------------- edit commands
@@ -6183,8 +7226,10 @@
 
     var editor = state.editor;
     var isActive = id === state.activeTabId && editor;
-    var position = isActive ? editor.getPosition() : null;
-    var scrollTop = isActive ? editor.getScrollTop() : 0;
+
+    // Every half showing this document keeps its place, not only the active one. See
+    // keepEditorPlaces.
+    var places = isActive ? saveEditorPlaces(model) : [];
 
     /*
       Undo stops either side, whether or not this tab is the one on screen.
@@ -6211,15 +7256,46 @@
 
     if (isActive) {
       editor.pushUndoStop();
+      restoreEditorPlaces(model, places);
+    }
+  }
 
-      if (position) {
-        var line = Math.min(position.lineNumber, model.getLineCount());
-        var column = Math.min(position.column, model.getLineMaxColumn(line));
+  /*
+    Where each editor showing a model is - caret line and column, and scroll - before a
+    whole-document rewrite, and back afterwards with the line clamped to the new length. A
+    rewrite replaces the full range, which would otherwise send every caret to the end and every
+    scroll to wherever Monaco put it; with the source split that is two places lost, and the
+    inactive half is the one the user is not looking at to notice.
+  */
+  function saveEditorPlaces(model) {
+    var places = [];
+
+    forEachEditor(function (editor) {
+      if (editor.getModel() !== model) { return; }
+
+      places.push({
+        editor: editor,
+        position: editor.getPosition(),
+        scrollTop: editor.getScrollTop()
+      });
+    });
+
+    return places;
+  }
+
+  function restoreEditorPlaces(model, places) {
+    places.forEach(function (place) {
+      var editor = place.editor;
+      if (editor.getModel() !== model) { return; }
+
+      if (place.position) {
+        var line = Math.min(place.position.lineNumber, model.getLineCount());
+        var column = Math.min(place.position.column, model.getLineMaxColumn(line));
         editor.setPosition({ lineNumber: line, column: column });
       }
 
-      editor.setScrollTop(scrollTop);
-    }
+      editor.setScrollTop(place.scrollTop);
+    });
   }
 
   /// The zero-based line range the user has selected, or null when nothing is selected.
@@ -7520,8 +8596,9 @@
       viewState: null,
       html: html,
       previewScrollTop: 0,
-      // Decoration ids for this tab's selected text. See paintSelectionForeground.
-      selectionInk: [],
+      // Whether the source is split for this tab, where the bar is and which half is active.
+      // See the "split source" section; made by splitOf on first use.
+      split: null,
 
       // Decoration ids for this tab's misspellings. See setSpelling.
       spellInk: [],
@@ -7689,7 +8766,9 @@
   function applyReadOnly(readOnly, reviewing) {
     if (!state.editor) { return; }
 
-    state.editor.updateOptions({
+    // Both halves: they show one document, and only one of them having the lock would be a way
+    // round it.
+    setEditorOptions({
       readOnly: readOnly,
       domReadOnly: readOnly,
       readOnlyMessage: reviewing ? REVIEW_MESSAGE : READ_ONLY_MESSAGE
@@ -7736,8 +8815,23 @@
 
     state.activeTabId = id;
     state.activeTabPath = documentPath;
+
+    /*
+      The incoming tab's split, before its model goes on: which half is active decides what
+      state.editor is, and everything below reads state.editor. A split tab gets the bottom
+      editor back with its own model; an unsplit one leaves the bottom editor holding nothing, so
+      a hidden half never keeps an old document alive or answers its events.
+    */
+    var split = splitOf(tab);
+    var bottom = split.open ? ensureBottomEditor() : state.editors.bottom;
+    if (split.open && !bottom) { split.open = false; }
+
+    state.editor = split.open && split.activeHalf === 'bottom' ? bottom : state.editors.top;
+    state.activeHalf = halfOf(state.editor);
+
     state.suppressEditorEvents = true;
-    state.editor.setModel(tab.model);
+    state.editors.top.setModel(tab.model);
+    if (bottom) { bottom.setModel(split.open ? tab.model : null); }
     state.suppressEditorEvents = false;
 
     // Before the view state is restored, so the incoming document's answer is on the editor
@@ -7745,8 +8839,15 @@
     // without this an ordinary document would inherit whatever the last marked one left behind.
     applyTabReadOnly(tab);
 
-    if (tab.viewState) {
-      state.editor.restoreViewState(tab.viewState);
+    applySplitLayout();
+
+    // Each half's own place, after the layout, so a scroll is put back against the half's height.
+    if (tab.viewState && tab.viewState.top) {
+      state.editors.top.restoreViewState(tab.viewState.top);
+    }
+
+    if (split.open && tab.viewState && tab.viewState.bottom) {
+      bottom.restoreViewState(tab.viewState.bottom);
     }
 
     // The tab's own selection is back, and the theme may have changed while it was away.
@@ -7764,11 +8865,13 @@
     // The WebView is collapsed by the host until a document exists, so the page may have
     // laid out at zero size. Monaco caches its dimensions and renders nothing when those
     // are stale, so it is told to re-measure every time a tab is brought up.
-    state.editor.layout();
+    layoutEditors();
+    if (split.open) { clampSourceSplit(); }
 
     updateWrapGlyphs();
     emitStats();
     emitCaretState();
+    reportSourceSplitIfChanged();
     reportLayout('activateTab');
     announceFirstDocumentShown();
   }
@@ -7797,7 +8900,14 @@
     var current = state.activeTabId ? state.tabs[state.activeTabId] : null;
     if (!current || !state.editor) { return; }
 
-    current.viewState = state.editor.saveViewState();
+    // Each half's place, by half: the top editor always, the bottom one while it shows this tab.
+    var bottom = state.editors.bottom;
+
+    current.viewState = {
+      top: state.editors.top.saveViewState(),
+      bottom: bottom && bottom.getModel() === current.model ? bottom.saveViewState() : null
+    };
+
     current.previewScrollTop = els.previewPane.scrollTop;
 
     // As a line as well as a distance: the distance is good for the first frame, while the
@@ -7817,11 +8927,15 @@
     if (tab.bookmarkTimer) { reportBookmarks(id); }
     if (state.bookmarkArrival && state.bookmarkArrival.tabId === id) { state.bookmarkArrival = null; }
 
-    // A model still attached to the editor must be detached before disposal.
+    // A model still attached to an editor must be detached before disposal. Either editor: a
+    // hidden bottom half can still hold an older tab's model.
     if (state.activeTabId === id) {
       state.activeTabId = null;
-      if (state.editor) { state.editor.setModel(null); }
     }
+
+    forEachEditor(function (editor) {
+      if (editor.getModel() === tab.model) { editor.setModel(null); }
+    });
 
     tab.model.dispose();
     delete state.tabs[id];
@@ -7834,7 +8948,12 @@
     state.activeTabId = null;
     state.lastHtml = null;
 
-    if (state.editor) { state.editor.setModel(null); }
+    forEachEditor(function (editor) { editor.setModel(null); });
+    state.editor = state.editors.top;
+    state.activeHalf = 'top';
+    reportedSplit = null;
+
+    if (state.editors.top) { applySplitLayout(); }
 
     els.preview.innerHTML = '';
     els.previewPane.scrollTop = 0;
@@ -8546,9 +9665,11 @@
       its line at the top; the caret moves silently.
   */
   function revealBookmarkLine(id, mark) {
-    var editor = state.editor;
     var tab = state.tabs[id];
-    if (!editor || !tab || id !== state.activeTabId) { return; }
+    if (!state.editor || !tab || id !== state.activeTabId) { return; }
+
+    // The half a jump lands in. See navigationEditor.
+    var editor = navigationEditor();
 
     var line = clamp(mark.line, 1, tab.model.getLineCount());
     var previewMoves = state.viewMode === 'Preview'
@@ -8578,8 +9699,7 @@
     where a bookmark would go. The glyph margin is its own column, so this works with line numbers
     off, and on a read-only document: a bookmark is not text.
   */
-  function wireBookmarkGutter(monaco) {
-    var editor = state.editor;
+  function wireBookmarkGutter(monaco, editor) {
     var types = monaco.editor.MouseTargetType;
     var hint = editor.createDecorationsCollection();
 
@@ -8792,7 +9912,11 @@
 
       state.suppressEditorEvents = true;
       if (tab.model.getValue() !== p.text) {
+        // setValue resets every editor showing the model; each half gets its place back.
+        var places = p.id === state.activeTabId ? saveEditorPlaces(tab.model) : [];
+
         displaceBookmarks(p.id, function () { tab.model.setValue(p.text); });
+        restoreEditorPlaces(tab.model, places);
 
         // setValue throws the undo stack away, and the snapshots kept for it with it.
         tab.bookmarkVersions = [];
@@ -8840,8 +9964,12 @@
       // above away. See layingOutForModeSwitch.
       if (state.editor) {
         layingOutForModeSwitch = true;
-        try { state.editor.layout(); } finally { layingOutForModeSwitch = false; }
+        try { layoutEditors(); } finally { layingOutForModeSwitch = false; }
       }
+
+      // The split itself stays as it was; Preview view only hides it. Coming back, a pane of a
+      // different height may need the bar moved to keep both halves' line.
+      if (p.mode !== 'Preview') { clampSourceSplit(); } else { reportSourceSplitIfChanged(); }
 
       /*
         A Find command that was waiting for this. The pane has just been laid out, so the
@@ -9012,14 +10140,14 @@
     setWordWrap: function (p) {
       state.wordWrap = !!p.enabled;
 
-      if (state.editor) { state.editor.updateOptions({ wordWrap: p.enabled ? 'on' : 'off' }); }
+      if (state.editor) { setEditorOptions({ wordWrap: p.enabled ? 'on' : 'off' }); }
 
       // Nothing wraps when wrapping is off, so the markers go with it.
       updateWrapGlyphs();
     },
 
     setLineNumbers: function (p) {
-      if (state.editor) { state.editor.updateOptions({ lineNumbers: p.enabled ? 'on' : 'off' }); }
+      if (state.editor) { setEditorOptions({ lineNumbers: p.enabled ? 'on' : 'off' }); }
       updateWrapGlyphs();
     },
 
@@ -9045,7 +10173,7 @@
 
     setShowWhitespace: function (p) {
       if (state.editor) {
-        state.editor.updateOptions({ renderWhitespace: p.enabled ? 'all' : 'selection' });
+        setEditorOptions({ renderWhitespace: p.enabled ? 'all' : 'selection' });
       }
     },
 
@@ -9108,8 +10236,11 @@
 
       state.sourceFontBase = p.sourceFontSize || SOURCE_BASE_FONT_PX;
 
+      // The band is per half: only the active one draws it while the source is split.
+      state.lineBand = p.highlightCurrentLine === false ? 'none' : 'line';
+
       if (state.editor) {
-        state.editor.updateOptions({
+        setEditorOptions({
           // The zoom is folded back in here: this runs whenever a preference changes, and
           // the user may well be zoomed at the time.
           fontSize: state.sourceFontBase * (state.sourceZoom / 100),
@@ -9117,11 +10248,13 @@
           tabSize: p.tabSize || 4,
           insertSpaces: p.insertSpaces !== false,
           minimap: { enabled: !!p.minimap },
-          renderLineHighlight: p.highlightCurrentLine === false ? 'none' : 'line',
           autoClosingBrackets: p.autoCloseBrackets === false ? 'never' : 'languageDefined',
           autoClosingQuotes: p.autoCloseBrackets === false ? 'never' : 'languageDefined',
           autoSurround: p.autoCloseBrackets === false ? 'never' : 'languageDefined'
         });
+
+        applyLineBands();
+        clampSourceSplit();
       }
 
       // A font or measure change moves every line, so the source-to-preview map is stale.
@@ -9844,12 +10977,15 @@
       caret lands after it, as a drop into any editor leaves it.
     */
     insertTextAtPoint: function (p) {
-      var editor = state.editor;
+      // The half under the drop, which becomes the active one: the text goes where it was let go.
+      var editor = state.editor ? editorAtPoint(p.x, p.y) : null;
       var model = editor && editor.getModel();
       if (!model || state.viewMode === 'Preview') { return; }
 
       var hit = document.elementFromPoint(p.x, p.y);
       if (!hit || !editor.getDomNode().contains(hit)) { return; }
+
+      setActiveHalf(halfOf(editor));
 
       var target = editor.getTargetAtClientPoint(p.x, p.y);
       var position = target && target.position;
@@ -9929,14 +11065,15 @@
       }
 
       if (wantsSource && state.editor) {
-        var model = state.editor.getModel();
+        var editor = navigationEditor();
+        var model = editor.getModel();
 
         if (model) {
           // revealLine rather than setScrollTop: the editor knows where a line sits once
           // wrapping is taken into account, which a raw offset would not.
           var line = toEnd ? model.getLineCount() : 1;
-          state.editor.revealLine(line);
-          state.editor.setPosition({ lineNumber: line, column: 1 });
+          editor.revealLine(line);
+          editor.setPosition({ lineNumber: line, column: 1 });
         }
       }
     },
@@ -9944,7 +11081,7 @@
     setSplitterPosition: function (p) {
       document.documentElement.style.setProperty('--mq-split', String(clamp(p.position, 0.15, 0.85)));
       state.lineMapDirty = true;
-      if (state.editor) { state.editor.layout(); }
+      layoutEditors();
     },
 
     scrollToLine: function (p) {
@@ -9964,8 +11101,9 @@
         // then the whole tail of the document is on screen in both panes, which is what the
         // click was after.
         var line = p.line + 1;
-        state.editor.revealRangeAtTop(new state.monaco.Range(line, 1, line, 1));
-        state.editor.setPosition({ lineNumber: line, column: 1 });
+        var editor = navigationEditor();
+        editor.revealRangeAtTop(new state.monaco.Range(line, 1, line, 1));
+        editor.setPosition({ lineNumber: line, column: 1 });
       }
       beginSync('source');
       scrollPreviewToLine(p.line);
@@ -9986,8 +11124,11 @@
       that was on screen already scrolls nothing, which is the right answer for both panes.
     */
     selectRange: function (p) {
-      var editor = state.editor;
-      if (!editor || state.activeTabId !== p.id) { return; }
+      if (!state.editor || state.activeTabId !== p.id) { return; }
+
+      // The half a jump lands in, which takes the keyboard below only when asked. See
+      // navigationEditor.
+      var editor = navigationEditor();
 
       cancelModeSwitch();
 
@@ -10051,7 +11192,33 @@
       // preventScroll: this is handing back a keyboard, not a request to go anywhere, and
       // the pane is already where the user left it.
       if (wantPreview) { els.preview.focus({ preventScroll: true }); }
-      else if (state.editor) { state.editor.focus(); }
+      else if (state.editor) { navigationEditor().focus(); }
+    },
+
+    /*
+      View > Split Source and its window-side keys: { action: 'toggle' | 'even' }. The shell's own
+      copies of the keys call the same functions without a round trip.
+    */
+    setSourceSplit: function (p) {
+      requestSourceSplit(p.action);
+    },
+
+    // F6 and Shift+F6 pressed while the window, not the page, held the keyboard.
+    cyclePanes: function (p) {
+      cyclePanes(p.direction === 'previous' ? -1 : 1);
+    },
+
+    // F12 from the window or a menu: the same request the key makes in the page.
+    goToReference: function () {
+      goToReference();
+    },
+
+    goToNextUse: function () {
+      goToNextUse();
+    },
+
+    revealReference: function (p) {
+      revealReference(p);
     }
   };
 

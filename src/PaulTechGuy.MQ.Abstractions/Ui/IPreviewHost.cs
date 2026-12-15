@@ -422,6 +422,51 @@ public sealed class BookmarkStatusEventArgs(Guid documentId, BookmarkStatus stat
 }
 
 /// <summary>
+/// Whether the source pane of the document in front is split into two halves, and whether there
+/// is room to split it. Reported by the shell, which owns the split: the host keeps it only for
+/// View > Split Source's check mark and whether the item is lit.
+/// </summary>
+public sealed class SourceSplitChangedEventArgs(Guid documentId, bool isOpen, bool canSplit) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    public bool IsOpen { get; } = isOpen;
+
+    /// <summary>False when the source pane is too short to hold two halves of a line each.</summary>
+    public bool CanSplit { get; } = canSplit;
+}
+
+/// <summary>
+/// Go to Reference, asked from the source pane: the live text, the caret, and which of the
+/// answers to go to when the same question is asked again. Line and column are zero-based.
+/// </summary>
+public sealed class ReferenceLookupEventArgs(
+    Guid documentId, int version, string text, int line, int column, bool nextUse, int afterLine, int afterColumn) : EventArgs
+{
+    public Guid DocumentId { get; } = documentId;
+
+    /// <summary>The editor's version of the text, sent back with the answer so a stale one is dropped.</summary>
+    public int Version { get; } = version;
+
+    public string Text { get; } = text;
+
+    public int Line { get; } = line;
+
+    public int Column { get; } = column;
+
+    /// <summary>Go to Next Use (Shift+F12) rather than Go to Reference (F12).</summary>
+    public bool NextUse { get; } = nextUse;
+
+    /// <summary>
+    /// For Go to Next Use in a split source, where the other half's last use is, zero-based, so
+    /// the next is the one after it; negative when the caret's own place decides.
+    /// </summary>
+    public int AfterLine { get; } = afterLine;
+
+    public int AfterColumn { get; } = afterColumn;
+}
+
+/// <summary>
 /// Moving between files went past this document's last bookmark, or before its first (D6); the
 /// host takes it on to the next file in window order.
 /// </summary>
@@ -592,6 +637,12 @@ public interface IPreviewHost
 
     /// <summary>Raised when a diagram named by <see cref="WatchDiagrams"/> re-rendered.</summary>
     event EventHandler<DiagramUpdatedEventArgs>? DiagramUpdated;
+
+    /// <summary>The document in front was split or unsplit, or its room to split changed.</summary>
+    event EventHandler<SourceSplitChangedEventArgs>? SourceSplitChanged;
+
+    /// <summary>Go to Reference was asked for, by F12 or by a menu item sent through the shell.</summary>
+    event EventHandler<ReferenceLookupEventArgs>? ReferenceLookupRequested;
 
     /// <summary>
     /// Raised when a watched diagram is no longer in its document - the fenced block was
@@ -809,6 +860,37 @@ public interface IPreviewHost
 
     /// <summary>Returns the split to an even one, and reports the new position back.</summary>
     Task ResetSplitterAsync();
+
+    /// <summary>
+    /// Opens or closes the source pane's split (View > Split Source), or with
+    /// <paramref name="even"/> gives it two equal halves, opening it if it is closed. The shell
+    /// decides whether it can, and says why not.
+    /// </summary>
+    Task SetSourceSplitAsync(bool even);
+
+    /// <summary>Moves the keyboard to the next pane on screen, or the previous one (F6, Shift+F6).</summary>
+    Task CyclePanesAsync(bool forward);
+
+    /// <summary>
+    /// Asks the shell for Go to Reference at the caret: it answers with
+    /// <see cref="ReferenceLookupRequested"/>, carrying the live text.
+    /// </summary>
+    Task GoToReferenceAsync();
+
+    /// <summary>
+    /// Asks the shell for Go to Next Use at the caret (Shift+F12): it answers with
+    /// <see cref="ReferenceLookupRequested"/>, with <see cref="ReferenceLookupEventArgs.NextUse"/> set.
+    /// </summary>
+    Task GoToNextUseAsync();
+
+    /// <summary>
+    /// Shows Go to Reference's answer: the caret moves there in the half it was asked from, or,
+    /// with <paramref name="inOtherHalf"/> and the source split, the other half is taken there and
+    /// the asking half stays put. Never opens the split. Dropped by the shell when
+    /// <paramref name="version"/> is no longer the text on screen. Zero-based;
+    /// <paramref name="count"/> is how many answers there are to step through.
+    /// </summary>
+    Task RevealReferenceAsync(Guid documentId, int version, int line, int column, int length, int index, int count, bool inOtherHalf);
 
     /// <summary>Jumps a pane to the start or the end of its content.</summary>
     Task ScrollToEdgeAsync(EditorPane pane, bool toEnd, bool bothPanes);

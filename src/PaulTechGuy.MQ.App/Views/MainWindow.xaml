@@ -730,6 +730,21 @@
                                         KeyboardAcceleratorTextOverride="Ctrl+G" />
 
                         <!--
+                            Go to Reference swaps between what the caret is on - a footnote, a
+                            reference link, an anchor, an abbreviation - and what it refers to; Go
+                            to Next Use walks the uses. In place, or in the other source half when
+                            split. Reading, so not grayed on a read-only document.
+                        -->
+                        <MenuFlyoutItem Text="Go to Reference"
+                                        Command="{x:Bind ViewModel.GoToReferenceCommand}"
+                                        IsEnabled="{x:Bind ViewModel.CanGoToReference, Mode=OneWay}"
+                                        KeyboardAcceleratorTextOverride="F12" />
+                        <MenuFlyoutItem Text="Go to Next Use"
+                                        Command="{x:Bind ViewModel.GoToNextUseCommand}"
+                                        IsEnabled="{x:Bind ViewModel.CanGoToReference, Mode=OneWay}"
+                                        KeyboardAcceleratorTextOverride="Shift+F12" />
+
+                        <!--
                             Bookmarks, beside Go to Line because
                             both take you to a place in the document. Nothing here writes: a
                             bookmark is kept by Marqora, not in the text, so none of these is
@@ -820,6 +835,19 @@
                                               Command="{x:Bind ViewModel.SetViewModeCommand}"
                                               CommandParameter="Preview"
                                               KeyboardAcceleratorTextOverride="Alt+3" />
+
+                        <!--
+                            The source pane shown twice, one half above the other. It changes what
+                            you are looking at and is reached for more than once in a sitting, so it
+                            earns its row. Grayed in Preview view, where there is no source to
+                            split, and when the pane is too short for two halves.
+                        -->
+                        <ToggleMenuFlyoutItem Text="Split Source"
+                                              IsChecked="{x:Bind ViewModel.IsSourceSplit, Mode=OneWay}"
+                                              IsEnabled="{x:Bind ViewModel.CanToggleSourceSplit, Mode=OneWay}"
+                                              Command="{x:Bind ViewModel.ToggleSourceSplitCommand}"
+                                              KeyboardAcceleratorTextOverride="Ctrl+\"
+                                              ToolTipService.ToolTip="Show the source twice, one half above the other" />
 
                         <!--
                             The key and the item are the same command, so the accelerator
@@ -3858,6 +3886,10 @@
                             Spacing="16"
                             HorizontalAlignment="Right"
                             Visibility="{x:Bind VisibleWhen(ViewModel.HasDocument), Mode=OneWay}">
+                    <!-- Which source half the line and column are from, while the source is split. -->
+                    <TextBlock Style="{StaticResource MqCaptionTextStyle}"
+                               Text="{x:Bind ViewModel.SourceHalfLabel, Mode=OneWay}"
+                               Visibility="{x:Bind VisibleWhen(ViewModel.HasSourceHalf), Mode=OneWay}" />
                     <TextBlock Style="{StaticResource MqCaptionTextStyle}">
                         <Run Text="Ln" />
                         <Run Text="{x:Bind ViewModel.CursorLine, Mode=OneWay}" />

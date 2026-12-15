@@ -226,6 +226,10 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public event EventHandler<DiagramUpdatedEventArgs>? DiagramUpdated;
 
+    public event EventHandler<SourceSplitChangedEventArgs>? SourceSplitChanged;
+
+    public event EventHandler<ReferenceLookupEventArgs>? ReferenceLookupRequested;
+
     public event EventHandler<Guid>? DiagramRemoved;
 
     public event EventHandler<DiagramInvalidEventArgs>? DiagramInvalid;
@@ -1537,6 +1541,25 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
 
     public Task ResetSplitterAsync() => SendAsync("resetSplitter", new { });
 
+    public Task SetSourceSplitAsync(bool even) =>
+        SendAsync("setSourceSplit", new { action = even ? "even" : "toggle" });
+
+    public Task CyclePanesAsync(bool forward)
+    {
+        // From the chrome the page has no keyboard to move: XAML focus goes to the WebView first,
+        // as for FocusPaneAsync, or the pane the page focuses would never see a key.
+        FocusWebView();
+
+        return SendAsync("cyclePanes", new { direction = forward ? "next" : "previous" });
+    }
+
+    public Task GoToReferenceAsync() => SendAsync("goToReference", new { });
+
+    public Task GoToNextUseAsync() => SendAsync("goToNextUse", new { });
+
+    public Task RevealReferenceAsync(Guid documentId, int version, int line, int column, int length, int index, int count, bool inOtherHalf) =>
+        SendAsync("revealReference", new { documentId, version, line, column, length, index, count, inOtherHalf });
+
     public Task ScrollToEdgeAsync(EditorPane pane, bool toEnd, bool bothPanes) =>
         SendAsync("scrollToEdge", new { pane = pane.ToString(), edge = toEnd ? "end" : "start", both = bothPanes });
 
@@ -1943,6 +1966,29 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 }
                 break;
 
+            case "sourceSplitChanged":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid splitDocument))
+                {
+                    SourceSplitChanged?.Invoke(this, new SourceSplitChangedEventArgs(
+                        splitDocument, ReadBool(payload, "open", false), ReadBool(payload, "canSplit", true)));
+                }
+                break;
+
+            case "goToReference":
+                if (Guid.TryParse(ReadString(payload, "documentId"), out Guid referenceDocument))
+                {
+                    ReferenceLookupRequested?.Invoke(this, new ReferenceLookupEventArgs(
+                        referenceDocument,
+                        ReadInt(payload, "version", 0),
+                        ReadString(payload, "text"),
+                        ReadInt(payload, "line", 0),
+                        ReadInt(payload, "column", 0),
+                        ReadBool(payload, "nextUse", false),
+                        ReadInt(payload, "afterLine", -1),
+                        ReadInt(payload, "afterColumn", 0)));
+                }
+                break;
+
             case "bookmarkBoundary":
                 if (Guid.TryParse(ReadString(payload, "documentId"), out Guid boundaryDocument))
                 {
@@ -2113,7 +2159,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                     ReadInt(payload, "column", 1),
                     ReadInt(payload, "lineCount", 0),
                     ReadInt(payload, "words", 0),
-                    ReadInt(payload, "characters", 0)));
+                    ReadInt(payload, "characters", 0),
+                    ReadString(payload, "half")));
                 break;
 
             case "log":
@@ -2732,8 +2779,12 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                 : fallback;
 }
 
-/// <summary>Cursor position and document counts reported by the editor.</summary>
-public readonly record struct EditorStats(int Line, int Column, int LineCount, int Words, int Characters);
+/// <summary>
+/// Cursor position and document counts reported by the editor. <see cref="Half"/> is "top" or
+/// "bottom" while the source is split - which half the line and column are from - and empty
+/// otherwise.
+/// </summary>
+public readonly record struct EditorStats(int Line, int Column, int LineCount, int Words, int Characters, string Half);
 
 /// <summary>Whether the active document has anything left to undo or to redo.</summary>
 public readonly record struct HistoryState(bool CanUndo, bool CanRedo);

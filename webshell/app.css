@@ -210,9 +210,248 @@ body {
   position: relative;
 }
 
+/*
+  The source pane holds up to two editors over one document, stacked, with a bar between them.
+
+  Unsplit, the first editor sits below the grip strip, a thin band whose only content is the grip
+  at its right end. The band is what keeps the grip off the scroll bar's thumb, the first rows of
+  its overview ruler (bookmark ticks, find hits) and Monaco's Find widget, all of which start at
+  the top right of the editor. Split, the band goes and the two editors and the bar share the
+  pane by --mq-source-split, the top half's share of its height.
+*/
+.mq-pane--source {
+  /* The editor's own background, so the grip band above it reads as part of the editor. */
+  background: var(--mq-bg);
+  --mq-source-grip-band: 16px;
+  --mq-source-split: 0.5;
+  --mq-source-bar: 8px;
+
+  /*
+    The active-half strip: the document teal, light. Opaque - the teal mixed into the page
+    rather than laid over it - so it reads the same over the gutter and the current-line band.
+    A screen color only: nothing that leaves the app carries it.
+  */
+  --mq-split-mark: color-mix(in srgb, var(--mq-accent) 45%, var(--mq-bg));
+  --mq-split-mark-away: color-mix(in srgb, var(--mq-accent) 22%, var(--mq-bg));
+}
+
 .mq-monaco-host {
   position: absolute;
-  inset: 0;
+  inset: var(--mq-source-grip-band) 0 0 0;
+}
+
+.mq-monaco-host--bottom,
+.mq-source-splitter {
+  display: none;
+}
+
+.mq-pane--source.is-split .mq-source-grip:not(.is-dragging) {
+  display: none;
+}
+
+/*
+  The grip opening the split is still the element holding the pointer: hiding it would end the
+  drag the moment the split opened. It stays in place, unseen, until the drag ends.
+*/
+.mq-pane--source.is-split .mq-source-grip.is-dragging {
+  opacity: 0;
+}
+
+/* The resize pointer for the whole page while a source bar or grip drag is under way. */
+body.mq-row-resizing,
+body.mq-row-resizing * {
+  cursor: ns-resize !important;
+}
+
+.mq-pane--source.is-split #monaco-host {
+  inset: 0 0 auto 0;
+  height: calc(var(--mq-source-split) * 100% - (var(--mq-source-bar) / 2));
+}
+
+.mq-pane--source.is-split .mq-source-splitter {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--mq-source-split) * 100% - (var(--mq-source-bar) / 2));
+  height: var(--mq-source-bar);
+}
+
+.mq-pane--source.is-split .mq-monaco-host--bottom {
+  display: block;
+  inset: calc(var(--mq-source-split) * 100% + (var(--mq-source-bar) / 2)) 0 0 0;
+}
+
+/*
+  The pointers here are ns-resize, not row-resize. The WinUI WebView2 shows only the pointers
+  Windows itself has and silently keeps the I-beam for any other; row-resize is one Chromium
+  draws for itself, ns-resize is Windows' own up-down arrow - the same family as the vertical
+  splitter's ew-resize.
+*/
+
+/*
+  The grip: a small button above the scroll bar with a split-window icon -
+  a box with a rule across its middle. The scroll bar starts below the band it sits in, so the
+  two never overlap. Flush right, over the scroll bar, which puts its top corner over the last
+  few pixels of the vertical splitter's widened hit area in Split view; the splitter is still
+  reachable everywhere below the band.
+
+  The icon is a mask over a background color, so it takes the theme's colors rather than being
+  drawn in one.
+*/
+.mq-source-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: var(--mq-source-grip-band);
+  border-radius: 3px;
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 3;
+  transition: background-color 120ms ease;
+}
+
+.mq-source-grip::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background-color: var(--mq-text-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.5' y='1.5' width='9' height='9' rx='1.5' fill='none' stroke='black'/%3E%3Cpath d='M1.5 6h9' stroke='black'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.5' y='1.5' width='9' height='9' rx='1.5' fill='none' stroke='black'/%3E%3Cpath d='M1.5 6h9' stroke='black'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+.mq-source-grip:hover,
+.mq-source-grip.is-dragging {
+  background-color: var(--mq-border);
+}
+
+.mq-source-grip:hover::before,
+.mq-source-grip.is-dragging::before {
+  background-color: var(--mq-accent);
+}
+
+/*
+  The bar: a band rather than a hairline, tall enough to hit without aiming, with the same pill
+  as the grip at its middle so the two read as one handle. The pane's border color at rest, the
+  accent on hover, focus and drag, as the vertical splitter does. The hit area reaches a further
+  4px above and below.
+*/
+.mq-source-splitter {
+  cursor: ns-resize;
+  touch-action: none;
+  background: var(--mq-border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--mq-text-tertiary) 25%, transparent),
+              inset 0 -1px 0 color-mix(in srgb, var(--mq-text-tertiary) 25%, transparent);
+  transition: background 120ms ease;
+  z-index: 3;
+}
+
+.mq-source-splitter::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--mq-text-tertiary);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.mq-source-splitter:hover,
+.mq-source-splitter:focus-visible,
+.mq-source-splitter.is-dragging {
+  background: var(--mq-accent);
+  outline: none;
+}
+
+.mq-source-splitter:hover::before,
+.mq-source-splitter:focus-visible::before,
+.mq-source-splitter.is-dragging::before {
+  background: var(--mq-bg);
+  opacity: 1;
+}
+
+/* Widens the pointer target without widening the visible band. */
+.mq-source-splitter::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  cursor: ns-resize;
+}
+
+/*
+  A half dragged past its last line toward the edge: it is about to go when the pointer is let
+  go, and fades to say so. Dragging back brings it back.
+*/
+.mq-pane--source.is-collapsing-top #monaco-host,
+.mq-pane--source.is-collapsing-bottom .mq-monaco-host--bottom {
+  opacity: 0.35;
+}
+
+/*
+  Which half is active: a light teal strip down its left edge. Light rather than the accent at
+  full strength because it is a resting mark, on screen the whole time the source is split, and
+  the bookmark ribbons and the bar's hover already use the full accent in the same pane. Mixed
+  into the page rather than made transparent, so it reads the same over the gutter and the
+  current-line band. While the keyboard is somewhere else it stays on the half the next jump
+  lands in, fainter.
+*/
+/*
+  Drawn over the editor rather than as the host's own border or shadow: Monaco paints its
+  background across the whole host, which would hide anything the host draws underneath. Three
+  pixels at the very left, clear of the bookmark ribbons, which sit in the middle of the glyph
+  column. Takes no pointer, so the gutter under it still answers.
+*/
+.mq-pane--source.is-split .mq-monaco-host.is-active-half::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--mq-split-mark);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mq-pane--source.is-split.is-away .mq-monaco-host.is-active-half::before {
+  background: var(--mq-split-mark-away);
+}
+
+/* What Go to Reference took the other half to, for a moment. */
+.monaco-editor .mq-reference-flash {
+  background: color-mix(in srgb, var(--mq-accent) 30%, transparent);
+}
+
+/* Read by a screen reader and nothing else: F6's announcement of the pane it moved to. */
+.mq-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .mq-pane--source.is-split .mq-monaco-host.is-active-half::before,
+  .mq-pane--source.is-split.is-away .mq-monaco-host.is-active-half::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .mq-source-grip::before,
+  .mq-source-splitter::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 
 /*
@@ -568,6 +807,10 @@ a.mq-blocked-media {
   cursor: ew-resize;
   touch-action: none;
   background: var(--mq-border);
+
+  /* The same faint edges as the source pane's bar, so the two read as one kind of control. */
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--mq-text-tertiary) 25%, transparent),
+              inset -1px 0 0 color-mix(in srgb, var(--mq-text-tertiary) 25%, transparent);
   transition: background 120ms ease;
 }
 
@@ -578,21 +821,37 @@ a.mq-blocked-media {
   outline: none;
 }
 
+/*
+  The pill at the middle, the source pane's bar's turned upright. It stays on hover and drag,
+  taking the page color against the accent, rather than vanishing, so the handle is still seen
+  where the pointer has it.
+*/
 .mq-splitter__grip {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 2px;
+  width: 3px;
   height: 28px;
-  border-radius: 1px;
+  border-radius: 2px;
   transform: translate(-50%, -50%);
   background: var(--mq-text-tertiary);
-  opacity: 0.5;
+  opacity: 0.8;
   pointer-events: none;
 }
 
 .mq-splitter:hover .mq-splitter__grip,
-.mq-splitter.is-dragging .mq-splitter__grip { opacity: 0; }
+.mq-splitter:focus-visible .mq-splitter__grip,
+.mq-splitter.is-dragging .mq-splitter__grip {
+  background: var(--mq-bg);
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  .mq-splitter__grip {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 
 /* Widens the pointer target without widening the visible line. */
 .mq-splitter::after {
