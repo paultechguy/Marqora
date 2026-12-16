@@ -18,14 +18,14 @@ that company to be acquired, or that account to be phished. Nothing you write he
 anywhere else.
 </p>
 
+<h3><a href="https://paultechguy.github.io/Marqora/">&#x1F310;&nbsp; Visit the Marqora website &rarr;</a></h3>
+
 <p>
   <a href="docs/assets/marqora-split-dark.png">
     <img src="docs/assets/marqora-split-dark.png" width="900"
          alt="Marqora in dark theme: markdown source on the left with spelling underlines, live preview on the right showing a rendered Mermaid flowchart, a table and typeset math.">
   </a>
 </p>
-
-<h3><a href="https://paultechguy.github.io/Marqora/">&#x1F310;&nbsp; Visit the Marqora website &rarr;</a></h3>
 
 </div>
 
