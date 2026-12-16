@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="src/PaulTechGuy.MQ.App/Assets/MarqoraLogo.png" alt="Marqora logo" width="144" height="144">
 
@@ -25,7 +25,7 @@ anywhere else.
   </a>
 </p>
 
-<p><a href="https://paultechguy.github.io/Marqora/"><strong>paultechguy.github.io/Marqora</strong></a></p>
+<h3><a href="https://paultechguy.github.io/Marqora/">&#x1F310;&nbsp; Visit the Marqora website &rarr;</a></h3>
 
 </div>
 

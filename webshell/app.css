@@ -1076,6 +1076,16 @@ a.mq-blocked-media {
 
 .mq-preview a:hover { border-bottom-color: var(--mq-theme-link); }
 
+/*
+  A link whose only content is a picture gets no underline. The underline above is a border,
+  not a text decoration, so it does not skip a picture the way a browser's own underline does:
+  on a linked picture it drew a rule the full width of the picture, just below it, which reads
+  as a separator the author never wrote. A link that mixes words with a picture keeps it, since
+  the words still need to read as a link. Whitespace around the picture is not a child element,
+  so it does not stop :only-child matching.
+*/
+.mq-preview a:has(> img:only-child) { border-bottom: none; }
+
 .mq-preview a.footnote-ref { color: var(--mq-theme-footnote-ref); }
 
 .mq-preview strong { font-weight: 650; color: var(--mq-theme-strong); }
