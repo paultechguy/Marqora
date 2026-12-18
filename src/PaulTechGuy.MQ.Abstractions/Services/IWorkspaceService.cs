@@ -202,6 +202,20 @@ public interface IWorkspaceService
     /// </summary>
     void ResolveExternalChange(Guid id);
 
+    /// <summary>
+    /// Asks the disk whether every open document's file is still where the document thinks it
+    /// is, and moves any whose answer changed into or out of the missing state.
+    ///
+    /// The watchers cannot see every way a file leaves. Moving or renaming the folder a
+    /// document is in carries the watch along with the folder, so no event ever says the file
+    /// has gone from the path the tab holds. Called when the window comes back to the front and
+    /// when a tab's menu opens, which is when someone who moved the folder in Explorer returns.
+    ///
+    /// A file on a volume that does not answer is left as it is: out of reach is not gone. The
+    /// disk is asked off the calling thread, since a share that is not there can take seconds.
+    /// </summary>
+    Task RecheckFilesAsync(CancellationToken cancellationToken = default);
+
     void Close(Guid id);
 
     /// <summary>

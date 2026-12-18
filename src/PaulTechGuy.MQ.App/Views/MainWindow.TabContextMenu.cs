@@ -192,6 +192,7 @@ public sealed partial class MainWindow
 
         MenuFlyout menu = BuildTabMenu();
         RefreshTabMenu(tab);
+        _ = RecheckForTabMenuAsync(tab);
 
         // Standard rather than Transient, so the menu takes focus and can be walked with the
         // arrow keys the way the header and pane menus can.
@@ -609,8 +610,16 @@ public sealed partial class MainWindow
         // Nothing to reveal or copy until the document has been written somewhere. Grayed
         // rather than dropped, so the menu keeps one shape whichever tab it is opened on and
         // its items do not move under the pointer.
-        _tabRevealItem.IsEnabled = !tab.IsUntitled;
-        _tabUseFolderItem.IsEnabled = !tab.IsUntitled;
+        //
+        // The two folder items also need the file to be there. A document whose file has gone -
+        // deleted, or its folder moved - has no folder to show, and an item that stays lit and
+        // does nothing is the bug. The Copy rows stay: the last path it had is still worth
+        // having. Asked of the workspace rather than the tab, for the reason
+        // RecheckForTabMenuAsync gives.
+        bool onDisk = !tab.IsUntitled && !ViewModel.IsMissingFromDisk(tab.Document.Id);
+
+        _tabRevealItem.IsEnabled = onDisk;
+        _tabUseFolderItem.IsEnabled = onDisk;
         _tabCopyMenu.IsEnabled = !tab.IsUntitled;
         _tabCopyNameItem.IsEnabled = !tab.IsUntitled;
         _tabCopyPathItem.IsEnabled = !tab.IsUntitled;
@@ -639,6 +648,26 @@ public sealed partial class MainWindow
         // HasContent, for the reason the rest of this method gives, and the same test
         // PrintCommand.CanExecute makes.
         _tabPrintItem.IsEnabled = !string.IsNullOrWhiteSpace(tab.Document.Text);
+    }
+
+    /// <summary>
+    /// Asks the disk about the open files while the menu is up, and redraws the menu if the
+    /// answer arrives while it is still showing for the same tab.
+    ///
+    /// The menu opens on what is already known rather than waiting, because asking a share that
+    /// is not there can take seconds. A folder moved while the window kept focus has not been
+    /// noticed yet, so the folder items may go gray a moment after the menu appears. The tab's
+    /// own copy of the document is updated a dispatcher hop after the workspace's, which is why
+    /// <see cref="RefreshTabMenu"/> asks the workspace whether the file is missing.
+    /// </summary>
+    private async Task RecheckForTabMenuAsync(DocumentTabViewModel tab)
+    {
+        await ViewModel.RecheckOpenFilesAsync().ConfigureAwait(true);
+
+        if (IsTabMenuOpen && ReferenceEquals(_clickedTab, tab))
+        {
+            RefreshTabMenu(tab);
+        }
     }
 
     /// <summary>

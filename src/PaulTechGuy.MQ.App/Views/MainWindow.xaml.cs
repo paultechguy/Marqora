@@ -2791,6 +2791,10 @@ public sealed partial class MainWindow : Window
         FillSnippetMenu(FormatSnippetMenu.Items, SnippetGroup.General, nestCallouts: false);
 
         ViewModel.RefreshClipboardState();
+
+        // Coming back from Explorer is when a document's folder is most likely to have moved
+        // under it, which no watcher reports.
+        _ = ViewModel.RecheckOpenFilesAsync();
         PlaceStartupFocus();
     }
 

@@ -1779,6 +1779,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     });
 
     /// <summary>
+    /// Asks whether every open document's file is still on disk, for the one way of losing it
+    /// the watchers cannot see: its folder moved or renamed. Called when the window comes back
+    /// to the front and when a tab's menu opens. Never throws; a check that fails leaves every
+    /// tab as it was.
+    /// </summary>
+    public async Task RecheckOpenFilesAsync()
+    {
+        try
+        {
+            await _workspace.RecheckFilesAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not check whether the open documents are still on disk.");
+        }
+    }
+
+    /// <summary>
+    /// Whether a document's file is known to be gone. Asked of the workspace rather than of a
+    /// tab, which hears of the change a dispatcher hop later: the tab menu asks the moment a
+    /// recheck finishes.
+    /// </summary>
+    public bool IsMissingFromDisk(Guid documentId) =>
+        _workspace.Find(documentId)?.External == ExternalState.Missing;
+
+    /// <summary>
     /// Opens a file, reporting failures to the user rather than throwing. Called from the
     /// menu, the recent list, drag and drop, and the command line.
     /// </summary>

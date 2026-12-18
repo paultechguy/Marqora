@@ -714,6 +714,128 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         Raise(WorkspaceChange.ExternalStateChanged, _documents[index]);
     }
 
+    public async Task RecheckFilesAsync(CancellationToken cancellationToken = default)
+    {
+        List<(Guid Id, string Path, bool Missing)> open;
+
+        lock (_gate)
+        {
+            open = [.. _documents
+                .Where(d => d.Path is not null)
+                .Select(d => (d.Id, d.Path!, d.External == ExternalState.Missing))];
+        }
+
+        if (open.Count == 0)
+        {
+            return;
+        }
+
+        // One question per volume rather than per document: a dozen tabs on a share that has
+        // gone away would otherwise wait out the same timeout a dozen times.
+        List<(Guid Id, string Path, bool Missing, FilePresence Presence)> answers = await Task.Run(
+            () =>
+            {
+                Dictionary<string, bool> volumes = new(StringComparer.OrdinalIgnoreCase);
+
+                bool VolumeAnswers(string root)
+                {
+                    if (!volumes.TryGetValue(root, out bool answers))
+                    {
+                        answers = Directory.Exists(root);
+                        volumes[root] = answers;
+                    }
+
+                    return answers;
+                }
+
+                return open
+                    .Select(d => (d.Id, d.Path, d.Missing, DocumentPathKeys.Classify(d.Path, VolumeAnswers)))
+                    .ToList();
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        foreach ((Guid id, string path, bool missing, FilePresence presence) in answers)
+        {
+            if (!missing && presence == FilePresence.NotFound)
+            {
+                MarkMovedAway(id, path);
+            }
+            else if (missing && presence == FilePresence.Present)
+            {
+                TakeBack(id, path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A file the watcher never reported gone. Marked missing as a delete would be, and the
+    /// watch is pointed back at the path the tab holds: the old one followed the folder, and
+    /// an edit made in the folder's new place would otherwise arrive here as a change to a file
+    /// this document no longer has.
+    /// </summary>
+    private void MarkMovedAway(Guid id, string path)
+    {
+        MarkdownDocument? announce;
+        MarkdownDocument? rewatch;
+
+        lock (_gate)
+        {
+            // Asked again now the lock is held, for the reason OnFileRemoved gives: a save or a
+            // rename may have landed since the disk was asked.
+            if (Find(id) is not { } document
+                || !string.Equals(document.Path, path, StringComparison.OrdinalIgnoreCase)
+                || document.External == ExternalState.Missing
+                || File.Exists(path))
+            {
+                return;
+            }
+
+            _logger.LogWarning("{Path} is no longer there; its folder was most likely moved or renamed.", path);
+            announce = SetExternalCore(id, ExternalState.Missing);
+            rewatch = announce;
+        }
+
+        if (rewatch is not null)
+        {
+            StartWatching(rewatch);
+        }
+
+        if (announce is not null)
+        {
+            Raise(WorkspaceChange.ExternalStateChanged, announce);
+        }
+    }
+
+    /// <summary>
+    /// A missing file that is back - a folder moved back, or restored from the Recycle Bin -
+    /// with no watcher left to say so. Re-armed, then put through the same comparison a watcher
+    /// event gets, so a file that came back unchanged takes its marker down and one that came
+    /// back different asks.
+    /// </summary>
+    private void TakeBack(Guid id, string path)
+    {
+        if (Find(id) is not { } document
+            || !string.Equals(document.Path, path, StringComparison.OrdinalIgnoreCase)
+            || document.External != ExternalState.Missing)
+        {
+            return;
+        }
+
+        StartWatching(document);
+
+        IFileWatcher? watcher;
+
+        lock (_gate)
+        {
+            _watchers.TryGetValue(id, out watcher);
+        }
+
+        if (watcher is not null)
+        {
+            OnFileChanged(id, watcher, path);
+        }
+    }
+
     // ------------------------------------------------------------------ closing
 
     public void Close(Guid id)

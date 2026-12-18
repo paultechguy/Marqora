@@ -289,6 +289,73 @@ public sealed class ExternalChangeTests : IDisposable
         current.IsDirty.ShouldBeFalse();
     }
 
+    // ----------------------------------------------------------- moved folder
+
+    /// <summary>
+    /// Opens a document one folder down, so the folder can be moved out from under it. No
+    /// watcher event is raised by the move: a real watcher follows the folder and says nothing,
+    /// and only the recheck is left to notice.
+    /// </summary>
+    private async Task<(MarkdownDocument Document, string Folder, string Path)> OpenInSubfolderAsync()
+    {
+        string folder = Path.Combine(_folder.Path, "topic");
+        Directory.CreateDirectory(folder);
+
+        (MarkdownDocument document, string path, _) = await OpenAsync(Path.Combine("topic", "notes.md"));
+
+        return (document, folder, path);
+    }
+
+    [Fact]
+    public async Task A_document_whose_folder_moved_is_marked_missing_on_recheck()
+    {
+        (MarkdownDocument document, string folder, string path) = await OpenInSubfolderAsync();
+
+        Directory.Move(folder, Path.Combine(_folder.Path, "moved"));
+        await _workspace.RecheckFilesAsync(TestContext.Current.CancellationToken);
+
+        MarkdownDocument current = Current(document.Id);
+
+        current.External.ShouldBe(ExternalState.Missing);
+        current.Text.ShouldBe("# Notes\n");
+        current.IsDirty.ShouldBeTrue();
+        ChangesFor(document.Id).ShouldContain(WorkspaceChange.ExternalStateChanged);
+
+        // The old watch followed the folder; a fresh one holds the path the tab still has.
+        _watchers.Created.Count(w => w.WatchedPath == path && !w.IsDisposed).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_moved_folder_that_comes_back_takes_its_marker_down()
+    {
+        (MarkdownDocument document, string folder, _) = await OpenInSubfolderAsync();
+        string moved = Path.Combine(_folder.Path, "moved");
+
+        Directory.Move(folder, moved);
+        await _workspace.RecheckFilesAsync(TestContext.Current.CancellationToken);
+
+        Directory.Move(moved, folder);
+        await _workspace.RecheckFilesAsync(TestContext.Current.CancellationToken);
+
+        MarkdownDocument current = Current(document.Id);
+
+        current.External.ShouldBe(ExternalState.InSync);
+        current.IsDirty.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_file_still_in_place_is_left_alone_by_a_recheck()
+    {
+        (MarkdownDocument document, _, _) = await OpenAsync();
+        int watchers = _watchers.Created.Count;
+
+        await _workspace.RecheckFilesAsync(TestContext.Current.CancellationToken);
+
+        Current(document.Id).External.ShouldBe(ExternalState.InSync);
+        ChangesFor(document.Id).ShouldNotContain(WorkspaceChange.ExternalStateChanged);
+        _watchers.Created.Count.ShouldBe(watchers);
+    }
+
     // ------------------------------------------------------------- housekeeping
 
     [Fact]
