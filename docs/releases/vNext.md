@@ -9,6 +9,17 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## An authoring guide for AI agents
+
+If you have an AI agent write your Markdown, give it the new
+[AI Agent Authoring Guide](../AI-Agent-Authoring-Guide.md). It tells the agent what Marqora
+renders and what it doesn't, how to use callouts, color, diagrams and math so they come through
+every export, how to set up front matter for a title page, and how to check its own work with
+`marqora-cli` before it hands the document back. It also explains the comments in a shared review,
+so you can send a reviewed document back to the agent to work through. A short prompt at the end
+can be pasted into your agent's instructions, so you don't have to explain any of this each time.
+The guide is in the `docs` folder of the repository, and the README and the website link to it.
+
 ## Fixes
 
 **A linked picture no longer has a line under it.** A picture wrapped in a link, such as a
