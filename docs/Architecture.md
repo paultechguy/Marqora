@@ -94,6 +94,14 @@ Only the active document's folder is mapped to the `marqora.document` origin. Th
 moves *before* the incoming tab's preview is injected, or its relative images would resolve
 against the outgoing tab's folder.
 
+Tabs can be open with none of them active. `File > Start Screen` calls
+`IWorkspaceService.Deactivate`, which leaves every document as it was and `Active` null, so
+`HasDocument` goes false and the landing page shows and the commands gray by the rules they
+already had. The shell is deliberately not told: it keeps the last tab on its hidden editor, which
+is why coming back to that tab finds the caret and scroll untouched. It also means a command that
+reaches the editor has to check `HasDocument` itself, because a keyboard shortcut does not consult
+`CanExecute` and would otherwise edit a document nobody can see.
+
 ### Split source
 
 The source pane can show a tab's document twice, one half above the other, each scrolling on

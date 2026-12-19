@@ -110,7 +110,14 @@ public sealed partial class MainViewModel
 
     public string ReviewMenuLabel => IsReviewing ? "End Commenting" : "Start Commenting";
 
-    partial void OnIsReviewingChanged(bool value) => OnPropertyChanged(nameof(ReviewMenuLabel));
+    partial void OnIsReviewingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ReviewMenuLabel));
+        AddCommentCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>A comment is on text selected in the preview, so there has to be one on screen.</summary>
+    private bool CanAddComment() => IsReviewing && HasDocument;
 
     /// <summary>Asks the sidebar to put the keyboard in a card's box.</summary>
     public event EventHandler<ReviewCommentViewModel>? ReviewCommentFocusRequested;
@@ -130,7 +137,7 @@ public sealed partial class MainViewModel
     // ---------------------------------------------------------------- start / end
 
     /// <summary>Start Commenting, or End it: Ctrl+Shift+R and the Review menu's first item.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private async Task ToggleReviewAsync()
     {
         // Starting awaits a view switch, and a second Ctrl+Shift+R landing in that gap would
@@ -406,7 +413,7 @@ public sealed partial class MainViewModel
     // ------------------------------------------------------------------ comments
 
     /// <summary>Add Comment: Ctrl+Shift+M from the window, and the menu item. The shell reads the selection.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAddComment))]
     private async Task AddCommentAsync()
     {
         if (_review is null)

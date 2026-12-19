@@ -16,6 +16,12 @@ public enum WorkspaceChange
     /// <summary>A different document became active.</summary>
     Activated,
 
+    /// <summary>
+    /// No document is active any more, though documents are still open: the start screen was
+    /// asked for. The document is null, as it is for a close; the id is the one left.
+    /// </summary>
+    Deactivated,
+
     /// <summary>The in-memory buffer changed.</summary>
     Edited,
 
@@ -65,7 +71,7 @@ public enum WorkspaceChange
     Renamed,
 }
 
-/// <summary>Describes one change to the workspace. <see cref="Document"/> is null for a close.</summary>
+/// <summary>Describes one change to the workspace. <see cref="Document"/> is null for a close and a deactivation.</summary>
 public sealed class WorkspaceChangedEventArgs(WorkspaceChange change, MarkdownDocument? document, Guid documentId)
     : EventArgs
 {
@@ -130,6 +136,12 @@ public interface IWorkspaceService
         CancellationToken cancellationToken = default);
 
     void Activate(Guid id);
+
+    /// <summary>
+    /// Leaves no document active, with every one still open and unchanged. Activating any of
+    /// them, or opening another, ends it.
+    /// </summary>
+    void Deactivate();
 
     /// <summary>
     /// Updates the in-memory buffer from the editor. Does not touch disk.

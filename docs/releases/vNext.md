@@ -20,7 +20,16 @@ so you can send a reviewed document back to the agent to work through. A short p
 can be pasted into your agent's instructions, so you don't have to explain any of this each time.
 The guide is in the `docs` folder of the repository, and the README and the website link to it.
 
+## Start Screen on the File menu
+
+**File > Start Screen** brings back the start screen at any time, with your open tabs left as they
+are. Each recent file on it now has a folder button that opens File Explorer, in place of the
+clickable path.
+
 ## Fixes
+
+**Controls that need a document are grayed when none is showing.** The view buttons, zoom, Paste
+and a few others no longer look available on the start screen.
 
 **A linked picture no longer has a line under it.** A picture wrapped in a link, such as a
 screenshot that opens full size when clicked, showed a thin rule the width of the picture just

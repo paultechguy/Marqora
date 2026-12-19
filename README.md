@@ -254,6 +254,7 @@ The rest of this section covers each of these in detail.
 - Recent files list with pinning, shown both in `File > Open Recent` and on the start screen.
   **Clear all** on the start screen — and `File > Open Recent > Clear Recent Files...` — empties
   it after confirming, offering to spare pinned entries when there are any
+- `File > Start Screen` shows the start screen while documents are open; their tabs stay put
 - Command line: `Marqora.exe path\to\file.md ...`, so "Open with" works
 - Supported extensions: `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx`, `.txt`
 - Opening a file that is already open switches to its tab rather than duplicating it

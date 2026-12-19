@@ -554,9 +554,9 @@
             </Style>
 
             <!--
-                The folder line under a recent file's name. It reads as the plain caption it
-                has always been and only grows a hit target once the pointer is on it, so the
-                card stays quiet while the path stays clickable.
+                A line of text that opens what it names. It reads as a plain caption and only
+                grows a hit target once the pointer is on it, so what it sits in stays quiet
+                while the text stays clickable.
             -->
             <Style x:Key="MqPathLinkStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />
@@ -566,7 +566,7 @@
                 <Setter Property="MinHeight" Value="0" />
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
-                <!-- Cancels the padding, so the path keeps its left edge under the file name. -->
+                <!-- Cancels the padding, so the text keeps the left edge of what it sits under. -->
                 <Setter Property="Margin" Value="-5,0,0,0" />
             </Style>
 

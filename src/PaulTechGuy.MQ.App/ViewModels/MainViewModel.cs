@@ -225,6 +225,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanRedo))]
     [NotifyPropertyChangedFor(nameof(IsOutlineVisible))]
     [NotifyPropertyChangedFor(nameof(ShowsLandingPage))]
+    [NotifyCanExecuteChangedFor(nameof(SetViewModeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomOutCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomResetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomBothInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomBothOutCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ZoomBothResetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleScrollSyncCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleReviewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddCommentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowStartScreenCommand))]
     [NotifyPropertyChangedFor(nameof(ShowsStartupMessage))]
     public partial bool HasDocument { get; set; }
     /// <summary>
@@ -545,6 +556,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ToggleFormatBrushCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenumberListCommand))]
     [NotifyCanExecuteChangedFor(nameof(ToggleBookmarkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleScrollSyncCommand))]
     public partial ViewMode ViewMode { get; set; }
 
     [ObservableProperty]
@@ -2530,6 +2542,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _workspace.Activate(previous);
         }
+        else if (returnTo is null)
+        {
+            // Asked for from the start screen, so that is what to put back.
+            _workspace.Deactivate();
+        }
 
         string written = saved == dirty.Count
             ? $"Saved {Documents(saved)}"
@@ -2550,8 +2567,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Whether Save All has anything to write, anywhere in the workspace. Not gated on a
-    /// document being active as well: with tabs open there is always one, and the flag is
-    /// false whenever there are none.
+    /// document being active as well: from the start screen there is none, and the open tabs
+    /// can still hold unsaved work. The flag is false whenever no tab is open.
     /// </summary>
     private bool CanSaveAll() => HasDirtyTabs;
 
@@ -2691,6 +2708,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanEditText))]
     [NotifyPropertyChangedFor(nameof(CanReplace))]
     [NotifyPropertyChangedFor(nameof(CanToggleSourceSplit))]
+    [NotifyCanExecuteChangedFor(nameof(ExportWordCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShareFolioCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowFormatOptionsCommand))]
     [NotifyPropertyChangedFor(nameof(CanGoToReference))]
     public partial bool HasContent { get; set; }
 
@@ -3477,15 +3497,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void CycleTab(int direction)
     {
-        if (Tabs.Count == 0 || ActiveTab is null)
+        if (Tabs.Count == 0)
         {
             return;
         }
 
-        int index = Tabs.IndexOf(ActiveTab);
-        int next = ((index + direction) % Tabs.Count + Tabs.Count) % Tabs.Count;
+        if (ActiveTab is null)
+        {
+            // From the start screen: back to the tab it was asked for from, if that is still open.
+            DocumentTabViewModel back = _tabBeforeStartScreen is { } before && Tabs.Contains(before)
+                ? before
+                : Tabs[0];
 
-        _workspace.Activate(Tabs[next].Id);
+            _workspace.Activate(back.Id);
+        }
+        else
+        {
+            int index = Tabs.IndexOf(ActiveTab);
+            int next = ((index + direction) % Tabs.Count + Tabs.Count) % Tabs.Count;
+
+            _workspace.Activate(Tabs[next].Id);
+        }
 
         // Moving to another document takes the keyboard with it. Ctrl+Tab from the editor
         // already has it there and this costs nothing; the View menu route is the one that
@@ -3802,6 +3834,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         AnnounceReloadIfPending(activated);
                     }
 
+                    break;
+
+                case WorkspaceChange.Deactivated:
+                    LeaveActiveTab();
                     break;
 
                 case WorkspaceChange.Edited when e.Document is { } edited:
@@ -4149,6 +4185,57 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PersistSession();
     }
 
+    /// <summary>
+    /// File > Start Screen: the landing page where the document was, with every tab still open
+    /// and none of them selected. Picking a tab, or opening anything, ends it.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
+    private void ShowStartScreen() => _workspace.Deactivate();
+
+    /// <summary>
+    /// Asks the window to put the keyboard on the start screen, since the pane that had it is
+    /// hidden.
+    /// </summary>
+    public event EventHandler? StartScreenFocusRequested;
+
+    /// <summary>
+    /// The tab the start screen was asked for from: where Ctrl+Tab goes back to, and the one
+    /// the next launch puts in front. Read only while no tab is active.
+    /// </summary>
+    private DocumentTabViewModel? _tabBeforeStartScreen;
+
+    /// <summary>
+    /// No document is active any more. The shell is not told: it keeps the tab it was showing,
+    /// behind a hidden pane, so coming back to that tab finds its caret and scroll untouched.
+    /// </summary>
+    private void LeaveActiveTab()
+    {
+        _tabBeforeStartScreen = ActiveTab;
+
+        // Neither the pane nor the outline can hold the keyboard once they are off screen.
+        OutlineHasFocus = false;
+        FolderPanelHasFocus = false;
+
+        if (SlidOutPanel == SidePanel.Outline)
+        {
+            SlidOutPanel = SidePanel.None;
+        }
+
+        ActiveTab = null;
+
+        UpdateActiveDocumentState();
+        RefreshExternalNotice();
+
+        // After the menu has closed and handed the keyboard back, as every menu command does.
+        _ui.PostAfterRender(() =>
+        {
+            if (!HasDocument)
+            {
+                StartScreenFocusRequested?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
     private async Task SelectTabAsync(MarkdownDocument document)
     {
         if (FindTab(document.Id) is { } tab)
@@ -4450,7 +4537,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Untitled documents have no path to reopen from, so they are not recorded.
         List<string> paths = [.. Tabs.Where(t => t.Path is not null).Select(t => t.Path!)];
 
-        int activeIndex = ActiveTab?.Path is { } activePath
+        // From the start screen no tab is active, and the one it was asked for from still
+        // counts as where the user was.
+        int activeIndex = (ActiveTab ?? _tabBeforeStartScreen)?.Path is { } activePath
             ? Math.Max(0, paths.FindIndex(p => string.Equals(p, activePath, StringComparison.OrdinalIgnoreCase)))
             : 0;
 
@@ -4463,7 +4552,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Takes the mode as a string because XAML CommandParameter values arrive untyped, and
     /// a typed command would reject the literal written in the markup.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private async Task SetViewModeAsync(string? modeName)
     {
         if (!Enum.TryParse(modeName, ignoreCase: true, out ViewMode mode))
@@ -5278,13 +5367,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new DocumentNumbering(HeadingNumbering.Off, Chosen: null, Automatic: true);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomInAsync() => ApplyZoomAsync(new ZoomLevel(ActiveZoomPercent).In());
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomOutAsync() => ApplyZoomAsync(new ZoomLevel(ActiveZoomPercent).Out());
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomResetAsync() => ApplyZoomAsync(ZoomLevel.Normal);
 
     private async Task ApplyZoomAsync(ZoomLevel zoom)
@@ -5301,13 +5390,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Zooms both panes together, keeping a side-by-side reading balanced.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomBothInAsync() => ApplyZoomBothAsync(1);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomBothOutAsync() => ApplyZoomBothAsync(-1);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanActOnDocument))]
     private Task ZoomBothResetAsync() => ApplyZoomBothAsync(0);
 
     private async Task ApplyZoomBothAsync(int direction)
@@ -5356,13 +5445,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         populated, and a toggle would invert those back.
     */
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanToggleScrollSync))]
     private async Task ToggleScrollSyncAsync()
     {
         await SetScrollSyncAsync(!ScrollSyncEnabled).ConfigureAwait(true);
 
         RestoreDocumentFocusAfterChrome();
     }
+
+    /// <summary>
+    /// Keeping two panes together means something only while two are showing. Asked by the
+    /// toolbar button and the View menu alike; Preferences sets the same thing at any time.
+    /// </summary>
+    private bool CanToggleScrollSync() => HasDocument && IsSplitView;
 
     public async Task SetScrollSyncAsync(bool enabled)
     {
@@ -6691,6 +6786,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // On the start screen the editor is hidden, but with tabs open it still holds the last
+        // one's text: without this, Ctrl+Z there would undo in a document nobody can see. The
+        // two that open a window of their own search every open document, and stay.
+        if (!HasDocument
+            && command is not ("findAll" or "replaceAll")
+            && !(command == "copy" && FolderPanelHasFocus))
+        {
+            return;
+        }
+
         // Clipboard commands are handled here rather than in the editor. A browser permits
         // copy and paste only during a trusted user gesture, and a click on a native menu
         // is not one, so the editor's own clipboard actions do nothing when invoked this
@@ -6912,7 +7017,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task<string?> SelectedTermAsync()
     {
-        if (_host is null)
+        if (_host is null || !HasDocument)
         {
             return null;
         }
@@ -7521,8 +7626,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         string.IsNullOrWhiteSpace(path) ? Task.CompletedTask : _recent.RemoveAsync(path);
 
     /// <summary>
-    /// Opens the folder behind a recent entry. The row already shows where the file lives, so
-    /// the path itself is the control: reading it and going there are the same gesture.
+    /// Opens the folder behind a recent entry, for the folder button at the end of its row.
     /// </summary>
     [RelayCommand]
     private void RevealRecent(string? path)

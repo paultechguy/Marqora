@@ -239,6 +239,17 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         Raise(WorkspaceChange.Activated, document);
     }
 
+    public void Deactivate()
+    {
+        if (Active is not { } document)
+        {
+            return;
+        }
+
+        _activeId = Guid.Empty;
+        Changed?.Invoke(this, new WorkspaceChangedEventArgs(WorkspaceChange.Deactivated, null, document.Id));
+    }
+
     public void Move(Guid id, int newIndex)
     {
         int current = _documents.FindIndex(d => d.Id == id);

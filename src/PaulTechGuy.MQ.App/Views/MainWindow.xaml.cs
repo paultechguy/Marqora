@@ -164,6 +164,7 @@ public sealed partial class MainWindow : Window
         ViewModel.ExitRequested += (_, _) => Close();
         ViewModel.AboutRequested += (_, _) => _ = ShowAboutAsync();
         ViewModel.SupportRequested += (_, _) => _ = ShowSupportAsync();
+        ViewModel.StartScreenFocusRequested += (_, _) => BrowseFilesButton.Focus(FocusState.Programmatic);
         ViewModel.MenuRequested += (_, name) => OpenMenuByName(name);
 
         InitializeOutline();
@@ -257,13 +258,16 @@ public sealed partial class MainWindow : Window
     /// CanEditText. What it does share is the reason for the new condition: with the
     /// keyboard in the outline or the folder panel there is no caret on screen to paste at.
     ///
+    /// Content is not asked about, but a document is: on the start screen there is nothing to
+    /// paste into.
+    ///
     /// The read-only condition arrives as a parameter rather than being read off the view
     /// model inside, because x:Bind only re-evaluates a function when one of its arguments
     /// raises a change - a value fetched in the body would leave the item stuck as it was.
     /// </summary>
     [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Required by x:Bind.")]
-    public bool CanPaste(bool outlineHasFocus, bool folderPanelHasFocus, bool readOnly) =>
-        !outlineHasFocus && !folderPanelHasFocus && !readOnly;
+    public bool CanPaste(bool hasDocument, bool outlineHasFocus, bool folderPanelHasFocus, bool readOnly) =>
+        hasDocument && !outlineHasFocus && !folderPanelHasFocus && !readOnly;
 
     /// <summary>The landing page's column: beside the left column when it shows, otherwise the whole row.</summary>
     [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Required by x:Bind.")]
@@ -544,9 +548,9 @@ public sealed partial class MainWindow : Window
         Add(VirtualKey.Number9, ctrl, ViewModel.ActivateLastTab);
 
         // View modes moved to Alt so the Ctrl digits could go to tabs.
-        Add(VirtualKey.Number1, alt, () => ViewModel.SetViewModeCommand.Execute("Source"));
-        Add(VirtualKey.Number2, alt, () => ViewModel.SetViewModeCommand.Execute("SideBySide"));
-        Add(VirtualKey.Number3, alt, () => ViewModel.SetViewModeCommand.Execute("Preview"));
+        Add(VirtualKey.Number1, alt, () => RunOnDocument(ViewModel.SetViewModeCommand, "Source"));
+        Add(VirtualKey.Number2, alt, () => RunOnDocument(ViewModel.SetViewModeCommand, "SideBySide"));
+        Add(VirtualKey.Number3, alt, () => RunOnDocument(ViewModel.SetViewModeCommand, "Preview"));
 
         // Alt+4 joins the three above because the outline is the other thing the View menu
         // shows, though it is a toggle rather than a fourth member of that radio set. Same
@@ -600,19 +604,19 @@ public sealed partial class MainWindow : Window
 
         // Zoom. Both the numeric keypad and the main-row keys, which report as OEM values.
         // Ctrl+0 is free for the reset because tab selection stops at Ctrl+9.
-        Add(VirtualKey.Add, ctrl, () => ViewModel.ZoomInCommand.Execute(null));
-        Add((VirtualKey)187, ctrl, () => ViewModel.ZoomInCommand.Execute(null));
-        Add(VirtualKey.Subtract, ctrl, () => ViewModel.ZoomOutCommand.Execute(null));
-        Add((VirtualKey)189, ctrl, () => ViewModel.ZoomOutCommand.Execute(null));
-        Add(VirtualKey.NumberPad0, ctrl, () => ViewModel.ZoomResetCommand.Execute(null));
-        Add(VirtualKey.Number0, ctrl, () => ViewModel.ZoomResetCommand.Execute(null));
+        Add(VirtualKey.Add, ctrl, () => RunOnDocument(ViewModel.ZoomInCommand, null));
+        Add((VirtualKey)187, ctrl, () => RunOnDocument(ViewModel.ZoomInCommand, null));
+        Add(VirtualKey.Subtract, ctrl, () => RunOnDocument(ViewModel.ZoomOutCommand, null));
+        Add((VirtualKey)189, ctrl, () => RunOnDocument(ViewModel.ZoomOutCommand, null));
+        Add(VirtualKey.NumberPad0, ctrl, () => RunOnDocument(ViewModel.ZoomResetCommand, null));
+        Add(VirtualKey.Number0, ctrl, () => RunOnDocument(ViewModel.ZoomResetCommand, null));
 
-        Add(VirtualKey.Add, ctrlShift, () => ViewModel.ZoomBothInCommand.Execute(null));
-        Add((VirtualKey)187, ctrlShift, () => ViewModel.ZoomBothInCommand.Execute(null));
-        Add(VirtualKey.Subtract, ctrlShift, () => ViewModel.ZoomBothOutCommand.Execute(null));
-        Add((VirtualKey)189, ctrlShift, () => ViewModel.ZoomBothOutCommand.Execute(null));
-        Add(VirtualKey.Number0, ctrlShift, () => ViewModel.ZoomBothResetCommand.Execute(null));
-        Add(VirtualKey.NumberPad0, ctrlShift, () => ViewModel.ZoomBothResetCommand.Execute(null));
+        Add(VirtualKey.Add, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothInCommand, null));
+        Add((VirtualKey)187, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothInCommand, null));
+        Add(VirtualKey.Subtract, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothOutCommand, null));
+        Add((VirtualKey)189, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothOutCommand, null));
+        Add(VirtualKey.Number0, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothResetCommand, null));
+        Add(VirtualKey.NumberPad0, ctrlShift, () => RunOnDocument(ViewModel.ZoomBothResetCommand, null));
 
         // Edit commands, for when focus is on the chrome rather than in the editor. With
         // focus in the editor these keys never reach XAML and Monaco handles them itself.
@@ -826,12 +830,22 @@ public sealed partial class MainWindow : Window
 
         void RunReview(System.Windows.Input.ICommand command)
         {
-            if (IsTextInputFocused())
+            if (!IsTextInputFocused())
             {
-                return;
+                RunOnDocument(command, null);
             }
+        }
 
-            command.Execute(null);
+        // For the keys whose buttons are grayed on the start screen: Execute does not consult
+        // CanExecute, so the key would still act, and save a zoom or a view mode for later. The
+        // document is asked about rather than CanExecute, which is also false while the last
+        // press is still running and would drop the repeats of a held zoom key.
+        void RunOnDocument(System.Windows.Input.ICommand command, object? parameter)
+        {
+            if (ViewModel.HasDocument)
+            {
+                command.Execute(parameter);
+            }
         }
 
         void RunBookmarks(System.Windows.Input.ICommand command)
@@ -1578,8 +1592,10 @@ public sealed partial class MainWindow : Window
         double used = 0;
 
         // The active tab's room is booked before anything else's, so it is never the one
-        // that misses out.
-        TabViewItem? active = DocumentTabs.ContainerFromItem(ViewModel.ActiveTab) as TabViewItem;
+        // that misses out. On the start screen there is none.
+        TabViewItem? active = ViewModel.ActiveTab is { } front
+            ? DocumentTabs.ContainerFromItem(front) as TabViewItem
+            : null;
 
         if (active is not null)
         {
@@ -2230,7 +2246,11 @@ public sealed partial class MainWindow : Window
     private void OnSplitSegmentDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         e.Handled = true;
-        ViewModel.ResetSplitCommand.Execute(null);
+
+        if (ViewModel.HasDocument)
+        {
+            ViewModel.ResetSplitCommand.Execute(null);
+        }
     }
 
     /// <summary>
@@ -2242,7 +2262,11 @@ public sealed partial class MainWindow : Window
     private void OnZoomLabelDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         e.Handled = true;
-        ViewModel.ZoomBothResetCommand.Execute(null);
+
+        if (ViewModel.HasDocument)
+        {
+            ViewModel.ZoomBothResetCommand.Execute(null);
+        }
     }
 
     // ------------------------------------------------------------ chrome density
