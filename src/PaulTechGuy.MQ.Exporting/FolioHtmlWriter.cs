@@ -113,6 +113,12 @@ public sealed class FolioHtmlWriter(RenderedHtmlPackager packager, ILogger<Folio
         page.AppendLine(HtmlPageLayout.PageCss(measurePixels));
         page.AppendLine(FolioStyles(measurePixels));
         page.AppendLine(DiagramViewer.CssFor(content));
+
+        if (documents.Count > 1)
+        {
+            page.AppendLine(FolioJumpList.Css);
+        }
+
         page.AppendLine("</style>");
         page.AppendLine("</head>");
         page.AppendLine("<body>");
@@ -120,6 +126,7 @@ public sealed class FolioHtmlWriter(RenderedHtmlPackager packager, ILogger<Folio
         if (documents.Count > 1)
         {
             page.AppendLine(Contents(documents, title));
+            page.AppendLine(FolioJumpList.Markup([.. documents.Select(d => d.Title)]));
         }
 
         page.Append(content);

@@ -26,6 +26,13 @@ The guide is in the `docs` folder of the repository, and the README and the webs
 are. Each recent file on it now has a folder button that opens File Explorer, in place of the
 clickable path.
 
+## Jump to any document in a Folio
+
+A Folio with two or more documents now has a small, see-through button at the lower right of the
+page that stays put as you scroll. Click it for the list of documents, and click one to go to it.
+The list stays open until you click elsewhere or press Escape, so you can look through several in
+a row. It needs a current browser; in an older one the contents list at the top is still there.
+
 ## Fixes
 
 **The find bar's X can be clicked again.** In a side-by-side view, the tooltip on the button

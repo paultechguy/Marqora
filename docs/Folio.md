@@ -76,7 +76,8 @@ attribute naming its path, and unpacking reads the bytes back out of the `src` a
 sitting there. Only the Markdown text is added, which is nothing beside the pictures.
 
 **There is no executable JavaScript in a Folio.** Moving between documents is
-`<a href="#doc-3">`, and a collapsible contents list is `<details>`. That is not squeamishness:
+`<a href="#doc-3">`, a collapsible contents list is `<details>`, and the button at the lower right
+that brings up the list of documents is the browser's own popover. That is not squeamishness:
 mail gateways strip active content, and a page that needs script to show its own text is a page
 that arrives blank. It also keeps faith with a shell whose Content-Security-Policy lists no
 network origin at all.
@@ -467,7 +468,7 @@ set; and a link to one outside it.
 
 1. The preflight counts the images correctly, and names both the missing one and the outside link.
 2. Opened on a machine that has never had Marqora: every image present, diagrams and math drawn,
-   the contents list navigates, the `</script>` document renders as text rather than breaking the
+   the contents list and the lower-right button's list both navigate, the `</script>` document renders as text rather than breaking the
    page, and the browser's network tab stays empty.
 
    That last one holds only for a document with no pictures on the web, and it is worth running
