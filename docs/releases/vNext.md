@@ -28,6 +28,10 @@ clickable path.
 
 ## Fixes
 
+**The find bar's X can be clicked again.** In a side-by-side view, the tooltip on the button
+that closes the source pane's find bar opened on top of the button, flickered, and got in the
+way of the click. It now stays clear of the button.
+
 **Controls that need a document are grayed when none is showing.** The view buttons, zoom, Paste
 and a few others no longer look available on the start screen.
 

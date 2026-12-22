@@ -492,6 +492,33 @@ body.mq-format-brush .monaco-editor .view-lines * {
 }
 
 /*
+  The tooltips on the find bar's buttons, laid out against the window rather than the pane.
+
+  Monaco puts a tooltip inside the editor's host, absolutely positioned, but works out its place
+  as if it had the whole window. Beside the pane's right edge that goes wrong: it is measured on
+  one line and set just above the button, then squeezed by the edge onto two, and the second line
+  lands on the button. The pointer is then on the tooltip, so it closes, so it opens again - and
+  the find bar's X could not be clicked.
+
+  Fixed takes the edge away, and the pane's clipping with it. Monaco still writes an offset from
+  the host's corner, so the translate adds back where the host starts: the source pane is always
+  at the window's left, and the tops are the insets of .mq-monaco-host above. A translate, not a
+  margin, because Monaco counts margins in the tooltip's height.
+*/
+.mq-monaco-host > .context-view:has(> .workbench-hover-container) {
+  position: fixed !important;
+  translate: 0 var(--mq-source-grip-band);
+}
+
+.mq-pane--source.is-split #monaco-host > .context-view:has(> .workbench-hover-container) {
+  translate: none;
+}
+
+.mq-pane--source.is-split .mq-monaco-host--bottom > .context-view:has(> .workbench-hover-container) {
+  translate: 0 calc(var(--mq-source-split) * 100vh + (var(--mq-source-bar) / 2));
+}
+
+/*
   Misspellings, and links that lead nowhere.
 
   Both are drawn as our own decorations rather than as Monaco markers, and that is the point. A
