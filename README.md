@@ -887,7 +887,10 @@ repoints the paths so the copy still resolves on somebody else's machine.
 A preflight window shows what will travel before anything is written: how many documents and
 images, what it weighs, which images are missing, and which links point outside the set. Tick
 what goes in, and **drag the rows to set the order the documents appear in** — `Alt+Up` and
-`Alt+Down` do it from the keyboard. The window resizes and remembers its size.
+`Alt+Down` do it from the keyboard. The order you share with is remembered for the next Folio: the **Order** box
+switches between the tabs, the names and the order you dragged, and **Reset order** goes back to the
+tabs and forgets the dragged one. The documents you unticked stay unticked next time, and new ones
+start ticked. The window resizes and remembers its size.
 
 It also says when the shape is wrong. A single page carrying hundreds of pictures, or one past
 what mail will take, offers the zip instead; images far wider than any screen can be sent

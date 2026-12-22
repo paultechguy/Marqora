@@ -16,7 +16,8 @@ namespace PaulTechGuy.MQ.App.Services;
 /// A new window each time, unlike Find All next door, which keeps its one window and hides it.
 /// The difference is what the two are for: Find All is a panel to work through, and the last
 /// search still being there is most of its value, while a preflight describes one particular
-/// share and has nothing worth carrying into the next.
+/// share. What is worth carrying into the next is the order of the documents and which were left
+/// out, and those are in the settings rather than in the window.
 ///
 /// Waiting on a modeless window means waiting on the window, not on a dialog: it hands back a
 /// task it completes when Share is pressed, or when it is cancelled or simply closed.

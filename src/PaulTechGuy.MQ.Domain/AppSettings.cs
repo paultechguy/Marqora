@@ -336,6 +336,22 @@ public sealed record AppSettings
     /// </summary>
     public double FolioProblemsHeight { get; set; }
 
+    /// <summary>The order the last Folio was shared with, as the window's Order box has it.</summary>
+    public FolioOrder FolioOrder { get; set; }
+
+    /// <summary>
+    /// The order a Folio's documents were last dragged into, by path. Kept when another order is
+    /// picked, so Custom can be gone back to, and cleared by the window's Reset order. Null for
+    /// none; <see cref="FolioArrangement"/> has how it meets a set that has changed since.
+    /// </summary>
+    public List<string>? FolioCustomOrder { get; set; }
+
+    /// <summary>
+    /// The documents unticked when a Folio was last shared, by path. Null for none;
+    /// <see cref="FolioSelection"/> has how it meets a set that has changed since.
+    /// </summary>
+    public List<string>? FolioLeftOut { get; set; }
+
     /// <summary>
     /// Geometry of the preferences window. Nullable for the same reason as
     /// <see cref="CheatsheetWindow"/>; read it through <see cref="PreferencesPlacement"/>.
@@ -979,6 +995,9 @@ public sealed record AppSettings
             "bookmarksWindow",
             "folioWindow",
             "folioProblemsHeight",
+            "folioOrder",
+            "folioCustomOrder",
+            "folioLeftOut",
             "preferencesWindow",
             "findHistory",
             "openDocuments",
@@ -1028,6 +1047,9 @@ public sealed record AppSettings
             BookmarksWindow = current.BookmarksWindow,
             FolioWindow = current.FolioWindow,
             FolioProblemsHeight = current.FolioProblemsHeight,
+            FolioOrder = current.FolioOrder,
+            FolioCustomOrder = current.FolioCustomOrder,
+            FolioLeftOut = current.FolioLeftOut,
             PreferencesWindow = current.PreferencesWindow,
             FindHistory = current.FindHistory,
             OpenDocuments = current.OpenDocuments,

@@ -194,6 +194,30 @@ Share as   (o) One file others can read without Marqora       Team Handbook.html
 The size line earns its place. Mail still stops at about 25 MB, and a handbook full of
 screenshots passes that without trying.
 
+### The order is remembered
+
+The Order box opens where it was last left: the tabs, the names, or the order the rows were
+dragged into. It is saved once the Folio has been given somewhere to go, so canceling the window or
+the file prompt after it leaves what was remembered as it was, a reset included. It is session
+state like the window's size, so it is never in an exported preferences file.
+
+There is one dragged arrangement, the latest, kept as a list of paths (`FolioArrangement`). The set
+that is open next time is rarely quite the same one, so documents it does not name go last, in tab
+order, and closed ones keep their place in it for when they are back. If it names nothing that is
+open, the window opens in tab order and Custom is not offered; dragging then replaces it. A review
+resumed from its page is never saved in it, because its path is temporary.
+
+Picking the tabs or the names keeps the arrangement, and Custom stays in the box to go back to.
+**Reset order** is the full reset: tab order, and the arrangement forgotten.
+
+### The ticks are remembered
+
+What is kept is the documents that were left out (`FolioSelection`), not the ones that went, so a
+document opened since starts ticked. It is saved at the same moment as the order, and canceling
+leaves it alone. A closed document stays left out for when it is back, and a resumed review is
+never saved. If every open document was left out last time, the window opens with all of them
+ticked, because otherwise there would be nothing to share. *Select all* is the reset.
+
 ### Three things the dialog has to say out loud
 
 Each of these is a silent-corruption bug if it is left implicit, and each was found by asking

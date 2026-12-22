@@ -63,4 +63,22 @@ public sealed record FolioChoice
     /// them. Off moves the network call onto the reader; it does not remove it.
     /// </summary>
     public bool FetchRemoteImages { get; init; }
+
+    /// <summary>
+    /// The order to remember for the next Folio, or null when it was not changed. Handed back
+    /// rather than saved by the window, because the author can still cancel after it has closed,
+    /// when asked where the Folio should go.
+    /// </summary>
+    public FolioOrderChoice? NewOrder { get; init; }
+
+    /// <summary>
+    /// The documents to open unticked next time, by path, including closed ones left out of an
+    /// earlier Folio. Handed back to be saved for the same reason as <see cref="NewOrder"/>.
+    /// </summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
 }
+
+/// <summary>What the Folio window's Order box was left at, and the dragged order behind it.</summary>
+/// <param name="Order">What puts the documents in order.</param>
+/// <param name="Arrangement">The dragged order, by path, or null when there is none to keep.</param>
+public sealed record FolioOrderChoice(FolioOrder Order, List<string>? Arrangement);

@@ -33,6 +33,20 @@ page that stays put as you scroll. Click it for the list of documents, and click
 The list stays open until you click elsewhere or press Escape, so you can look through several in
 a row. It needs a current browser; in an older one the contents list at the top is still there.
 
+## The Folio window remembers your order and your selection
+
+The order you put a Folio's documents in is there the next time you share, even after a restart.
+**Order** opens on what you last chose, and if you dragged the documents into your own order, that
+comes back too. Documents you have opened since go at the end. You can switch to the order of the
+tabs or the names and back to **Custom - dragged** without losing it, and **Reset order** returns to
+the order of the tabs and forgets the one you dragged.
+
+The documents you untick are remembered too, so a large set does not have to be picked through
+again. Documents you have opened since start ticked, and **Select all** brings everything back.
+
+Changes are kept when you share. If you cancel, there or when asked for a file name, what was
+remembered stays as it was.
+
 ## Fixes
 
 **The find bar's X can be clicked again.** In a side-by-side view, the tooltip on the button

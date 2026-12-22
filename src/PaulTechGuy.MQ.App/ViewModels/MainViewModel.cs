@@ -8286,6 +8286,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // Not before now: canceling the file prompt cancels the share, and a share that was
+        // canceled leaves the remembered order and ticks alone.
+        List<string>? leftOut = choice.LeftOut.Count > 0 ? [.. choice.LeftOut] : null;
+
+        _settings.Update(s => s with { FolioLeftOut = leftOut });
+
+        if (choice.NewOrder is { } order)
+        {
+            _settings.Update(s => s with { FolioOrder = order.Order, FolioCustomOrder = order.Arrangement });
+        }
+
         // The folder picker names somewhere that already exists, and the writer refuses to
         // write into anything that holds work - so the Folio gets a folder of its own inside it.
         if (choice.Form == FolioForm.Folder)

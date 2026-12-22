@@ -328,6 +328,9 @@ public sealed class PreferencesTransferTests : IDisposable
             BookmarksWindow = new WindowPlacement { Width = 1_111, Height = 1_212 },
             FolioWindow = new WindowPlacement { Width = 777, Height = 888 },
             FolioProblemsHeight = 123,
+            FolioOrder = FolioOrder.Custom,
+            FolioCustomOrder = [@"C:\work\two.md", @"C:\work\one.md"],
+            FolioLeftOut = [@"C:\work\three.md"],
             PreferencesWindow = new WindowPlacement { Width = 555, Height = 666 },
             DialogFolders = new() { ["open"] = @"C:\Documents" },
         };

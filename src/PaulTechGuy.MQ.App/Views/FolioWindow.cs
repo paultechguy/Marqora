@@ -67,14 +67,11 @@ internal sealed class FolioWindow : PaletteWindow
     ];
 
     /// <summary>
-    /// What the order drop-down can be asked for. Both are actions - pick one and the list
-    /// re-sorts - which is why "Custom" is not among them: it is not something you can choose,
-    /// it is what the order becomes once a row has been dragged, and the box says so by having
-    /// nothing selected.
+    /// What the order drop-down always offers, in the order of <see cref="FolioOrder"/>. Custom
+    /// joins them once a row has been dragged, or when the arrangement kept from an earlier share
+    /// covers any of these documents; before that there is nothing for it to mean.
     /// </summary>
     private static readonly string[] Orders = ["The order of the tabs", "Document name (A-Z)"];
-
-    private const int NameOrder = 1;
 
     private const string CustomOrderCaption = "Custom - dragged";
 
@@ -216,7 +213,33 @@ internal sealed class FolioWindow : PaletteWindow
     private readonly Button _useZip;
     private readonly Button _shrinkLarge;
 
+    private readonly Button _resetOrder;
+
+    /// <summary>
+    /// The paths of resumed reviews seen by this window. They are temporary files with a new name
+    /// every time, so they are arranged and unticked like anything else here and never saved.
+    /// </summary>
+    private readonly HashSet<string> _temporary = new(StringComparer.OrdinalIgnoreCase);
+
     private IReadOnlyList<FolioDocumentRow> _tabOrder = [];
+
+    /// <summary>The dragged order, kept while another is showing. Empty when there is none.</summary>
+    private IReadOnlyList<string> _custom = [];
+
+    /// <summary>
+    /// The order asked for, which is not always the one showing: Custom stays asked for when it
+    /// covers none of these documents and the box says tabs.
+    /// </summary>
+    private FolioOrder _chosen;
+
+    /// <summary>Whether the order was changed in this window, and so has something to save.</summary>
+    private bool _orderChanged;
+
+    /// <summary>The documents left out, including any that are not open now.</summary>
+    private IReadOnlyList<string> _leftOut = [];
+
+    /// <summary>The order the list was last known to be in, which is how a drag is recognized.</summary>
+    private IReadOnlyList<FolioDocumentRow> _arranged = [];
     private double _problemsHeight = DefaultProblemsHeight;
     private int _splitterRow;
     private int _problemsRow;
@@ -259,7 +282,14 @@ internal sealed class FolioWindow : PaletteWindow
         _form.SelectionChanged += (_, _) => Refresh();
 
         _order = DialogFields.Combo(Orders, 0);
-        _order.SelectionChanged += (_, _) => Sort();
+        _order.SelectionChanged += (_, _) => OnOrderPicked();
+
+        _custom = settings.Current.FolioCustomOrder ?? [];
+        _chosen = settings.Current.FolioOrder;
+        _leftOut = settings.Current.FolioLeftOut ?? [];
+
+        _resetOrder = new Button { Content = "Reset order", Style = MqStyles.CommandButton };
+        _resetOrder.Click += (_, _) => ResetOrder();
 
         _list = new ListView
         {
@@ -278,6 +308,10 @@ internal sealed class FolioWindow : PaletteWindow
         };
 
         _list.SelectionChanged += (_, _) => UpdateMoveButtons();
+
+        // The list may carry out a drag as a removal and an insertion rather than a move, so the
+        // collection alone does not say when a row has been dragged. This does.
+        _list.DragItemsCompleted += (_, _) => OnRearranged();
 
         AddMoveAccelerator(Windows.System.VirtualKey.Up, -1);
         AddMoveAccelerator(Windows.System.VirtualKey.Down, 1);
@@ -444,6 +478,16 @@ internal sealed class FolioWindow : PaletteWindow
     {
         IReadOnlyList<string> paths = _documents();
 
+        // Building the list again keeps the ticks as they stand, even with none left. Only a
+        // window on its way up ticks everything rather than opening with nothing to share.
+        bool rebuilding = _rows.Count > 0;
+
+        _leftOut = LeftOut();
+
+        HashSet<string> unticked = new(
+            rebuilding ? _leftOut : FolioSelection.Unticked(_leftOut, paths),
+            StringComparer.OrdinalIgnoreCase);
+
         _suppress = true;
 
         foreach (FolioDocumentRow row in _rows)
@@ -465,6 +509,11 @@ internal sealed class FolioWindow : PaletteWindow
         {
             string? described = _describe(path);
 
+            if (described is not null)
+            {
+                _temporary.Add(path);
+            }
+
             var row = new FolioDocumentRow
             {
                 Name = described ?? Path.GetFileName(path),
@@ -473,6 +522,7 @@ internal sealed class FolioWindow : PaletteWindow
                 // down twelve rows says nothing and takes the width the names want.
                 Folder = manyFolders && described is null ? Path.GetDirectoryName(path) ?? string.Empty : string.Empty,
                 FullPath = path,
+                IsIncluded = !unticked.Contains(path),
             };
 
             row.PropertyChanged += OnRowChanged;
@@ -480,7 +530,21 @@ internal sealed class FolioWindow : PaletteWindow
         }
 
         _tabOrder = [.. _rows];
-        _order.SelectedIndex = 0;
+
+        // An arrangement of some other set of documents has nothing to say about these, so the
+        // window opens in tab order. The choice is left alone: it is still what was asked for,
+        // and applies again when those documents are open.
+        bool covered = FolioArrangement.Covers(_custom, paths);
+
+        OfferCustom(covered);
+        _order.SelectedIndex = _chosen switch
+        {
+            FolioOrder.Name => (int)FolioOrder.Name,
+            FolioOrder.Custom when covered => (int)FolioOrder.Custom,
+            _ => (int)FolioOrder.Tabs,
+        };
+
+        ArrangeRows();
         _list.SelectedIndex = _rows.Count > 0 ? 0 : -1;
 
         _suppress = false;
@@ -488,6 +552,7 @@ internal sealed class FolioWindow : PaletteWindow
         _stale.IsOpen = false;
 
         UpdateMoveButtons();
+        UpdateResetOrder();
         Refresh();
     }
 
@@ -509,20 +574,49 @@ internal sealed class FolioWindow : PaletteWindow
     private IReadOnlyList<string> Included() =>
         [.. _rows.Where(r => r.IsIncluded).Select(r => r.FullPath)];
 
+    /// <summary>The documents left out as the ticks now stand, with the closed ones as they were.</summary>
+    private IReadOnlyList<string> LeftOut() =>
+        FolioSelection.Remember(
+            _leftOut,
+            [.. _rows.Select(r => r.FullPath)],
+            [.. _rows.Where(r => !r.IsIncluded).Select(r => r.FullPath)]);
+
     // ------------------------------------------------------------------ order
 
-    private void Sort()
+    private void OnOrderPicked()
     {
         if (_suppress || _order.SelectedIndex < 0)
         {
             return;
         }
 
-        FolioDocumentRow[] wanted = _order.SelectedIndex == NameOrder
-            ? [.. _rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)]
-            : [.. _tabOrder];
+        _chosen = (FolioOrder)_order.SelectedIndex;
+        _orderChanged = true;
 
+        Sort();
+    }
+
+    /// <summary>Puts the list in the order the box names, and brings the rest of the window up to date.</summary>
+    private void Sort()
+    {
         _suppress = true;
+        ArrangeRows();
+        _suppress = false;
+
+        UpdateMoveButtons();
+        UpdateResetOrder();
+        Refresh();
+    }
+
+    /// <summary>Moves the rows into the order the box names. Called with events suppressed.</summary>
+    private void ArrangeRows()
+    {
+        FolioDocumentRow[] wanted = (FolioOrder)_order.SelectedIndex switch
+        {
+            FolioOrder.Name => [.. _rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)],
+            FolioOrder.Custom => InCustomOrder(),
+            _ => [.. _tabOrder],
+        };
 
         for (int i = 0; i < wanted.Length; i++)
         {
@@ -534,11 +628,61 @@ internal sealed class FolioWindow : PaletteWindow
             }
         }
 
+        _arranged = [.. _rows];
+    }
+
+    private FolioDocumentRow[] InCustomOrder()
+    {
+        Dictionary<string, FolioDocumentRow> byPath = _tabOrder.ToDictionary(r => r.FullPath, StringComparer.OrdinalIgnoreCase);
+
+        return [.. FolioArrangement.Apply(_custom, [.. _tabOrder.Select(r => r.FullPath)]).Select(p => byPath[p])];
+    }
+
+    /// <summary>Puts Custom in the box, or takes it out. Called with events suppressed.</summary>
+    private void OfferCustom(bool offer)
+    {
+        const int custom = (int)FolioOrder.Custom;
+
+        if (offer && _order.Items.Count == custom)
+        {
+            _order.Items.Add(new ComboBoxItem { Content = CustomOrderCaption });
+        }
+        else if (!offer && _order.Items.Count > custom)
+        {
+            if (_order.SelectedIndex == custom)
+            {
+                _order.SelectedIndex = (int)FolioOrder.Tabs;
+            }
+
+            _order.Items.RemoveAt(custom);
+        }
+    }
+
+    /// <summary>
+    /// Back to the start: the order of the tabs, and the dragged arrangement forgotten. Picking
+    /// another order from the box keeps the arrangement to go back to, so this is the one way to
+    /// be rid of it.
+    /// </summary>
+    private void ResetOrder()
+    {
+        _custom = [];
+        _chosen = FolioOrder.Tabs;
+        _orderChanged = true;
+
+        _suppress = true;
+        OfferCustom(false);
+        _order.SelectedIndex = (int)FolioOrder.Tabs;
         _suppress = false;
 
-        UpdateMoveButtons();
-        Refresh();
+        Sort();
     }
+
+    /// <summary>
+    /// Gray when there is nothing to reset. An arrangement of documents that are not open counts:
+    /// it is still remembered, and this still forgets it.
+    /// </summary>
+    private void UpdateResetOrder() =>
+        _resetOrder.IsEnabled = _custom.Count > 0 || _order.SelectedIndex != (int)FolioOrder.Tabs;
 
     private void OnRowsMoved(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -547,14 +691,51 @@ internal sealed class FolioWindow : PaletteWindow
             return;
         }
 
-        // Clearing the selection is what puts "Custom - dragged" in the box: there is no such
-        // item to select, because dragging is the only way to arrive at it.
+        OnRearranged();
+    }
+
+    /// <summary>
+    /// The author moved a row, by dragging it or from the keyboard. The list as it now stands is
+    /// the custom order, saved once the Folio has somewhere to go.
+    /// </summary>
+    private void OnRearranged()
+    {
+        // A drag that was dropped where it began, or one the collection already reported.
+        if (_rows.SequenceEqual(_arranged))
+        {
+            return;
+        }
+
+        _arranged = [.. _rows];
+        _custom = FolioArrangement.Rearrange(_custom, [.. _rows.Select(r => r.FullPath)]);
+        _chosen = FolioOrder.Custom;
+        _orderChanged = true;
+
         _suppress = true;
-        _order.SelectedIndex = -1;
+        OfferCustom(true);
+        _order.SelectedIndex = (int)FolioOrder.Custom;
         _suppress = false;
 
         UpdateMoveButtons();
+        UpdateResetOrder();
         Refresh();
+    }
+
+    /// <summary>
+    /// The order to remember for the next Folio, or null when it was not changed here. Not saved
+    /// by the window: the author can still cancel at the file prompt, and that has to leave what
+    /// was remembered as it was, a reset included.
+    /// </summary>
+    private FolioOrderChoice? NewOrder()
+    {
+        if (!_orderChanged)
+        {
+            return null;
+        }
+
+        List<string> lasting = [.. _custom.Where(p => !_temporary.Contains(p))];
+
+        return new FolioOrderChoice(_chosen, lasting.Count > 0 ? lasting : null);
     }
 
     private void Move(int delta)
@@ -1114,9 +1295,9 @@ internal sealed class FolioWindow : PaletteWindow
         };
 
         _order.Width = 185;
-        _order.PlaceholderText = CustomOrderCaption;
 
-        ToolTipService.SetToolTip(_order, "How the documents below are ordered. Drag a row to arrange them yourself.");
+        ToolTipService.SetToolTip(_order, "How the documents below are ordered. Drag a row to arrange them yourself. Remembered for the next Folio when you share.");
+        ToolTipService.SetToolTip(_resetOrder, "Go back to the order of the tabs and forget the order you dragged");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_order, "Order documents by");
 
         var all = new Button { Content = "Select all", Style = MqStyles.CommandButton };
@@ -1127,6 +1308,7 @@ internal sealed class FolioWindow : PaletteWindow
 
         actions.Children.Add(orderCaption);
         actions.Children.Add(_order);
+        actions.Children.Add(_resetOrder);
         actions.Children.Add(all);
         actions.Children.Add(none);
 
@@ -1395,6 +1577,8 @@ internal sealed class FolioWindow : PaletteWindow
             },
             MaxImageWidth = MaxImageWidth,
             FetchRemoteImages = _fetch.IsChecked == true,
+            NewOrder = NewOrder(),
+            LeftOut = [.. LeftOut().Where(p => !_temporary.Contains(p))],
         });
 
         Close();
