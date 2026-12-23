@@ -236,7 +236,18 @@ would rather not reach for the mouse.
 | ⌨️  | **Keyboard all the way down**            | `Alt` drives the menu bar, every command has a shortcut, and `Help > Keyboard Shortcuts...` lists the lot with a button to copy them                                                                                                     |
 | 🧳  | **Preferences that travel**              | Every setting on six pages, applied as you change them and undone by Cancel — and exportable to a file you can import on another machine, whichever version of Marqora is on it                                                          |
 
-The rest of this section covers each of these in detail.
+**What Marqora is not.** It has no sync, no mobile app and no account. It runs on Windows only,
+and so does `marqora-cli`. It is not a knowledge base: no graph or backlinks. It has no plugin
+system and no built-in AI. It does not manage citations, and it does not hide your Markdown as
+you type, tables included. It does not check web links, because checking them means going to the
+web; it checks the links that point to files on your disk. These are choices, not a backlog.
+
+**Marqora and AI.** Marqora has no AI inside it and sends nothing to one. If you use an agent, it
+can work on your files beside Marqora, and the
+[authoring guide](docs/AI-Agent-Authoring-Guide.md) tells it how. Which agent, or none, is up to
+you.
+
+The rest of this section covers each of the features above in detail.
 
 **Opening documents**
 
@@ -1193,9 +1204,9 @@ shut for a fortnight would come back a fortnight late.
 
 It waits for a pause in your typing before it appears, it gives way to the changed-on-disk
 notice when both have something to say, and appearing is what resets the clock — ignoring it
-does not bring it back tomorrow. Installing a new version resets it too. `Help > Check for
-Updates` opens the same page at any time and resets it the same way, and **About Marqora**
-says when the next reminder is due.
+does not bring it back tomorrow. Installing a new version resets it too. `Help > Marqora
+Releases Online` opens the same page at any time and resets it the same way, and **About
+Marqora** says when the next reminder is due.
 
 ---
 
@@ -1364,6 +1375,9 @@ NuGet: Markdig, CommunityToolkit.Mvvm, Serilog, Windows App SDK, WebView2.
 ---
 
 ## Support the project
+
+Marqora is written and maintained by Paul Carver. It is open source under Apache-2.0, and your
+documents are plain Markdown files that open in any other editor.
 
 Marqora is free and open source, and stays that way. Nothing is held back, and nothing here
 depends on paying for it.
