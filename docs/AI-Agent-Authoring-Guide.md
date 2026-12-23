@@ -414,14 +414,17 @@ When the reader wants to see what changed, mark it in the text:
 ## 13. A prompt to paste into your agent
 
 Paste this into your agent's standing instructions: a project's `CLAUDE.md` or `AGENTS.md` file, custom
-instructions, or the start of a chat. Change the path to wherever you keep this guide.
+instructions, or the start of a chat. The path in it is where Marqora installs this guide, and
+**Help > AI Agent Authoring Guide** opens that copy. Change the path if you installed Marqora somewhere else.
 
 ```text
 I read and export Markdown in Marqora (a Windows Markdown editor). When you write
 a Markdown document for me:
 
-- Follow the Marqora authoring guide at docs/AI-Agent-Authoring-Guide.md (or
-  https://github.com/paultechguy/Marqora/blob/master/docs/AI-Agent-Authoring-Guide.md).
+- Follow the Marqora authoring guide at
+  %LOCALAPPDATA%\Programs\Marqora\docs\AI-Agent-Authoring-Guide.md
+  or, if you cannot read files on my PC, at
+  https://github.com/paultechguy/Marqora/blob/master/docs/AI-Agent-Authoring-Guide.md
   Use only the syntax it lists.
 - Keep front matter to simple key: value lines, and repeat the title as a # heading.
 - Use local, relative image paths with alt text; never web image URLs.

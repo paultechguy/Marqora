@@ -29,7 +29,10 @@ every export, how to set up front matter for a title page, and how to check its 
 `marqora-cli` before it hands the document back. It also explains the comments in a shared review,
 so you can send a reviewed document back to the agent to work through. A short prompt at the end
 can be pasted into your agent's instructions, so you don't have to explain any of this each time.
-The guide is in the `docs` folder of the repository, and the README and the website link to it.
+
+The guide installs with Marqora, so the copy on your PC always matches your version. **Help > AI
+Agent Authoring Guide** opens it, read-only. It is also in the `docs` folder of the repository, and
+the README and the website link to it.
 
 ## Start Screen on the File menu
 
@@ -59,6 +62,10 @@ Changes are kept when you share. If you cancel, there or when asked for a file n
 remembered stays as it was.
 
 ## Fixes
+
+**The documents that ship with Marqora always open read-only.** The command line manual did when you
+opened it from the Help menu, but the recipes it links to could be edited, and the next install
+would have replaced your changes without a word.
 
 **Saving no longer adds invisible bytes to the start of a file.** Marqora put a UTF-8 byte order mark
 on every existing file it saved, so Git and other tools showed the first line as changed even after

@@ -67,6 +67,10 @@ too:
   https://github.com/paultechguy/Marqora/blob/master/docs/CLI.md
   https://github.com/paultechguy/Marqora/blob/master/docs/CLI-Recipes.md
 
+The same folder holds AI-Agent-Authoring-Guide.md, a guide to give an AI
+agent that writes Markdown for you. In Marqora, Help > AI Agent Authoring
+Guide opens it.
+
 
 ---------------------------------------------------------------------------
 Requirements

@@ -32,7 +32,9 @@ public sealed class AppPaths : IAppPaths
         DataDirectory = Path.Combine(localAppDataRoot, CompanyFolder, ProductFolder);
         WebAssetsDirectory = Path.Combine(installRoot, "Assets", "web");
         WelcomeTemplatePath = Path.Combine(installRoot, "Assets", WelcomeFileName);
-        CliManualPath = Path.Combine(installRoot, "docs", "CLI.md");
+        ShippedDocumentsDirectory = Path.Combine(installRoot, "docs");
+        CliManualPath = Path.Combine(ShippedDocumentsDirectory, "CLI.md");
+        AgentGuidePath = Path.Combine(ShippedDocumentsDirectory, "AI-Agent-Authoring-Guide.md");
     }
 
     public string DataDirectory { get; }
@@ -59,7 +61,11 @@ public sealed class AppPaths : IAppPaths
 
     public string WelcomeTemplatePath { get; }
 
+    public string ShippedDocumentsDirectory { get; }
+
     public string CliManualPath { get; }
+
+    public string AgentGuidePath { get; }
 
     public string WelcomeDocumentPath => Path.Combine(DataDirectory, WelcomeFileName);
 

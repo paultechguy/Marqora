@@ -3,6 +3,7 @@
 
 using System.Text;
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Folders;
@@ -70,6 +71,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
     /// <summary>Set while this service is itself writing, so a watcher ignores its own save.</summary>
     private readonly Dictionary<Guid, DateTimeOffset> _suppressWatchUntil = [];
 
+    private readonly string? _shippedDocuments;
     private Guid _activeId;
     private int _untitledCounter;
 
@@ -80,7 +82,8 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         IDocumentPins pins,
         IBookmarks bookmarks,
         IRecycleBin recycleBin,
-        ILogger<DocumentWorkspace> logger)
+        ILogger<DocumentWorkspace> logger,
+        IAppPaths? paths = null)
     {
         _watcherFactory = watcherFactory;
         _settings = settings;
@@ -89,6 +92,7 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
         _bookmarks = bookmarks;
         _recycleBin = recycleBin;
         _logger = logger;
+        _shippedDocuments = paths?.ShippedDocumentsDirectory;
     }
 
     public IReadOnlyList<MarkdownDocument> Documents => _documents;
@@ -121,6 +125,17 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
 
         (string text, Encoding encoding, FileStamp? stamp) = await Task
             .Run(() => ReadAllText(fullPath), cancellationToken).ConfigureAwait(false);
+
+        // The next install replaces a document that ships with the app, so an edit saved there
+        // would be lost without a word. Marked here because every route opens through here: the
+        // Help menu, a link from another document, File Explorer, a restored session. It is the
+        // ordinary mark, so it can still be taken off, and stays off while the tab is open.
+        if (_shippedDocuments is not null
+            && FolderPaths.IsUnder(fullPath, _shippedDocuments)
+            && !_locks.IsLocked(fullPath))
+        {
+            await _locks.SetAsync(fullPath, locked: true, cancellationToken).ConfigureAwait(false);
+        }
 
         var document = new MarkdownDocument
         {

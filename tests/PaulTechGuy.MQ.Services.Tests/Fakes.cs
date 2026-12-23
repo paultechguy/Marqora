@@ -346,7 +346,11 @@ internal sealed class FakeAppPaths(string root) : IAppPaths
     public string WelcomeDocumentPath =>
         System.IO.Path.Combine(DataDirectory, "Welcome to Marqora.md");
 
+    public string ShippedDocumentsDirectory => System.IO.Path.Combine(InstallDirectory, "docs");
+
     public string CliManualPath => System.IO.Path.Combine(InstallDirectory, "docs", "CLI.md");
+
+    public string AgentGuidePath => System.IO.Path.Combine(InstallDirectory, "docs", "AI-Agent-Authoring-Guide.md");
 
     public void EnsureCreated()
     {

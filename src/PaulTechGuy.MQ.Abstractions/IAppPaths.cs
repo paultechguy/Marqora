@@ -76,11 +76,23 @@ public interface IAppPaths
     string WelcomeTemplatePath { get; }
 
     /// <summary>
+    /// The docs folder beside the executable, holding the documents that ship with the app. The
+    /// next install replaces what is in it, so whatever is opened from here is marked read-only.
+    /// </summary>
+    string ShippedDocumentsDirectory { get; }
+
+    /// <summary>
     /// marqora-cli's manual as it ships, in the docs folder beside the executable, with the
     /// recipes and the tour folder it links to. Opened where it is, read-only: an install
     /// replaces it, so there is no copy of the user's own to keep.
     /// </summary>
     string CliManualPath { get; }
+
+    /// <summary>
+    /// The authoring guide for AI agents, shipped beside the manual it links to and opened the
+    /// same way. An agent reads it from here too, so it always describes the installed version.
+    /// </summary>
+    string AgentGuidePath { get; }
 
     /// <summary>
     /// The user's own copy of the welcome document, refreshed from the template by each new

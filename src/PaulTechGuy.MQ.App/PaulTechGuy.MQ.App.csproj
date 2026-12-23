@@ -112,11 +112,15 @@
     between them still lead somewhere. Help, Command Line Manual opens the first; somebody in
     a terminal finds them beside marqora-cli.exe, and its help says so. The masters are the
     repository's own, so there is one copy to keep up to date.
+
+    The authoring guide for AI agents goes with them: it links to the manual, and an agent on
+    this PC can be pointed at the installed file.
   -->
   <ItemGroup>
     <Content Include="..\..\docs\CLI.md" Link="docs\CLI.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\CLI-Recipes.md" Link="docs\CLI-Recipes.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\cli-tour\**\*" LinkBase="docs\cli-tour" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\AI-Agent-Authoring-Guide.md" Link="docs\AI-Agent-Authoring-Guide.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

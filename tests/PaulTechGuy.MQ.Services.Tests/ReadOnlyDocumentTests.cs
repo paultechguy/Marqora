@@ -69,6 +69,39 @@ public sealed class ReadOnlyDocumentTests : IDisposable
         document.IsReadOnly.ShouldBeTrue();
     }
 
+    /// <summary>
+    /// The next install replaces these, so an edit saved in one would be lost. However it was
+    /// opened: this is the call every route makes.
+    /// </summary>
+    [Fact]
+    public async Task A_document_that_ships_with_the_app_opens_marked_and_the_mark_can_be_taken_off()
+    {
+        string root = Path.GetDirectoryName(_folder.Write("beside.md", "# Beside\n"))!;
+        var paths = new FakeAppPaths(root);
+        Directory.CreateDirectory(paths.ShippedDocumentsDirectory);
+        await File.WriteAllTextAsync(paths.AgentGuidePath, "# Guide\n", TestContext.Current.CancellationToken);
+        using var workspace = new DocumentWorkspace(
+            _watchers,
+            new FakeSettingsService(),
+            _locks,
+            new FakeDocumentPins(),
+            FakeBookmarks.Create(),
+            new FakeRecycleBin(),
+            NullLogger<DocumentWorkspace>.Instance,
+            paths);
+
+        MarkdownDocument shipped = await workspace.OpenAsync(paths.AgentGuidePath, TestContext.Current.CancellationToken);
+        MarkdownDocument beside = await workspace.OpenAsync(Path.Combine(root, "beside.md"), TestContext.Current.CancellationToken);
+
+        shipped.IsReadOnly.ShouldBeTrue();
+        beside.IsReadOnly.ShouldBeFalse();
+
+        await workspace.SetLockedAsync(shipped.Id, false, TestContext.Current.CancellationToken);
+        await workspace.OpenAsync(paths.AgentGuidePath, TestContext.Current.CancellationToken);
+
+        workspace.Find(shipped.Id)!.IsReadOnly.ShouldBeFalse();
+    }
+
     [Fact]
     public async Task An_ordinary_document_opens_writable()
     {

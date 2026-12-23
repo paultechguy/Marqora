@@ -400,6 +400,9 @@ page whenever you want it.
   installer did not put it on your PATH, it is in the folder Marqora is installed in, and
   `marqora-cli --help` is the place to start. `Help > Command Line Manual` opens its manual,
   which links to recipes for everyday jobs in PowerShell, cmd and bash.
+- **An AI agent can learn to write for Marqora.** `Help > AI Agent Authoring Guide` opens a guide
+  to give it: what Marqora renders, how to check its own work, and a short prompt to paste into its
+  instructions. Marqora has no AI of its own and sends nothing to one.
 
 ---
 

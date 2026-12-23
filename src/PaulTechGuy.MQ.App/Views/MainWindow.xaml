@@ -1582,6 +1582,11 @@
                                         Command="{x:Bind ViewModel.ShowCliManualCommand}"
                                         ToolTipService.ToolTip="Open the manual for marqora-cli, Marqora's commands in a terminal" />
 
+                        <!-- The other shipped document, opened the same way. -->
+                        <MenuFlyoutItem Text="AI Agent Authoring Guide"
+                                        Command="{x:Bind ViewModel.ShowAgentGuideCommand}"
+                                        ToolTipService.ToolTip="Open the guide to give an AI agent that writes Markdown for Marqora" />
+
                         <MenuFlyoutSeparator />
 
                         <!--

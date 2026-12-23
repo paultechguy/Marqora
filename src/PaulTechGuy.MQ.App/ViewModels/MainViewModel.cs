@@ -10164,32 +10164,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Help, Command Line Manual: marqora-cli's manual, opened where it ships.
-    ///
-    /// Not copied like the welcome document, because nothing invites the reader to write on
-    /// it, and the recipes and the tour folder it links to sit beside it only in the install
-    /// folder. Marked read-only before it opens instead: the next install replaces the file, so
-    /// an edit saved there would be lost without a word. The mark is the ordinary one, so
-    /// somebody who wants to scribble on it anyway can take it off.
+    /// Help, Command Line Manual: marqora-cli's manual, with the recipes and the tour folder it
+    /// links to beside it.
     /// </summary>
     [RelayCommand]
-    private async Task ShowCliManualAsync()
-    {
-        string path = _paths.CliManualPath;
+    private Task ShowCliManualAsync() => ShowShippedDocumentAsync(_paths.CliManualPath, "Command line manual");
 
+    /// <summary>
+    /// Help, AI Agent Authoring Guide: what an agent needs to know to write for Marqora. It is
+    /// the file an agent is pointed at, so its tab's Copy Path gives the path to paste.
+    /// </summary>
+    [RelayCommand]
+    private Task ShowAgentGuideAsync() => ShowShippedDocumentAsync(_paths.AgentGuidePath, "AI agent authoring guide");
+
+    /// <summary>
+    /// Opens a document from the install's docs folder, where it ships.
+    ///
+    /// Not copied like the welcome document, because nothing invites the reader to write on
+    /// it, and the files it links to sit beside it only in the install folder. The workspace
+    /// marks anything it opens from that folder read-only, so there is nothing to do about it here.
+    /// </summary>
+    private async Task ShowShippedDocumentAsync(string path, string name)
+    {
         if (!File.Exists(path))
         {
             await _dialogs.ShowMessageAsync(
-                "Command line manual not available",
+                $"{name} not available",
                 $"The copy that ships with Marqora could not be found at {path}.").ConfigureAwait(true);
 
             RestoreDocumentFocusAfterChrome();
             return;
-        }
-
-        if (!_locks.IsLocked(path))
-        {
-            await _locks.SetAsync(path, locked: true).ConfigureAwait(true);
         }
 
         await OpenPathAsync(path).ConfigureAwait(true);

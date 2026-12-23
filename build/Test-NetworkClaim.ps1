@@ -78,6 +78,7 @@ $surfaces = @(
     'src/PaulTechGuy.MQ.App/Views/AboutDialog.cs'
     'docs/CLI.md'
     'docs/CLI-Recipes.md'
+    'docs/AI-Agent-Authoring-Guide.md'
     'src/PaulTechGuy.MQ.Cli/Commands/CommandTree.cs'
     'src/PaulTechGuy.MQ.Cli/Commands/CommandShared.cs'
     'src/PaulTechGuy.MQ.Cli/Commands/GlobalOptions.cs'
