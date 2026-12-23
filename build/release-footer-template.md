@@ -31,9 +31,8 @@ not lose them. `Uninstall.cmd -RemoveUserData` removes those too.
 
 ## About the security warnings
 
-Marqora is not code-signed — a certificate costs several hundred dollars a year, which is hard
-to justify for a free tool. Windows therefore treats it the way it treats anything else it has
-not seen before:
+Marqora is not code-signed yet, so Windows treats it the way it treats anything else it has not
+seen before:
 
 - Explorer may show **Open File - Security Warning** when you run `Install.cmd`. Click **Run**.
 - Running `Marqora.exe` straight out of the folder without installing shows the blue

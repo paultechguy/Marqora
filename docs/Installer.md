@@ -92,7 +92,7 @@ Plus a Start menu shortcut, a desktop shortcut, the markdown file associations, 
 |---|---|---|
 | Install location | `%LOCALAPPDATA%\Programs\Marqora` | `Program Files` needs elevation, and an *unsigned* installer asking for admin is the single scenario SmartScreen fights hardest. The associations are `HKCU` regardless, so a machine-wide install would buy the UAC prompt and none of the benefit. |
 | Packaging | plain zip + scripts | MSIX needs a certificate. WiX/Inno add a build dependency and a second language for a job that is "copy a folder, write six registry keys". |
-| Signing | none; strip the zone marker instead | A certificate is a few hundred dollars a year for a free tool. See **Mark of the web** below. |
+| Signing | none; strip the zone marker instead | There is no certificate yet, and the marker is what sets off the warnings. See **Mark of the web** below. |
 | Shell | Windows PowerShell 5.1 | pwsh 7 is not on a stock Windows install. Needing to install a shell before you can install the app defeats the point. |
 | User data on uninstall | kept unless `-RemoveUserData` | An upgrade is an uninstall followed by an install often enough that silently deleting hand-written snippets is a bad default. |
 | What uninstall removes | read from a manifest | An install run with `-NoDesktopShortcut`, or into a non-default `-InstallDir`, has to uninstall correctly rather than by guesswork. |
@@ -438,7 +438,7 @@ The whole cycle was exercised against a real install on a real machine, not reas
 
 ## Deliberately left out
 
-- **Code signing.** The cost is hard to justify for a free tool. Revisit if SmartScreen
+- **Code signing.** There is no certificate yet. Revisit if SmartScreen
   friction becomes a real complaint; the `Unblock-File` step would then be redundant but
   harmless.
 - **A machine-wide install.** Would need elevation and would still leave associations
