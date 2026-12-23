@@ -134,8 +134,9 @@ public static class FolioJumpList
             font-size: 15px;
             color: var(--mq-text);
             background: var(--mq-bg);
-            /* A little of the page shows through. A browser without color-mix keeps the line above. */
+            /* A little of the page shows through, just softened. Without color-mix, the line above. */
             background: color-mix(in srgb, var(--mq-bg) 85%, transparent);
+            backdrop-filter: blur(1px);
             border: 1px solid var(--mq-border-strong);
             border-radius: 8px;
             box-shadow: var(--mq-shadow);
