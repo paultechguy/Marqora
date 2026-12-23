@@ -1585,9 +1585,18 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             new { id = documentId, line, column, length, focus = focusEditor, atTop = revealAtTop });
     }
 
+    public Task SelectSpanAsync(Guid documentId, int line, int column, int endLine, int endColumn)
+    {
+        FocusWebView();
+
+        return SendAsync(
+            "selectRange",
+            new { id = documentId, line, column, endLine, endColumn, focus = true, atTop = false });
+    }
+
     public Task FocusEditorAsync() => FocusPaneAsync(EditorPane.Source);
 
-    public Task FocusPaneAsync(EditorPane pane)
+    public Task FocusPaneAsync(EditorPane pane, bool keepPreviewSelection = false)
     {
         // The result is worth knowing when focus does not stick: the page below will move
         // its own caret either way, so a refusal here is invisible on screen and looks like
@@ -1598,7 +1607,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             _logger.LogWarning("The WebView refused XAML focus; the keyboard stays on the chrome.");
         }
 
-        return SendAsync("focusPane", new { pane = pane.ToString() });
+        return SendAsync("focusPane", new { pane = pane.ToString(), keepPreviewSelection });
     }
 
     /// <summary>
@@ -2112,7 +2121,8 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
                         diagram,
                         ReadInt(payload, "sourceLine", -1),
                         ReadString(payload, "openableImage") is { Length: > 0 } openable ? openable : null,
-                        ReadInt(payload, "tableLine", -1)));
+                        ReadInt(payload, "tableLine", -1),
+                        ReadPlace(payload)));
                 }
                 break;
 
@@ -2667,6 +2677,30 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
             && value.ValueKind is JsonValueKind.True or JsonValueKind.False
                 ? value.GetBoolean()
                 : fallback;
+
+    /// <summary>A right-click's <c>place</c>, or null when it carries none.</summary>
+    private static PreviewPlace? ReadPlace(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object
+            || !payload.TryGetProperty("place", out JsonElement place)
+            || place.ValueKind != JsonValueKind.Object
+            || !place.TryGetProperty("first", out JsonElement first)
+            || !place.TryGetProperty("last", out JsonElement last))
+        {
+            return null;
+        }
+
+        return new PreviewPlace(ReadBool(place, "selection", false), Spot(first), Spot(last));
+
+        static PreviewSpot Spot(JsonElement spot) => new(
+            ReadInt(spot, "line", 0),
+            ReadInt(spot, "nextLine", -1),
+            ReadInt(spot, "cell", -1),
+            ReadBool(spot, "code", false),
+            ReadString(spot, "before"),
+            ReadString(spot, "quote"),
+            ReadString(spot, "after"));
+    }
 
     /// <summary>A bookmark report's <c>marks</c>: one per entry with an id and a line, the rest skipped.</summary>
     private static List<Bookmark> ReadBookmarks(JsonElement payload)

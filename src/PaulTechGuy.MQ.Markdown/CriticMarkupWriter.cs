@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text;
+using static PaulTechGuy.MQ.Markdown.PassageText;
 
 namespace PaulTechGuy.MQ.Markdown;
 
@@ -27,9 +28,6 @@ namespace PaulTechGuy.MQ.Markdown;
 /// </summary>
 public static class CriticMarkupWriter
 {
-    /// <summary>How far past its first line a block is searched before giving up on it.</summary>
-    private const int MaxBlockLines = 200;
-
     /// <summary>
     /// One comment to write.
     /// </summary>
@@ -49,13 +47,6 @@ public static class CriticMarkupWriter
     /// touched a type copies out exactly as one did before types existed.
     /// </param>
     public readonly record struct Note(int Line, int Start, string Quote, string Text, bool IsDiagram = false, string? Label = null);
-
-    /// <summary>
-    /// Characters that mark text up rather than being part of it: emphasis, strikethrough and
-    /// code, and the <c>^sup^</c>, <c>++inserted++</c> and <c>==marked==</c> the pipeline's
-    /// advanced extensions add.
-    /// </summary>
-    private static bool IsInlineMarkup(char c) => c is '*' or '_' or '~' or '`' or '^' or '+' or '=';
 
     public static string Write(string source, IReadOnlyList<Note> notes)
     {
@@ -310,147 +301,8 @@ public static class CriticMarkupWriter
         return (s, e);
     }
 
-    /// <summary>
-    /// The passage's text reduced to what the preview would have shown, with a map from each
-    /// kept character back to where it came from.
-    /// </summary>
-    private static (string Text, int[] Map) Normalize(string text)
-    {
-        var kept = new StringBuilder(text.Length);
-        var map = new List<int>(text.Length);
-        bool atLineStart = true;
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-
-            if (c is '\r' or '\n' || char.IsWhiteSpace(c))
-            {
-                if (c == '\n')
-                {
-                    atLineStart = true;
-                }
-
-                if (kept.Length > 0 && kept[^1] != ' ')
-                {
-                    kept.Append(' ');
-                    map.Add(i);
-                }
-
-                continue;
-            }
-
-            // A blockquote's marker on a continuation line is not part of the paragraph.
-            if (atLineStart && c == '>')
-            {
-                continue;
-            }
-
-            atLineStart = false;
-
-            if (IsInlineMarkup(c) || c == '[' || (c == '!' && i + 1 < text.Length && text[i + 1] == '['))
-            {
-                continue;
-            }
-
-            if (c == ']')
-            {
-                i = SkipLinkTail(text, i) - 1;
-                continue;
-            }
-
-            if (c == '\\' && i + 1 < text.Length && (char.IsPunctuation(text[i + 1]) || char.IsSymbol(text[i + 1])))
-            {
-                i++;
-                c = text[i];
-            }
-
-            kept.Append(c);
-            map.Add(i);
-        }
-
-        return (kept.ToString(), [.. map]);
-    }
-
-    /// <summary>
-    /// Past a link's closing bracket and whatever target follows it: <c>](url)</c>,
-    /// <c>][ref]</c>, or just the bracket.
-    /// </summary>
-    private static int SkipLinkTail(string text, int bracket)
-    {
-        int i = bracket + 1;
-
-        if (i < text.Length && text[i] is '(' or '[')
-        {
-            char open = text[i];
-            char close = open == '(' ? ')' : ']';
-            int depth = 0;
-
-            for (; i < text.Length; i++)
-            {
-                if (text[i] == open)
-                {
-                    depth++;
-                }
-                else if (text[i] == close && --depth == 0)
-                {
-                    return i + 1;
-                }
-                else if (text[i] == '\n')
-                {
-                    break;
-                }
-            }
-
-            return bracket + 1;
-        }
-
-        return i;
-    }
-
-    private static List<int> AllIndexes(string text, string value)
-    {
-        var found = new List<int>();
-
-        for (int i = text.IndexOf(value, StringComparison.Ordinal);
-            i >= 0;
-            i = text.IndexOf(value, i + 1, StringComparison.Ordinal))
-        {
-            found.Add(i);
-        }
-
-        return found;
-    }
-
     private static int Nearest(List<int> candidates, int wanted) =>
         candidates.Count == 0 ? -1 : candidates.MinBy(c => Math.Abs(c - wanted));
-
-    // ------------------------------------------------------------------ shape
-
-    /// <summary>
-    /// The last line of the block starting at <paramref name="line"/>: through a whole code
-    /// block or front matter if it starts in one, otherwise up to the next blank line.
-    /// </summary>
-    private static int BlockEnd(string[] lines, bool[] protectedLines, int line)
-    {
-        int last = line;
-        bool inProtected = protectedLines[line];
-        int cap = Math.Min(lines.Length - 1, line + MaxBlockLines);
-
-        while (last < cap)
-        {
-            int next = last + 1;
-
-            if (inProtected ? !protectedLines[next] : lines[next].Trim().Length == 0 || protectedLines[next])
-            {
-                break;
-            }
-
-            last = next;
-        }
-
-        return last;
-    }
 
     /// <summary>
     /// A note written inside a line. A line break would end a table row or a heading and start a
@@ -492,33 +344,4 @@ public static class CriticMarkupWriter
     private static string Sanitize(string text) =>
         text.Replace("<<}", "<< }", StringComparison.Ordinal)
             .Replace("==}", "== }", StringComparison.Ordinal);
-
-    private static List<int> LineStarts(string source)
-    {
-        var starts = new List<int> { 0 };
-
-        for (int i = 0; i < source.Length; i++)
-        {
-            if (source[i] == '\n')
-            {
-                starts.Add(i + 1);
-            }
-        }
-
-        return starts;
-    }
-
-    /// <summary>A line's text without its terminator.</summary>
-    private static string LineText(string source, List<int> starts, int line)
-    {
-        int start = starts[line];
-        int end = line + 1 < starts.Count ? starts[line + 1] - 1 : source.Length;
-
-        if (end > start && source[end - 1] == '\r')
-        {
-            end--;
-        }
-
-        return source[start..Math.Max(start, end)];
-    }
 }

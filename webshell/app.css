@@ -2054,6 +2054,15 @@ a.mq-blocked-media {
   z-index: 5;
 }
 
+/*
+  Monaco keeps the browser's own selection off its text and leaves the gutter open to it, so one
+  that reaches out of the preview highlighted the line numbers. They are never part of a selection.
+*/
+.monaco-editor .margin {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .mq-wrap-glyph {
   position: absolute;
   width: 12px;

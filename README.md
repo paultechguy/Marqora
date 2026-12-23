@@ -360,6 +360,10 @@ scroll percentage, so tall diagrams and images do not throw the alignment off. D
 divider to resize. Double-clicking evens the split up again — either on the divider itself or
 on the **Split** button on the menu bar, which is a much larger target than a six-pixel rule.
 
+To go from something you are reading to the same words in the markdown, select it in the preview,
+right-click and choose **Select in Source**. The source pane opens beside the preview if it was
+hidden. With nothing selected the item is **Go to Source**, and goes to the block you clicked.
+
 **Split source**
 
 The source pane can show the document twice, one half above the other, each scrolling on its

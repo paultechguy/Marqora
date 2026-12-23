@@ -2565,13 +2565,25 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------- drag and drop
 
+    /// <summary>
+    /// What Chromium puts on every drag that starts in a web page, its own name for it.
+    /// </summary>
+    private const string WebPageDragFormat = "chromium/x-renderer-taint";
+
+    /// <summary>
+    /// Whether a drag is files to open. A picture dragged out of the preview carries a file too,
+    /// so that it can be dropped in Explorer or Word, but it is on its way out of Marqora.
+    /// </summary>
+    private static bool HoldsFilesToOpen(DataPackageView data) =>
+        data.Contains(StandardDataFormats.StorageItems) && !data.Contains(WebPageDragFormat);
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
         // Anything but files is left alone rather than refused. The event bubbles up here from the
         // web view, and setting None would overrule the source pane accepting a text drag, such
         // as an image's link from the folder panel (WP-8). Nothing else accepts one, so the
         // default of None still holds everywhere else.
-        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (!HoldsFilesToOpen(e.DataView))
         {
             return;
         }
@@ -2595,7 +2607,7 @@ public sealed partial class MainWindow : Window
     {
         ViewModel.IsDragOver = false;
 
-        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (!HoldsFilesToOpen(e.DataView))
         {
             return;
         }

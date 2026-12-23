@@ -643,6 +643,9 @@
           openableImage: openable ? (openable.currentSrc || openable.src) : '',
           tableLine: table ? Number(table.getAttribute('data-src-line')) : -1,
 
+          // What Select in Source goes to: the selection, or the block under the pointer.
+          place: pane === 'Preview' ? previewPlace(e.target, e.clientY) : null,
+
           // Empty when the pointer was not over a misspelling, which is how the host decides
           // whether to offer suggestions at all. Zero-based, like every other position the
           // host is given.
@@ -666,6 +669,164 @@
         });
       });
     }
+  }
+
+  /*
+    Where in the source the preview's selection came from, or failing one the block under the
+    pointer. The host does the searching; this says which blocks, and what text was in them.
+
+    Read as the menu opens, like everything else the menu is about: by the time an item is
+    clicked the selection may be gone.
+  */
+  function previewPlace(target, clientY) {
+    var selected = paneHasSelection('Preview') ? selectedSpots() : null;
+    if (selected) { return { selection: true, first: selected.first, last: selected.last }; }
+
+    var at = sourceBlockOf(target) || blockAbove(clientY);
+    if (!at) { return null; }
+
+    var spot = spotIn(at, null, 0, null, 0);
+    return { selection: false, first: spot, last: spot };
+  }
+
+  /*
+    The block a node came from, or null. Raw HTML has no line of its own; the empty marker the
+    renderer puts in front of it does, so the last marker before the node answers for it.
+  */
+  function sourceBlockOf(node) {
+    var block = commentBlockOf(node);
+    var markers = (block || els.preview).querySelectorAll('.mq-src-marker');
+    var chosen = null;
+
+    for (var i = 0; i < markers.length; i++) {
+      if (!(markers[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) { break; }
+      chosen = markers[i];
+    }
+
+    return chosen && node !== els.preview && els.preview.contains(node) ? chosen : block;
+  }
+
+  /// The last block starting at or above a height: a click in the space between two, or below all.
+  function blockAbove(clientY) {
+    var nodes = els.preview.querySelectorAll('[data-src-line]');
+    var chosen = null;
+
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getBoundingClientRect().top <= clientY) { chosen = nodes[i]; }
+    }
+
+    return chosen || nodes[0] || null;
+  }
+
+  /*
+    Both ends of the selection, or null when it holds no text - a picture alone.
+
+    Worked out from the text nodes it covers rather than from its own two ends, which can sit
+    outside every block (Select All) or at the start of the block after the last one selected (a
+    triple-click).
+  */
+  function selectedSpots() {
+    var range = window.getSelection().getRangeAt(0);
+    var root = range.commonAncestorContainer;
+    if (root.nodeType !== 1) { root = root.parentNode; }
+
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var first = null;
+    var last = null;
+
+    // Where the selection leaves the first block. Not simply that block's end: a list item holds
+    // its nested items too, and their words are on lines of their own.
+    var leaves = null;
+    var inFirst = true;
+
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!range.intersectsNode(node)) { continue; }
+
+      var from = node === range.startContainer ? range.startOffset : 0;
+      var to = node === range.endContainer ? range.endOffset : node.nodeValue.length;
+
+      if (!/\S/.test(node.nodeValue.slice(from, to))) { continue; }
+      if (node.parentElement.closest(COMMENT_SKIP + ', button, svg')) { continue; }
+
+      if (!first) { first = { node: node, offset: from }; }
+      last = { node: node, offset: to };
+
+      inFirst = inFirst && commentBlockOf(node) === commentBlockOf(first.node);
+      if (inFirst) { leaves = last; }
+    }
+
+    if (!first) { return null; }
+
+    var firstBlock = sourceBlockOf(first.node);
+    var lastBlock = sourceBlockOf(last.node);
+    if (!firstBlock || !lastBlock) { return null; }
+
+    if (firstBlock === lastBlock) {
+      var only = spotIn(firstBlock, first.node, first.offset, last.node, last.offset);
+      return { first: only, last: only };
+    }
+
+    return {
+      first: spotIn(firstBlock, first.node, first.offset, leaves.node, leaves.offset),
+      last: spotIn(lastBlock, null, 0, last.node, last.offset)
+    };
+  }
+
+  /// One block's part of a selection. A null node at either end means that end of the block.
+  function spotIn(block, startNode, startOffset, endNode, endOffset) {
+    var line = Number(block.getAttribute('data-src-line'));
+    var cell = block.closest('td, th');
+    var spot = {
+      line: line,
+      nextLine: nextBlockLine(line),
+      cell: cell ? cell.cellIndex : -1,
+      code: block.tagName === 'CODE',
+      before: '',
+      quote: '',
+      after: ''
+    };
+
+    if (!startNode && !endNode) { return spot; }
+
+    var part = document.createRange();
+    part.selectNodeContents(block);
+    if (startNode) { part.setStart(startNode, startOffset); }
+    if (endNode) { part.setEnd(endNode, endOffset); }
+
+    // An equation's text is its drawing's, not its source's, so there is nothing to look for.
+    var drawn = block.closest('.katex, .math') ? [block] : block.querySelectorAll('.katex');
+    for (var i = 0; i < drawn.length; i++) {
+      if (part.intersectsNode(drawn[i])) { return spot; }
+    }
+
+    var text = commentBlockText(block);
+    var start = startNode ? commentOffset(block, startNode, startOffset) : 0;
+    var end = endNode ? commentOffset(block, endNode, endOffset) : text.length;
+
+    spot.before = text.slice(0, start);
+    spot.quote = text.slice(start, end);
+
+    // The rest of the block's own words, stopping at a list nested inside it: the host counts
+    // repeats, and those words are on other lines.
+    var nodes = commentTextNodes(block);
+    var own = 0;
+    for (var j = 0; j < nodes.length && commentBlockOf(nodes[j]) === block; j++) { own += nodes[j].nodeValue.length; }
+
+    spot.after = text.slice(end, Math.max(end, own));
+    return spot;
+  }
+
+  /// The nearest source line below one that starts a block, or -1: where that one's lines stop.
+  function nextBlockLine(line) {
+    var nodes = els.preview.querySelectorAll('[data-src-line]');
+    var next = -1;
+
+    for (var i = 0; i < nodes.length; i++) {
+      var other = Number(nodes[i].getAttribute('data-src-line'));
+      if (other > line && (next < 0 || other < next)) { next = other; }
+    }
+
+    return next;
   }
 
   /*
@@ -7113,6 +7274,33 @@
       runFindCommand(command, findSeedFor(command));
     });
 
+    /*
+      Ctrl+A, for the pane the keyboard is in and no more of the page than that.
+
+      The browser's own Select All takes the whole page, the source pane included even while
+      Preview view hides it. Nothing then lets go of it: Monaco keeps its own selection and never
+      touches the page's, so the source showed as selected after a switch to Split view, and so
+      did every tab opened next.
+
+      Bubble phase, so an editor that has the keyboard has already answered. A text box - the find
+      widget's - keeps the key for its own text.
+    */
+    window.addEventListener('keydown', function (e) {
+      if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.code !== 'KeyA') { return; }
+      if (e.target.closest && e.target.closest('input, textarea')) { return; }
+
+      e.preventDefault();
+      if (!state.activeTabId || anyEditorHasFocus()) { return; }
+
+      // With both showing and the keyboard in neither, the pane that last had it.
+      var inSource = state.viewMode === 'Source'
+        || (state.viewMode !== 'Preview'
+          && (els.sourcePane.contains(e.target)
+            || (!els.previewPane.contains(e.target) && state.focusedPane !== 'Preview')));
+
+      if (inSource) { runEditorCommand('selectAll'); } else { selectAllInPreview(); }
+    });
+
     // The pointer in the preview, which the editors' own focus event cannot report.
     els.previewPane.addEventListener('pointerdown', function () {
       state.focusedPane = 'Preview';
@@ -8531,6 +8719,29 @@
   // stepping a search is meant to repeat the term already in the box.
   function findSeedFor(command) {
     return (command === 'find' || command === 'replace') ? previewSelectionTerm() : '';
+  }
+
+  function hasPreviewSelection() {
+    var dom = window.getSelection();
+
+    return !!dom && !dom.isCollapsed && dom.rangeCount > 0
+      && els.preview.contains(dom.getRangeAt(0).commonAncestorContainer);
+  }
+
+  /// Everything in the preview and nothing outside it. The preview's right-click menu, and Ctrl+A.
+  function selectAllInPreview() {
+    var range = document.createRange();
+    range.selectNodeContents(els.preview);
+
+    var dom = window.getSelection();
+    if (!dom) { return; }
+
+    dom.removeAllRanges();
+    dom.addRange(range);
+
+    // Otherwise the next keystroke goes wherever focus happened to be, and the
+    // selection the user just asked for is dropped without being used.
+    els.preview.focus({ preventScroll: true });
   }
 
   function runEditorCommand(command) {
@@ -10947,20 +11158,7 @@
       });
     },
 
-    selectAllInPreview: function () {
-      var range = document.createRange();
-      range.selectNodeContents(els.preview);
-
-      var dom = window.getSelection();
-      if (!dom) { return; }
-
-      dom.removeAllRanges();
-      dom.addRange(range);
-
-      // Otherwise the next keystroke goes wherever focus happened to be, and the
-      // selection the user just asked for is dropped without being used.
-      els.preview.focus({ preventScroll: true });
-    },
+    selectAllInPreview: selectAllInPreview,
 
     insertText: function (p) {
       if (!isInFront(p.id)) { return; }
@@ -11140,8 +11338,8 @@
       var range = {
         startLineNumber: p.line + 1,
         startColumn: p.column + 1,
-        endLineNumber: p.line + 1,
-        endColumn: p.column + p.length + 1
+        endLineNumber: (p.endLine === undefined ? p.line : p.endLine) + 1,
+        endColumn: (p.endColumn === undefined ? p.column + p.length : p.endColumn) + 1
       };
 
       editor.setSelection(range);
@@ -11188,6 +11386,13 @@
 
       if (state.viewMode === 'Source') { wantPreview = false; }
       else if (state.viewMode === 'Preview') { wantPreview = true; }
+      else if (!wantPreview && p.keepPreviewSelection && hasPreviewSelection()) {
+        // The page has one selection, and the editor would take it along with the keyboard.
+        // The host asked for the source, so it is told which pane has the keyboard instead.
+        wantPreview = true;
+        state.focusedPane = 'Preview';
+        post('paneFocused', { pane: 'Preview' });
+      }
 
       // preventScroll: this is handing back a keyboard, not a request to go anywhere, and
       // the pane is already where the user left it.

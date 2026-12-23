@@ -187,6 +187,12 @@ public sealed partial class MainWindow
     /// <summary>The right-clicked picture's address as loaded, when it can open in a window; see PaneContextMenuEventArgs.OpenableImage.</summary>
     private string? _clickedOpenableImage;
 
+    /// <summary>What Select in Source goes to, captured at the click.</summary>
+    private PreviewPlace? _clickedPlace;
+
+    /// <summary>"Select in Source" with a selection, "Go to Source" without one.</summary>
+    private MenuFlyoutItem? _selectInSourceItem;
+
     /// <summary>The diagram that was right-clicked, captured for the Diagram submenu.</summary>
     private DiagramHit? _clickedDiagram;
 
@@ -206,6 +212,7 @@ public sealed partial class MainWindow
         _clickedSpelling = e.Spelling;
         _clickedLink = e.LinkFinding;
         _clickedDiagram = e.Diagram;
+        _clickedPlace = e.Place;
 
         MenuFlyout menu = e.Pane == EditorPane.Source
             ? BuildSourceMenu()
@@ -293,6 +300,15 @@ public sealed partial class MainWindow
             FitCopyTableItems(e);
 
             if (_previewCopyItem is not null) { _previewCopyItem.IsEnabled = e.HasSelection; }
+
+            // Hidden during a review, which keeps the locked source out of the reader's way.
+            Show(_selectInSourceItem, !ViewModel.IsActiveDocumentUnderReview);
+
+            if (_selectInSourceItem is not null)
+            {
+                _selectInSourceItem.Text = e.Place is { IsSelection: true } ? "Select in Source" : "Go to Source";
+                _selectInSourceItem.IsEnabled = e.Place is not null;
+            }
         }
 
         // Anchored on the panel rather than the WebView inside it. They occupy the same
@@ -909,7 +925,13 @@ public sealed partial class MainWindow
         var selectAll = new MenuFlyoutItem { Text = "Select All", KeyboardAcceleratorTextOverride = "Ctrl+A" };
         selectAll.Click += (_, _) => ViewModel.SelectAllInPreviewCommand.Execute(null);
 
+        // Moves the source pane's selection and changes no text, so it is not registered with
+        // Writes and stays lit on a read-only document.
+        _selectInSourceItem = new MenuFlyoutItem { Text = "Go to Source" };
+        _selectInSourceItem.Click += (_, _) => ViewModel.SelectInSource(_clickedPlace);
+
         menu.Items.Add(_previewCopyItem);
+        menu.Items.Add(_selectInSourceItem);
         menu.Items.Add(NeedsContent(selectAll));
 
         _targetSeparator = new MenuFlyoutSeparator();

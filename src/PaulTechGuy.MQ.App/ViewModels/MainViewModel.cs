@@ -4308,7 +4308,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void RestoreDocumentFocusAfterChrome() => _ui.PostAfterRender(RestoreDocumentFocus);
 
-    private async Task RestoreFocusAfterAsync(Task previous)
+    /// <param name="keepPreviewSelection">
+    /// Leaves the keyboard in the preview when something is selected there. See
+    /// <see cref="IPreviewHost.FocusPaneAsync"/>.
+    /// </param>
+    private async Task RestoreFocusAfterAsync(Task previous, bool keepPreviewSelection = false)
     {
         await previous.ConfigureAwait(true);
 
@@ -4340,7 +4344,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            await _host.FocusPaneAsync(ActivePane).ConfigureAwait(true);
+            await _host.FocusPaneAsync(ActivePane, keepPreviewSelection).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -4570,7 +4574,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await ApplyViewModeAsync(mode, persist: true, takeFocus: true).ConfigureAwait(true);
+        await ApplyViewModeAsync(mode, persist: true, takeFocus: true, keepPreviewSelection: true)
+            .ConfigureAwait(true);
     }
 
     /// <summary>
@@ -4588,7 +4593,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// behalf: Find All drops into split view to show a match, and stepping the results list
     /// has to leave the keyboard in that list or the arrow keys stop walking it.
     /// </param>
-    private async Task ApplyViewModeAsync(ViewMode mode, bool persist, bool takeFocus)
+    /// <param name="keepPreviewSelection">
+    /// Whether text selected in the preview keeps the keyboard with it in split view. True for
+    /// the user's own change of view; false when the switch is made so that something can happen
+    /// in the source.
+    /// </param>
+    private async Task ApplyViewModeAsync(
+        ViewMode mode, bool persist, bool takeFocus, bool keepPreviewSelection = false)
     {
         ViewMode = mode;
 
@@ -4616,10 +4627,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Which pane depends only on the mode being switched to, never on where the keyboard
-        // was. Source and split both mean the editor: split is the editing view, and a
+        // Which pane depends on the mode being switched to, not on where the keyboard was. Source and split both mean the editor: split is the editing view, and a
         // focused preview shows no caret, so landing there in split view is indistinguishable
         // from focus having gone nowhere. Preview has no editor to land in.
+        //
+        // The one exception is keepPreviewSelection. The page has a single selection, and the
+        // editor taking the keyboard takes that too, so text selected in the preview would be
+        // let go of by the switch. Only the shell knows whether there is any, so it decides, and
+        // reports the pane back through SetActivePane when it was the preview.
         //
         // ActivePane is set as well as focused, so everything that asks it later - the next
         // file opened from a menu, the zoom label, a scroll-to-edge - agrees with where the
@@ -4628,8 +4643,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         // Switching modes hides a pane, and a pane that goes display:none takes the DOM
         // focus that was in it down with it - so this is a restore in the full sense even
-        // when the mode did not change at all.
-        RestoreDocumentFocusAfterChrome();
+        // when the mode did not change at all. Deferred as RestoreDocumentFocusAfterChrome is.
+        _ui.PostAfterRender(() => _ui.Post(() =>
+            _workspaceChain = RestoreFocusAfterAsync(_workspaceChain, keepPreviewSelection)));
     }
 
     /// <summary>
@@ -11527,7 +11543,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 // An Edit command was invoked while only the preview was showing.
                 case "showSource":
-                    await SetViewModeCommand.ExecuteAsync("SideBySide").ConfigureAwait(true);
+                    await ApplyViewModeAsync(ViewMode.SideBySide, persist: true, takeFocus: true)
+                        .ConfigureAwait(true);
                     break;
 
                 // The same, for a Find command: Ctrl+F and its family are dead keys in

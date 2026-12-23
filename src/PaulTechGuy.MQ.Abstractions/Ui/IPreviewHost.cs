@@ -74,8 +74,15 @@ public sealed class PaneContextMenuEventArgs(
     DiagramHit? diagram,
     int sourceLine = -1,
     string? openableImage = null,
-    int tableLine = -1) : EventArgs
+    int tableLine = -1,
+    PreviewPlace? place = null) : EventArgs
 {
+    /// <summary>
+    /// Where in the document the preview was right-clicked, or what is selected there; null in the
+    /// source pane, and where the preview has nothing that came from a source line.
+    /// </summary>
+    public PreviewPlace? Place { get; } = place;
+
     /// <summary>
     /// The zero-based source line of the header of the table right-clicked in the preview, as the
     /// preview drew it; -1 when the click was not on a table.
@@ -120,6 +127,24 @@ public sealed class PaneContextMenuEventArgs(
     /// </summary>
     public int SourceLine { get; } = sourceLine;
 }
+
+/// <summary>
+/// A place in the preview, for Select in Source: the two ends of its selection, the same one twice
+/// when it stays in one block, or the block under the pointer when nothing is selected.
+/// </summary>
+public sealed record PreviewPlace(bool IsSelection, PreviewSpot First, PreviewSpot Last);
+
+/// <summary>
+/// One end of a <see cref="PreviewPlace"/>: the block, and the part of its text that was selected.
+/// </summary>
+/// <param name="Line">Zero-based source line the block starts on.</param>
+/// <param name="NextLine">The line the next block starts on, or -1 when there is none.</param>
+/// <param name="Cell">Which cell of a table row, counting from zero, or -1 outside a table.</param>
+/// <param name="IsCode">Whether the block is a code block.</param>
+/// <param name="Before">The block's text in front of the selected part, as the preview shows it.</param>
+/// <param name="Quote">The selected part; empty when it has no text to match, such as an equation.</param>
+/// <param name="After">The rest of the block's text.</param>
+public sealed record PreviewSpot(int Line, int NextLine, int Cell, bool IsCode, string Before, string Quote, string After);
 
 /// <summary>
 /// Where to put Insert Reference's heading picker when it was asked for from the keyboard or
@@ -927,6 +952,13 @@ public interface IPreviewHost
         bool focusEditor,
         bool revealAtTop = false);
 
+    /// <summary>
+    /// Selects a range that may run over several lines, brings it into view and gives the source
+    /// pane the keyboard. Zero-based, end exclusive, and guarded by <paramref name="documentId"/>
+    /// as <see cref="SelectRangeAsync"/> is.
+    /// </summary>
+    Task SelectSpanAsync(Guid documentId, int line, int column, int endLine, int endColumn);
+
     /// <summary>Puts the keyboard in the source pane. <see cref="FocusPaneAsync"/> for Source.</summary>
     Task FocusEditorAsync();
 
@@ -938,7 +970,12 @@ public interface IPreviewHost
     /// necessarily the editor. The shell decides what to do when that pane is not on screen:
     /// it knows the view mode, and a hidden pane cannot hold the keyboard.
     /// </summary>
-    Task FocusPaneAsync(EditorPane pane);
+    /// <param name="pane">The pane to put the keyboard in.</param>
+    /// <param name="keepPreviewSelection">
+    /// Puts it in the preview instead when text is selected there and both panes are showing. The
+    /// page has one selection, and the editor would take it along with the keyboard.
+    /// </param>
+    Task FocusPaneAsync(EditorPane pane, bool keepPreviewSelection = false);
 
     // -------------------------------------------------------------------- edit
 

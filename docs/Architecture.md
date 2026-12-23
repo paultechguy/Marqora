@@ -1010,6 +1010,16 @@ point. What was under the pointer travels with the message rather than being fet
 afterwards, which would race with the next keystroke. Suppressing the browser menu does not
 suppress the DOM event, so the page still sees the click.
 
+The preview's **Select in Source** is the largest thing that travels this way. The preview knows
+only the line a block starts on, so the message carries each end of the selection as a block, the
+selected text, and the text either side of it; `PassageLocator` (Markdown) finds those words
+in that block's source with the markup dropped from both sides. Repeats are told apart by counting,
+never by nearness, and only while both sides have the same number of them; a table cell is searched
+alone. What it cannot find - an equation, an emoji shortcode, raw HTML - becomes the whole block, because a wrong selection is worse than a wide one.
+It shares its text reduction with `CriticMarkupWriter`, which differs in taking the markers in: that
+one wraps the words, and this one leaves bold text bold when it is typed over. It moves a selection
+and writes nothing, and it is hidden during a review.
+
 The third is the tab strip's, and it is the odd one out: it is raised by an ordinary XAML
 `ContextRequested` — which also covers the Menu key and a press-and-hold — rather than
 arriving over the bridge, and it is fitted to the tab that was clicked rather than to what
@@ -1113,7 +1123,9 @@ link there as one undoable edit. Browser zoom is off in the preview, so a DIP is
 
 The window's own `DragOver` handler leaves anything that is not files alone rather than setting
 `None`: the event bubbles up from the WebView, and refusing there would overrule a pane that
-had accepted.
+had accepted. A picture dragged out of the preview counts as not files, though it carries one for
+Explorer or Word to take: Chromium marks every drag that starts in a page, and the window looks for
+that mark (`HoldsFilesToOpen`), or it would offer to open the document's own picture.
 
 ---
 
