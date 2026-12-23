@@ -250,12 +250,18 @@
                             is where it is. The same glyph the recent list pins with, two points
                             smaller, so the two readings of "pinned" look like one idea.
 
+                            The padlock is the other, on a document marked read-only, where
+                            nothing else in view says why typing does nothing. It is the glyph the
+                            folder panel puts on the same document's row, and like that one it
+                            gives way to the other markers.
+
                             Collapsed rather than hidden when there is nothing to say, so it
-                            takes no width at all - the fit pass books its room only for a tab
-                            that is actually showing one. Width and Margin are set here rather
-                            than left to the glyph's own metrics, so what the strip books is a
-                            constant it can be told rather than a measurement that could differ
-                            between the ruler and the render. See PinGlyphRoom in the code-behind.
+                            takes no width at all. The pin fits in the room of the close button a
+                            pinned tab does not draw, and the padlock in the room every tab keeps
+                            for a marker, so neither changes a tab's width. Width and Margin are set here rather than left to the glyph's
+                            own metrics, so what the strip books is a constant it can be told
+                            rather than a measurement that could differ between the ruler and the
+                            render. See ClosableTabChrome and LockGlyphRoom in the code-behind.
 
                             Visibility binds straight to the bool. VisibleWhen, which the rest of
                             this file uses, is an instance member of the window, and a function
@@ -271,6 +277,13 @@
                                           Margin="0,0,4,0"
                                           VerticalAlignment="Center"
                                           Visibility="{x:Bind IsPinned, Mode=OneWay}" />
+                                <FontIcon x:Name="TabLock"
+                                          Glyph="&#xE72E;"
+                                          FontSize="12"
+                                          Width="12"
+                                          Margin="0,0,4,0"
+                                          VerticalAlignment="Center"
+                                          Visibility="{x:Bind ShowsPadlock, Mode=OneWay}" />
                                 <TextBlock x:Name="TabTitle"
                                            Tag="{x:Bind DisplayTitle, Mode=OneWay}"
                                            TextWrapping="NoWrap"

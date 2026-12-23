@@ -159,6 +159,7 @@ in the WinUI package's `generic.xaml`, confirmed against the running strip.
 | `TabViewItemMaxWidth` | 220 | `App.xaml` | the width cap; read back by `TabMaximumWidth` |
 | `ClosableTabChrome` | 50 | `MainWindow.xaml.cs` | header padding 8+4, close margin 4, close button 32, border 1+1 |
 | *(pin glyph room)* | 16 | tab template | the pin `FontIcon`'s `Width` 12 + right `Margin` 4 — spent out of `ClosableTabChrome`, **nothing books it separately** |
+| `LockGlyphRoom` | 16 | `MainWindow.xaml.cs` | the padlock `FontIcon`'s `Width` 12 + right `Margin` 4 — a floor under the marker room every tab books, **never added to one tab** |
 | `TabWidthSafety` | 3 | `MainWindow.xaml.cs` | ruler-vs-render disagreement, in the fit only |
 | `TabSpacing` | 6 | `MainWindow.xaml.cs` | must equal the tab template's `Margin` |
 | `AddButtonWidth` | 44 | `MainWindow.xaml.cs` | add button 32 + 3 container padding + 9 ItemsPresenter |
@@ -180,6 +181,14 @@ unpinning move nothing on the strip except the tab's own trip to the front.
 **The glyph must stay under 32 pixels of total room.** Past that it no longer fits inside the
 close button's allowance, a pinned tab would have to book more than an ordinary one, and the
 strip would move on every pin — which is the thing this whole file exists to prevent.
+
+The read-only padlock is spent the same way, out of a different allowance. A read-only tab keeps
+its close button, so there is nothing spare in the 50. But every tab also books room for the widest
+state marker (`●`, `✎`, `⟳`, `!`) whether or not one is showing, and the padlock appears only when
+none is, so it stands in that room. `LockGlyphRoom` is the least that room may be, for every tab
+alike. Turning Read-Only on or off therefore moves nothing and re-cuts no name. The cost is that a
+read-only document with unsaved edits shows the dot and not the padlock, as its row in the folder
+panel does; the tooltip says both.
 
 ## Constraints that must survive any future change
 
@@ -212,12 +221,14 @@ strip would move on every pin — which is the thing this whole file exists to p
   line above, and together they are what makes pinning and unpinning move nothing but the tab
   itself. Giving a pinned tab its own smaller chrome is the obvious change and costs exactly
   this: every tab to its right shifts by the difference, on both gestures.
-- **The header is a panel, not a bare `TextBlock`.** The pin is a `FontIcon` because the glyph
-  is in Segoe Fluent Icons' private-use range and renders as a box in the title's own font. The
+- **The padlock never shows beside a state marker, and no booking asks whether a tab is
+  read-only.** Two glyphs in room for one would clip the close button on the active tab.
+- **The header is a panel, not a bare `TextBlock`.** The pin and the padlock are `FontIcon`s
+  because the glyphs are in Segoe Fluent Icons' private-use range and render as boxes in the title's own font. The
   fit pass finds the title by type; `x:Name` inside a `DataTemplate` is not reachable from the
   code-behind.
 - `TabSpacing` (code) and the tab template's `Margin` (XAML) must stay equal, and so must
-  `PinGlyphRoom` and the pin icon's `Width` + right `Margin`.
+  `LockGlyphRoom` and the padlock icon's `Width` + right `Margin`.
 
 ## Approaches already tried that do not work
 
@@ -233,6 +244,8 @@ strip would move on every pin — which is the thing this whole file exists to p
   narrower, but pinning or unpinning then shifts every tab to its right, which is the strip
   moving under a gesture that was only supposed to move one tab. Spending the glyph out of the
   close button's allowance costs about 16 pixels of trailing space and moves nothing.
+- **Booking the padlock's 16 on read-only tabs only** — the same mistake a third time. It clips
+  nothing, but turning Read-Only on or off then shifts every tab to the right.
 - **Reading the measuring weight off the live selected tab** — a race. WinUI applies the
   selected visual state some time after the selection changes, so a pass landing in between
   reads the old weight off the new tab and fits the whole strip to it; the next pass fits the
@@ -285,3 +298,12 @@ With a document pinned as well:
     block. Each crosses and changes state; a tab dropped exactly on the boundary keeps the
     state it had.
 19. Restart with pins set. They come back, in the same order, at the left.
+
+With a document marked read-only as well:
+
+20. Turn Read-Only on and off from the tab's menu, on a short name and on one long enough to be
+    cut. The padlock comes and goes, the close button is never clipped, **no tab moves, and no
+    name is cut differently**.
+21. Pin it. Both glyphs show, pin first, and the name is cut as it was.
+22. Change the file in another program, or delete it. That marker takes the padlock's place and no
+    tab moves.

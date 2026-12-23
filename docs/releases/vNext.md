@@ -40,6 +40,11 @@ the README and the website link to it.
 are. Each recent file on it now has a folder button that opens File Explorer, in place of the
 clickable path.
 
+## A padlock on read-only tabs
+
+A document marked read-only now shows a padlock on its tab, the same one the folder panel shows, so
+you can tell before you try to type.
+
 ## Jump to any document in a Folio
 
 A Folio with two or more documents now has a small, see-through button at the lower right of the

@@ -85,7 +85,7 @@ is remembered per file, so the document you keep to hand is still there next wee
 
 **Read-Only, when a document is for reading.** A specification, a style guide, somebody else's
 README — right-click the tab and tick **Read-Only**, or use `File > Read-Only`, and Marqora will
-not write that file until you take the tick off. Typing does nothing and says so at the caret,
+not write that file until you take the tick off. Its tab shows a padlock. Typing does nothing and says so at the caret,
 and Save, Save All and `Ctrl+Shift+H` leave the document out rather than reaching it and
 stopping. It is Marqora's own mark, remembered per file — not the read-only tick in the file's
 Windows properties, which it never touches.

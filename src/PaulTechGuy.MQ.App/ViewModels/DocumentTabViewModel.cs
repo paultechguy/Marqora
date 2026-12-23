@@ -78,6 +78,17 @@ public sealed partial class DocumentTabViewModel : ObservableObject
     };
 
     /// <summary>
+    /// Whether the tab shows the read-only padlock: the document is marked, and there is no
+    /// <see cref="Marker"/>.
+    ///
+    /// Last in the order, as on a folder panel row, and never beside a marker: it is drawn in the
+    /// room the strip keeps for one, which is what lets the mark come and go without the tab
+    /// changing width. Not one of <see cref="Markers"/>, because the glyph is in the icon font's
+    /// private range and would be a box in the font the title is drawn in.
+    /// </summary>
+    public bool ShowsPadlock => _document.IsLocked && Marker.Length == 0;
+
+    /// <summary>
     /// File name behind a one-glyph marker: what is going on with this tab, in the only space
     /// a tab has to say it in.
     ///
@@ -129,7 +140,7 @@ public sealed partial class DocumentTabViewModel : ObservableObject
                 text += "\n" + git;
             }
 
-            // The tab strip carries no glyph for this, so the tooltip is where it is said. It
+            // The padlock on the tab, in words, and said even when a marker has taken its place. It
             // composes with everything above rather than replacing any of it: a read-only
             // document can also hold unsaved edits and have been reloaded this morning, and all
             // three are worth knowing at once. The second line is for the case that reads as a
@@ -235,6 +246,7 @@ public sealed partial class DocumentTabViewModel : ObservableObject
         OnPropertyChanged(nameof(HasExternalChange));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsLocked));
+        OnPropertyChanged(nameof(ShowsPadlock));
 
         // IsClosable before IsPinned, and both before the strip next lays out. The fit pass
         // books a pinned tab's chrome from IsPinned and the template draws its close button from

@@ -1309,6 +1309,18 @@ public sealed partial class MainWindow : Window
     */
 
     /// <summary>
+    /// Room the padlock on a read-only document takes: Width 12 plus a right Margin of 4, both set
+    /// in the tab template.
+    ///
+    /// Never added to a tab's booking. The padlock stands where a state marker would, and only when
+    /// there is none, so it is spent out of the marker's room, which every tab is charged for
+    /// already. This is only the floor under that room, the same for every tab, so marking a
+    /// document read-only moves nothing. Charging marked tabs alone would shift every tab after
+    /// them; see docs/BROKEN_TAB_BAR.md.
+    /// </summary>
+    private const double LockGlyphRoom = 16;
+
+    /// <summary>
     /// Slack between the cap and the widest a fitted title may be. Covers the pixel or two
     /// the fitter's off-tree ruler and the rendered TextBlock disagree by in a proportional
     /// font. No longer needed in the booking itself - a pinned tab is exactly as wide as it
@@ -1476,7 +1488,7 @@ public sealed partial class MainWindow : Window
             // without this pass ever needing to agree about when.
             if (marker < 0)
             {
-                marker = TabTitleFitter.Reserve(title, DocumentTabViewModel.Markers);
+                marker = Math.Max(TabTitleFitter.Reserve(title, DocumentTabViewModel.Markers), LockGlyphRoom);
             }
 
             // Taken apart again rather than fitted whole. Fitting the marker along with the
