@@ -70,7 +70,7 @@ your editor.
 written to make this easy — see the Tests section of the README. A project dropped under
 `tests\` is picked up automatically.
 
-**Marqora does nothing on its own.** No telemetry, no update checks, no account, and nothing
+**Marqora contacts nothing on its own.** No telemetry, no update checks, no account, and nothing
 fetched that the person using it did not ask for. This is the point of the application rather
 than an implementation detail, and a change that quietly adds a call will not be merged.
 

@@ -75,6 +75,7 @@ public sealed class PreferencesTransferTests : IDisposable
         FolderRevealActive = false,
         FolderShowAllFiles = true,
         FolderSortByModified = true,
+        ShowGitStatus = false,
         SlideAwayOnClickOutside = false,
         SlideAwayOnEscape = false,
         SlideAwayOnOpenFile = false,

@@ -1240,7 +1240,13 @@ public sealed class DocumentWorkspace : IWorkspaceService, IDisposable
 
         var stamp = new FileStamp(File.GetLastWriteTimeUtc(path), stream.Length);
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        // Not Encoding.UTF8: that is what the reader reports for a file with no byte order mark,
+        // and writing with it puts one there, so every save changed the file's first bytes. A
+        // file that does have a mark is still detected, and keeps it.
+        using var reader = new StreamReader(
+            stream,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            detectEncodingFromByteOrderMarks: true);
         string text = reader.ReadToEnd();
 
         return (text, reader.CurrentEncoding, stamp);

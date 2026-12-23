@@ -4,6 +4,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Folders;
 
 namespace PaulTechGuy.MQ.App.ViewModels;
 
@@ -123,6 +124,11 @@ public sealed partial class DocumentTabViewModel : ObservableObject
                     + reloaded.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
             }
 
+            if (GitWording.Describe(GitState) is { } git)
+            {
+                text += "\n" + git;
+            }
+
             // The tab strip carries no glyph for this, so the tooltip is where it is said. It
             // composes with everything above rather than replacing any of it: a read-only
             // document can also hold unsaved edits and have been reloaded this morning, and all
@@ -153,6 +159,14 @@ public sealed partial class DocumentTabViewModel : ObservableObject
             return text;
         }
     }
+
+    /// <summary>
+    /// How the file differs from the last commit, as far as is already known. Said on hover only:
+    /// the strip has one marker to a tab, and unsaved work matters more.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    public partial GitFileState GitState { get; set; }
 
     /// <summary>Whether this tab is waiting on a decision about its file.</summary>
     public bool HasExternalChange => _document.HasExternalChange;

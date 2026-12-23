@@ -218,6 +218,7 @@ internal sealed class PreferencesWindow : PaletteWindow
     private readonly CheckBox _slideAwayOnClick;
     private readonly CheckBox _slideAwayOnEscape;
     private readonly CheckBox _slideAwayOnOpenFile;
+    private readonly CheckBox _showGitStatus;
     private readonly CheckBox _slideAwayOnPickHeading;
 
     private readonly ComboBox _outlineDepth;
@@ -515,6 +516,9 @@ internal sealed class PreferencesWindow : PaletteWindow
 
         _showOutline = BuildCheck("Show the outline panel");
         Bind(_showOutline, v => _vm.SetShowOutlineAsync(v));
+
+        _showGitStatus = BuildCheck("Show Git status");
+        Bind(_showGitStatus, v => _vm.UpdateAsync(s => s with { ShowGitStatus = v }));
 
         // A panel unpinned to the window's edge slides out over the text when its tab is
         // clicked (FolderPanel P29). These say when it slides back on its own.
@@ -1409,6 +1413,16 @@ internal sealed class PreferencesWindow : PaletteWindow
             + "The two new-file settings apply only the first time a document is written. A "
             + "file that was opened from disk keeps the encoding and endings it arrived with."));
 
+        panel.Children.Add(Divider());
+        panel.Children.Add(Heading("GIT"));
+        panel.Children.Add(_showGitStatus);
+        panel.Children.Add(Note(
+            "Marks the files that differ from the last commit: M for modified, U for new and C "
+            + "for a merge conflict in the folder panel, and in words in the status bar. A ring "
+            + "on a closed folder means there are changes inside.\n\n"
+            + "This uses the Git installed on this PC. It only reads, and stays offline. "
+            + "Without Git, or outside a repository, nothing is shown."));
+
         return panel;
     }
 
@@ -2031,6 +2045,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             _slideAwayOnClick.IsChecked = s.SlideAwayOnClickOutside;
             _slideAwayOnEscape.IsChecked = s.SlideAwayOnEscape;
             _slideAwayOnOpenFile.IsChecked = s.SlideAwayOnOpenFile;
+            _showGitStatus.IsChecked = s.ShowGitStatus;
             _slideAwayOnPickHeading.IsChecked = s.SlideAwayOnPickHeading;
 
             // Clamped on the way in: the depth is an index here, and a settings file edited

@@ -461,6 +461,20 @@ document's row carries the mark its tab does: unsaved, read-only, changed on dis
 Files your `.gitignore` leaves out are grayed rather than hidden, and **Show All Files** on the
 same menu lists everything else in the folder as well.
 
+**Git status**
+
+In a folder that is part of a Git repository, the folder panel shows which files differ from the
+last commit: `M` for modified, `U` for new and `C` for a merge conflict. A ring on a closed folder
+means there are changes inside, and pointing at it says how many. The status bar says the same of
+the document you are in, whether or not it is in the panel's folder. The marks follow a save, and a
+commit made in a terminal clears them by itself.
+
+Marqora uses the Git installed on your PC (2.38 or later), only to read, and stays offline. Without
+Git, or outside a repository, nothing is shown and everything else works as usual; when a repository
+can't be read, the bottom of the `…` menu says why. Staged and unstaged changes look the same,
+deleted files are not listed, and a file whose only change is its line endings is not marked. Turn it
+off with **Show Git status** in **Preferences > Files**.
+
 **Renaming** happens in the row, with the name before the extension selected; a name Windows
 would refuse says why as you type. Open tabs, recent files and Reopen Closed Tab all follow the
 new name, and a line at the top of the panel says what changed, with **Undo**. `Ctrl+Z` stays the
@@ -1165,7 +1179,7 @@ Like every other change in the dialog, an import is undone by **Cancel**.
 **The update reminder**
 
 Marqora never asks GitHub whether a newer release exists, so it cannot tell you — not because a
-version number is precious, but because nobody asked it to, and the app does nothing on its own.
+version number is precious, but because nobody asked it to, and the app contacts nothing on its own.
 What it has instead is
 a clock, set on the Advanced page: after this many days a line appears in the status bar
 suggesting you look, and clicking it hands the releases page to your browser. Zero never

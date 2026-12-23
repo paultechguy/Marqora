@@ -185,6 +185,8 @@ images as a tree, with the one you are reading picked out. Click a document to o
 rename it, and `Delete` to send it to the Recycle Bin. Drag a picture from the panel into the
 source pane and its link lands where you let go. `Alt+6` docks it or moves it to the edge, just
 as `Alt+4` does for the outline, and the folder is still there next time you start Marqora.
+If the folder is in a Git repository, a small letter marks each file that differs from the last
+commit: `M` for modified, `U` for new, `C` for a conflict.
 
 The same headings are a keystroke away while you write. Press `Ctrl+R` in the source pane — or
 use **Insert > Reference to Heading...**, or right-click and choose **Insert Reference...** — pick

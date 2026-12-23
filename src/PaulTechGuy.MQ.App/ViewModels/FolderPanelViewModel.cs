@@ -34,6 +34,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
     private readonly IWorkspaceService _workspace;
     private readonly ISettingsService _settings;
     private readonly IUiDispatcher _ui;
+    private readonly GitStatusService _git;
     private readonly ILogger<FolderPanelViewModel> _logger;
     private readonly FolderProbe _probe = new();
 
@@ -50,14 +51,17 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
         IWorkspaceService workspace,
         ISettingsService settings,
         IUiDispatcher ui,
+        GitStatusService git,
         ILogger<FolderPanelViewModel> logger)
     {
         _workspace = workspace;
         _settings = settings;
         _ui = ui;
+        _git = git;
         _logger = logger;
 
         _workspace.Changed += OnWorkspaceChanged;
+        _git.Changed += OnGitChanged;
     }
 
     /// <summary>The visible rows, changed by inserting and removing ranges, never replaced (P1).</summary>
@@ -279,6 +283,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
         GitIgnoreReader ignore = _ignore;
         _tree = new FolderTree(root, ShowAllFiles, ignore.IsIgnored);
         Root = _tree.Root.FullPath;
+        _git.SetRoot(Root, ShowAllFiles);
 
         StartWatching();
 
@@ -295,6 +300,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
 
         StopWatching();
 
+        _git.SetRoot(null, ShowAllFiles);
         _tree = null;
         _ignore = null;
         _revealedPath = null;
@@ -514,7 +520,11 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
 
         tree.RecomputeIgnored();
         Rebuild();
+        _git.Refresh();
     }
+
+    /// <summary>Why a root that is in a repository has no Git marks, for the panel's menu. Null when there is nothing to explain.</summary>
+    public string? GitProblem => _git.RootMarks is { } marks ? GitWording.Describe(marks.Unread) : null;
 
     // ------------------------------------------------------- file operations
 
@@ -577,6 +587,17 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
         }
 
         Handle(tree.Apply([change]), _rootLife.Token);
+
+        // Before the rows are rebuilt, so a renamed row arrives with its letter.
+        if (change is { Kind: FolderChangeKind.Renamed, OldPath: { } from })
+        {
+            _git.Renamed(from, change.Path);
+        }
+        else
+        {
+            _git.FileWritten();
+        }
+
         Rebuild();
     }
 
@@ -707,6 +728,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
 
             Handle(tree.Apply(changes), _rootLife.Token);
             Rebuild();
+            _git.FolderChanged();
         });
 
     // --------------------------------------------------------------- the filter
@@ -861,6 +883,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
 
         Dictionary<string, MarkdownDocument> open = OpenDocuments();
         string? active = _workspace.Active?.Path;
+        GitSnapshot? git = _git.RootMarks;
 
         foreach (RowChange change in changes)
         {
@@ -878,7 +901,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
                     for (int k = 0; k < inserted.Rows.Count; k++)
                     {
                         var row = new FolderRowViewModel(inserted.Rows[k]);
-                        Decorate(row, open, active);
+                        Decorate(row, open, active, git);
                         Rows.Insert(inserted.Index + k, row);
                     }
 
@@ -886,7 +909,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
 
                 case RowUpdated updated:
                     Rows[updated.Index].Row = updated.Row;
-                    Decorate(Rows[updated.Index], open, active);
+                    Decorate(Rows[updated.Index], open, active, git);
                     break;
             }
         }
@@ -912,27 +935,41 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
         return open;
     }
 
-    private static void Decorate(FolderRowViewModel row, Dictionary<string, MarkdownDocument> open, string? active)
+    private static void Decorate(FolderRowViewModel row, Dictionary<string, MarkdownDocument> open, string? active, GitSnapshot? git)
     {
         row.Marker = row.IsFolder
             ? FolderRowMarker.None
             : FolderRowViewModel.MarkerFor(open.GetValueOrDefault(row.FullPath));
         row.IsActive = active is not null && FolderPaths.Equal(row.FullPath, active);
+        row.HasGitMarks = git is { HasMarks: true };
+        row.GitState = row.IsFolder || git is null ? GitFileState.None : git.StateOf(row.FullPath);
+        row.GitCounts = row.IsFolder && git is not null ? git.CountsOf(row.FullPath) : default;
     }
+
+    private void DecorateAll()
+    {
+        Dictionary<string, MarkdownDocument> open = OpenDocuments();
+        string? active = _workspace.Active?.Path;
+        GitSnapshot? git = _git.RootMarks;
+
+        foreach (FolderRowViewModel row in Rows)
+        {
+            Decorate(row, open, active, git);
+        }
+    }
+
+    /// <summary>
+    /// New Git marks. The rows themselves are the same, which is why this does not go through
+    /// <see cref="Rebuild"/>: that stops when no row was added, moved or taken away.
+    /// </summary>
+    private void OnGitChanged(object? sender, EventArgs e) => _ui.Post(DecorateAll);
 
     // ------------------------------------------------------- the open documents
 
     private void OnWorkspaceChanged(object? sender, WorkspaceChangedEventArgs e) =>
         _ui.Post(() =>
         {
-            Dictionary<string, MarkdownDocument> open = OpenDocuments();
-            string? active = _workspace.Active?.Path;
-
-            foreach (FolderRowViewModel row in Rows)
-            {
-                Decorate(row, open, active);
-            }
-
+            DecorateAll();
             FollowActive();
         });
 
@@ -1039,6 +1076,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _workspace.Changed -= OnWorkspaceChanged;
+        _git.Changed -= OnGitChanged;
         _rootLife.Cancel();
         _rootLife.Dispose();
         CancelFilterWalk();

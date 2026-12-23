@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.App.ViewModels;
+using PaulTechGuy.MQ.Folders;
 
 namespace PaulTechGuy.MQ.App.Views;
 
@@ -87,7 +88,7 @@ internal sealed partial class FolderTreeList : ListView
 
 /// <summary>
 /// One row's content, kept in step with its view model while it is realized: the indent and
-/// chevron, the name (dimmed for images, other files and what .gitignore names), the marker, and
+/// chevron, the name (dimmed for images, other files and what .gitignore names), the Git letter, the marker, and
 /// the container's automation properties and Active state.
 /// </summary>
 internal sealed partial class FolderRowPresenter : Grid
@@ -102,6 +103,7 @@ internal sealed partial class FolderRowPresenter : Grid
     private readonly FolderTreeList _list;
     private readonly FontIcon _chevron;
     private readonly TextBlock _name;
+    private readonly Border _git;
     private readonly Border _marker;
     private TextBox? _renameBox;
     private TextBlock? _renameError;
@@ -139,10 +141,24 @@ internal sealed partial class FolderRowPresenter : Grid
 
         SetColumn(_chevron, 0);
         SetColumn(_name, 1);
-        SetColumn(_marker, 2);
+
+        // Beside the marker in its column rather than in one of its own, because an empty column
+        // still costs the spacing, and a folder in no repository should not pay for this.
+        _git = new Border
+        {
+            MinWidth = 12,
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var marks = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        marks.Children.Add(_git);
+        marks.Children.Add(_marker);
+
+        SetColumn(marks, 2);
         Children.Add(_chevron);
         Children.Add(_name);
-        Children.Add(_marker);
+        Children.Add(marks);
 
         row.PropertyChanged += OnRowChanged;
         Draw();
@@ -180,6 +196,8 @@ internal sealed partial class FolderRowPresenter : Grid
         _name.FontWeight = row.IsFolder ? FontWeights.SemiBold : FontWeights.Normal;
 
         _marker.Child = MarkerFor(row.Marker);
+        _git.Child = GitMarkFor(row);
+        _git.Visibility = row.HasGitMarks ? Visibility.Visible : Visibility.Collapsed;
 
         ShowRenameBox(row);
 
@@ -372,6 +390,20 @@ internal sealed partial class FolderRowPresenter : Grid
         _ => null,
     };
 
+    /// <summary>
+    /// A letter for a file. For a closed folder with changes inside, a hollow ring: the filled dot
+    /// next to it already means that a document is open.
+    /// </summary>
+    private static FrameworkElement? GitMarkFor(FolderRowViewModel row)
+    {
+        if (row.IsFolder)
+        {
+            return row.GitCounts.Any && !row.Row.IsExpanded ? Glyph("\uEA3A", 8) : null;
+        }
+
+        return row.GitState == GitFileState.None ? null : Text(GitWording.Letter(row.GitState), 11);
+    }
+
     private static FontIcon Glyph(string glyph, double size) => new()
     {
         Glyph = glyph,
@@ -380,10 +412,10 @@ internal sealed partial class FolderRowPresenter : Grid
         HorizontalAlignment = HorizontalAlignment.Center,
     };
 
-    private static TextBlock Text(string text) => new()
+    private static TextBlock Text(string text, double size = 12) => new()
     {
         Text = text,
-        FontSize = 12,
+        FontSize = size,
         FontWeight = FontWeights.SemiBold,
         Opacity = 0.8,
         HorizontalAlignment = HorizontalAlignment.Center,

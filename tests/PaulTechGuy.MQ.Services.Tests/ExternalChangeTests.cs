@@ -480,6 +480,30 @@ public sealed class ExternalChangeTests : IDisposable
         Current(document.Id).AutoReloadedUtc.ShouldBeNull();
     }
 
+    /// <summary>
+    /// Editing, undoing and saving gives back the same bytes, with a byte order mark or without
+    /// one. Compared as bytes, because reading the file as text hides the mark.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undoing_an_edit_and_saving_gives_back_the_same_bytes(bool withMark)
+    {
+        byte[] mark = withMark ? [0xEF, 0xBB, 0xBF] : [];
+        byte[] before = [.. mark, .. "# Notes\ncaf\u00e9\n"u8];
+        string path = _folder.Write("notes.md", string.Empty);
+        await File.WriteAllBytesAsync(path, before, TestContext.Current.CancellationToken);
+        MarkdownDocument document = await _workspace.OpenAsync(path, TestContext.Current.CancellationToken);
+        string text = Current(document.Id).Text;
+
+        _workspace.ApplyEdit(document.Id, text + "more");
+        await _workspace.SaveAsync(document.Id, TestContext.Current.CancellationToken);
+        _workspace.ApplyEdit(document.Id, text);
+        await _workspace.SaveAsync(document.Id, TestContext.Current.CancellationToken);
+
+        (await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken)).ShouldBe(before);
+    }
+
     [Fact]
     public async Task A_touch_that_changes_nothing_leaves_no_stamp()
     {

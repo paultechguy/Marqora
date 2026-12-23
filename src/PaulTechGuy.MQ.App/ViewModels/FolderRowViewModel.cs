@@ -44,6 +44,24 @@ public sealed partial class FolderRowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(AutomationName))]
     public partial FolderRowMarker Marker { get; set; }
 
+    /// <summary>Whether the root is in a repository that was read, so that rows leave room for a letter.</summary>
+    [ObservableProperty]
+    public partial bool HasGitMarks { get; set; }
+
+    /// <summary>How this file differs from the last commit. Beside <see cref="Marker"/>, not instead: both can be true.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AutomationName))]
+    public partial GitFileState GitState { get; set; }
+
+    /// <summary>The changed files below a folder. Drawn only while it is closed; said on hover either way.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AutomationName))]
+    public partial GitFolderCounts GitCounts { get; set; }
+
+    private string? GitText => IsFolder ? GitWording.Describe(GitCounts) : GitWording.Describe(GitState);
+
     /// <summary>The row's name is being edited in place (F2, or Rename on its menu).</summary>
     [ObservableProperty]
     public partial bool IsRenaming { get; set; }
@@ -94,6 +112,11 @@ public sealed partial class FolderRowViewModel : ObservableObject
                 text += "\nIgnored by .gitignore";
             }
 
+            if (GitText is { } git)
+            {
+                text += "\n" + git;
+            }
+
             string? marker = MarkerText(Marker);
 
             return marker is null ? text : text + "\n" + marker;
@@ -110,6 +133,11 @@ public sealed partial class FolderRowViewModel : ObservableObject
             if (Row.IsIgnored)
             {
                 text += ", ignored by .gitignore";
+            }
+
+            if (GitText is { } git)
+            {
+                text += ", " + git.ToLowerInvariant();
             }
 
             if (MarkerText(Marker) is { } marker)

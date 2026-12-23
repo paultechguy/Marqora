@@ -183,6 +183,12 @@ public sealed record AppSettings
     public bool FolderSortByModified { get; set; }
 
     /// <summary>
+    /// Mark the files that differ from the last commit, in the folder panel and the status bar.
+    /// On by default: it only reads, stays on this PC, and shows nothing outside a repository.
+    /// </summary>
+    public bool ShowGitStatus { get; set; } = true;
+
+    /// <summary>
     /// The folder the panel shows, or null when none has been chosen. State, in
     /// <see cref="SessionKeys"/>: a folder on one machine is not a place on another. Restored on
     /// start whatever the startup preference says (P21), because it opens no tabs.

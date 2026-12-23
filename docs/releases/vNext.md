@@ -47,7 +47,25 @@ again. Documents you have opened since start ticked, and **Select all** brings e
 Changes are kept when you share. If you cancel, there or when asked for a file name, what was
 remembered stays as it was.
 
+## See what has changed since your last Git commit
+
+When a folder is in a Git repository, the folder panel now marks the files that differ from the last
+commit: **M** for modified, **U** for new and **C** for a merge conflict. A ring on a closed folder
+means there are changes inside. The status bar says the same of the document you are in. Commit in a
+terminal and the marks clear by themselves.
+
+It uses the Git already on your PC (2.38 or later), only reads, and stays offline. Without Git, or
+outside a repository, nothing changes. To turn it off, clear **Show Git status** in
+**Preferences > Files**.
+
 ## Fixes
+
+**Saving no longer adds invisible bytes to the start of a file.** Marqora put a UTF-8 byte order mark
+on every existing file it saved, so Git and other tools showed the first line as changed even after
+the edit was undone. A file without the mark now stays without it, and a file that has one keeps it.
+
+**A long status bar message no longer runs under the counts on the right.** In a narrow window it
+now ends in dots instead.
 
 **The find bar's X can be clicked again.** In a side-by-side view, the tooltip on the button
 that closes the source pane's find bar opened on top of the button, flickered, and got in the

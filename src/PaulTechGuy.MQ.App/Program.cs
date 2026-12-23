@@ -234,6 +234,8 @@ public static class Program
         builder.Services.AddSingleton<WindowsSpellingEngine>();
         builder.Services.AddSingleton<ISpellingEngine>(p => p.GetRequiredService<WindowsSpellingEngine>());
 
+        builder.Services.AddSingleton<IGitStatusReader>(_ => new GitStatusReader());
+        builder.Services.AddSingleton(sp => new GitStatusService(sp.GetRequiredService<IGitStatusReader>()));
         builder.Services.AddSingleton<FolderPanelViewModel>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainWindow>();

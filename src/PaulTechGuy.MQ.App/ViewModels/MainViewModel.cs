@@ -19,6 +19,7 @@ using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Exporting;
 using PaulTechGuy.MQ.Services;
 using PaulTechGuy.MQ.Finding;
+using PaulTechGuy.MQ.Folders;
 using PaulTechGuy.MQ.Folio;
 using PaulTechGuy.MQ.Formatting;
 using PaulTechGuy.MQ.Markdown;
@@ -878,6 +879,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IBookmarks bookmarks,
         IBookmarksWindowService bookmarksWindow,
         FolderPanelViewModel folderPanel,
+        GitStatusService git,
         IRecycleBin recycleBin,
         IAppPaths paths,
         ILogger<MainViewModel> logger)
@@ -925,6 +927,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _bookmarks = bookmarks;
         _bookmarksWindow = bookmarksWindow;
         FolderPanel = folderPanel;
+        _git = git;
         _recycleBin = recycleBin;
         _paths = paths;
         _logger = logger;
@@ -944,6 +947,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusDetail = string.Empty;
         StatusIconGlyph = string.Empty;
         StatusActionLabel = string.Empty;
+        GitStatusText = string.Empty;
         HeadingLabel = "Heading";
         ViewMode = ViewMode.SideBySide;
         Theme = AppTheme.System;
@@ -973,6 +977,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _findAll.MatchActivated += OnFindMatchActivated;
         _findAll.ReplaceAllRequested += OnReplaceAllRequested;
         FolderPanel.PropertyChanged += OnFolderPanelChanged;
+        _git.Changed += OnGitChanged;
+        _settings.SettingsChanged += (_, s) => _git.SetEnabled(s.ShowGitStatus);
 
         Tabs.CollectionChanged += OnTabsCollectionChanged;
     }
@@ -3179,6 +3185,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _windowIsActive = isActive;
+        _git.SetWindowActive(isActive);
 
         if (!isActive)
         {
@@ -3741,6 +3748,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private void OnWorkspaceChanged(object? sender, WorkspaceChangedEventArgs e)
     {
+        FollowGit(e.Change);
+
         bool sideBySide = _newTabsOpenSideBySide && e.Change == WorkspaceChange.Opened;
 
         _ui.Post(() => _workspaceChain = ApplyAfterAsync(_workspaceChain, e, sideBySide));

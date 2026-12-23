@@ -3749,7 +3749,19 @@
                 Height="26"
                 BorderThickness="0,1,0,0"
                 BorderBrush="{ThemeResource MqChromeRuleBrush}">
-            <Grid Padding="14,0">
+            <Grid Padding="14,0" ColumnSpacing="16">
+                <!--
+                    The counts on the right take the width they need and the message takes the
+                    rest, ending in dots when that is too little. In one cell, which this was, a
+                    long message ran underneath the counts in a narrow window. The message is in
+                    grids rather than stack panels because a horizontal stack panel gives its
+                    children all the width they ask for, and nothing is ever cut short.
+                -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
                 <!--
                     The status message, in two states drawn over each other rather than one
                     that changes shape.
@@ -3770,9 +3782,11 @@
                     and can still reach the link as a button of its own. It goes when the message
                     is replaced (StatusAction in MainViewModel).
                 -->
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Left"
-                            Spacing="10">
+                <Grid HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <Grid HorizontalAlignment="Left"
                       ToolTipService.ToolTip="{x:Bind ToolTipOrNone(ViewModel.StatusDetail), Mode=OneWay}"
                       AutomationProperties.LiveSetting="Polite"
@@ -3783,17 +3797,23 @@
                             Padding="8,2"
                             VerticalAlignment="Center"
                             Visibility="{x:Bind CollapsedWhen(ViewModel.IsStatusHighlighted), Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <FontIcon Glyph="{x:Bind ViewModel.StatusIconGlyph, Mode=OneWay}"
+                                      Margin="0,0,6,0"
                                       FontSize="12"
                                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                       VerticalAlignment="Center"
                                       Visibility="{x:Bind VisibleWhen(ViewModel.HasStatusIcon), Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                            <TextBlock Grid.Column="1"
+                                       Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
                                        Style="{StaticResource MqCaptionTextStyle}"
                                        TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                        </Grid>
                     </Border>
 
                     <!--
@@ -3811,28 +3831,35 @@
                             Background="{ThemeResource MqWarnBrush}"
                             CornerRadius="{StaticResource MqPillRadius}"
                             Visibility="{x:Bind VisibleWhen(ViewModel.IsStatusHighlighted), Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <FontIcon Glyph="{x:Bind ViewModel.StatusIconGlyph, Mode=OneWay}"
+                                      Margin="0,0,6,0"
                                       FontSize="12"
                                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                       Foreground="{ThemeResource MqOnWarnBrush}"
                                       VerticalAlignment="Center"
                                       Visibility="{x:Bind VisibleWhen(ViewModel.HasStatusIcon), Mode=OneWay}" />
-                            <TextBlock Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                            <TextBlock Grid.Column="1"
+                                       Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
                                        Style="{StaticResource MqCaptionTextStyle}"
                                        Foreground="{ThemeResource MqOnWarnBrush}"
                                        TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
 
-                <controls:HandCursorButton Style="{StaticResource MqPathLinkStyle}"
+                <controls:HandCursorButton Grid.Column="1"
+                                           Style="{StaticResource MqPathLinkStyle}"
                                            VerticalAlignment="Center"
-                                           Margin="0"
+                                           Margin="10,0,0,0"
                                            Content="{x:Bind ViewModel.StatusActionLabel, Mode=OneWay}"
                                            Command="{x:Bind ViewModel.StatusActionCommand, Mode=OneWay}"
                                            Visibility="{x:Bind VisibleWhen(ViewModel.HasStatusAction), Mode=OneWay}" />
-                </StackPanel>
+                </Grid>
 
                 <!--
                     Tabs whose files changed while the user was looking at a different one.
@@ -3896,10 +3923,16 @@
                     </Border>
                 </controls:HandCursorButton>
 
-                <StackPanel Orientation="Horizontal"
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
                             Spacing="16"
                             HorizontalAlignment="Right"
                             Visibility="{x:Bind VisibleWhen(ViewModel.HasDocument), Mode=OneWay}">
+                    <!-- How the active document differs from the last commit; nothing when it does not. -->
+                    <TextBlock Style="{StaticResource MqCaptionTextStyle}"
+                               Text="{x:Bind ViewModel.GitStatusText, Mode=OneWay}"
+                               ToolTipService.ToolTip="{x:Bind ToolTipOrNone(ViewModel.GitStatusDetail), Mode=OneWay}"
+                               Visibility="{x:Bind VisibleWhen(ViewModel.HasGitStatus), Mode=OneWay}" />
                     <!-- Which source half the line and column are from, while the source is split. -->
                     <TextBlock Style="{StaticResource MqCaptionTextStyle}"
                                Text="{x:Bind ViewModel.SourceHalfLabel, Mode=OneWay}"

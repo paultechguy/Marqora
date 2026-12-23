@@ -176,7 +176,11 @@ public sealed partial class MainViewModel
 
     partial void OnOutlinePinnedChanged(bool value) => RaisePanelLayout();
 
-    partial void OnShowFolderPanelChanged(bool value) => RaisePanelLayout();
+    partial void OnShowFolderPanelChanged(bool value)
+    {
+        RaisePanelLayout();
+        _git.SetPanelShown(value);
+    }
 
     partial void OnFolderPanelPinnedChanged(bool value) => RaisePanelLayout();
 
@@ -613,6 +617,10 @@ public sealed partial class MainViewModel
         OutlinePinned = current.OutlinePinned;
         FolderPanelPinned = current.FolderPanelPinned;
         ShowFolderPanel = current.ShowFolderPanel;
+
+        // Before the root, so that a panel switched off is not asked about even once.
+        _git.SetPanelShown(ShowFolderPanel);
+        _git.SetEnabled(current.ShowGitStatus);
         FolderPanel.Restore(current);
 
         _logger.LogDebug(

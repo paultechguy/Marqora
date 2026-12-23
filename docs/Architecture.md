@@ -1656,6 +1656,40 @@ there by design.
 
 ---
 
+### Git marks
+
+The folder panel, the status bar and a tab's tooltip say how a file differs from the last commit.
+Everything that decides it is in `PaulTechGuy.MQ.Folders`, where it can be tested: `GitRepository`
+finds the repository by reading files, `GitProcess` runs Git, `GitComparer` compares,
+`GitStatusReader` puts those together into a `GitSnapshot`, and `GitStatusService` decides when.
+
+**Never `git status`.** A repository's own configuration can name programs for Git to run: a file
+system monitor, a clean filter, an extension. `git status` runs them, so opening a folder somebody
+sent you would run what they put in it. Marqora asks only for listings (`ls-tree`, `ls-files`, and
+the configuration as text), with the monitor switched off, and compares the files itself in C#.
+`GitProcess` has a fixed list of commands and throws for any other. `GitHostileRepositoryTests`
+plants a program in each of those places, proves with `git status` that it is armed, and then
+checks that reading the marks does not start it. A new command goes through those tests first.
+
+Git is never looked for until a `.git` has been found, so a folder outside a repository starts no
+process. It needs 2.38. The reasons for having no marks are `GitUnread`, and the panel's `…` menu
+says which.
+
+What comes of comparing without Git's filters:
+
+- A file under a clean filter (LFS, git-crypt) that has been touched since it was checked out is
+  marked modified, because its content on disk is not what the commit holds.
+- A change of line endings alone is not marked.
+- Deleted files are not shown: there is no row to put a letter on.
+- Staged and unstaged look the same.
+
+`GitStatusService` keeps two lanes, one for the panel's root and one for the active document, which
+is asked about alone only when the root does not already cover it. A lane runs once at a time, two
+seconds apart unless a save asks, and rests for five minutes after two timeouts running. Typing
+never asks. It watches the top of the Git folder for commits made elsewhere, and waits for half a
+second of quiet, because a commit with a slow hook only settles when `HEAD.lock` goes. The last
+answer stands until the next arrives, so the letters do not blink.
+
 ## Secondary windows
 
 Every window that is not `MainWindow` derives from `Views/PaletteWindow.cs`. It exists because

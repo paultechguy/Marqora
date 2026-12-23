@@ -169,6 +169,12 @@ internal sealed partial class FolderPanelView : Grid
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(recent);
         menu.Items.Add(closeFolder);
+
+        // Said only when a repository has no marks and somebody might wonder why.
+        var gitSeparator = new MenuFlyoutSeparator();
+        var gitProblem = new MenuFlyoutItem { IsEnabled = false };
+        menu.Items.Add(gitSeparator);
+        menu.Items.Add(gitProblem);
         menu.Opening += (_, _) =>
         {
             _revealItem.IsChecked = _panel.RevealActive;
@@ -179,6 +185,9 @@ internal sealed partial class FolderPanelView : Grid
             collapseAll.IsEnabled = _panel.HasRoot;
             newHere.IsEnabled = _panel.HasRoot;
             openAll.IsEnabled = _panel.HasRoot;
+            gitProblem.Text = _panel.GitProblem ?? string.Empty;
+            gitProblem.Visibility = _panel.GitProblem is null ? Visibility.Collapsed : Visibility.Visible;
+            gitSeparator.Visibility = gitProblem.Visibility;
             FillRecentFolders(recent);
         };
 

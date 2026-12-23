@@ -104,6 +104,7 @@ public sealed class AppSettingsTests : IDisposable
         settings.SlideAwayOnEscape.ShouldBeTrue();
         settings.SlideAwayOnOpenFile.ShouldBeTrue();
         settings.SlideAwayOnPickHeading.ShouldBeTrue();
+        settings.ShowGitStatus.ShouldBeTrue();
     }
 
     [Fact]
