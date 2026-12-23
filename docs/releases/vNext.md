@@ -9,4 +9,12 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## A Folio's document list stays open while you read
+
+The list that opens from the button at the lower right of a Folio no longer closes when you click in
+the page, so you can select and copy text and still have it there to go to the next document. Close
+it with the new **X** in its corner, or with the button that opened it; Escape no longer does. It
+now shows about ten documents and scrolls for the rest, and a little of the page shows through it,
+blurred.
+
 ## Fixes

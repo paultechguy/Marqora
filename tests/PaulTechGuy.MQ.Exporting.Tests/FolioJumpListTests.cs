@@ -36,6 +36,19 @@ public sealed class FolioJumpListTests
         html.ShouldNotContain("<b>");
     }
 
+    /// <summary>
+    /// A click in the page has to leave the list open, so that a reader can copy from a document
+    /// with it beside them. An ordinary popover closes on one; a manual one needs its own X.
+    /// </summary>
+    [Fact]
+    public void It_stays_open_until_its_own_X_closes_it()
+    {
+        string html = FolioJumpList.Markup(["First", "Second"]);
+
+        html.ShouldContain("<nav popover=\"manual\" id=\"mq-folio-jump\"");
+        html.ShouldContain("popovertarget=\"mq-folio-jump\" popovertargetaction=\"hide\" aria-label=\"Close\"");
+    }
+
     /// <summary>A Folio carries nothing a mail gateway would strip.</summary>
     [Fact]
     public void It_needs_no_script()

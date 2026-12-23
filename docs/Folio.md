@@ -77,7 +77,9 @@ sitting there. Only the Markdown text is added, which is nothing beside the pict
 
 **There is no executable JavaScript in a Folio.** Moving between documents is
 `<a href="#doc-3">`, a collapsible contents list is `<details>`, and the button at the lower right
-that brings up the list of documents is the browser's own popover. That is not squeamishness:
+that brings up the list of documents is the browser's own popover. The list stays open until its X
+or the button is clicked, so a reader can copy text with it beside them; Escape does not close it,
+because that would take script. Going without is not squeamishness:
 mail gateways strip active content, and a page that needs script to show its own text is a page
 that arrives blank. It also keeps faith with a shell whose Content-Security-Policy lists no
 network origin at all.
