@@ -52,8 +52,24 @@ internal sealed class Workspace : IDisposable
 
     public byte[] ReadBytes(string relative) => File.ReadAllBytes(At(relative));
 
+    /// <summary>
+    /// Tried a few times: a process the test ran can hold the folder for a moment after it ends.
+    /// </summary>
     public void Dispose()
     {
+        for (int attempt = 0; attempt < 5 && !TryRemove(); attempt++)
+        {
+            Thread.Sleep(100);
+        }
+    }
+
+    private bool TryRemove()
+    {
+        if (!Directory.Exists(Root))
+        {
+            return true;
+        }
+
         try
         {
             foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
@@ -62,10 +78,13 @@ internal sealed class Workspace : IDisposable
             }
 
             Directory.Delete(Root, recursive: true);
+
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // A temp folder outliving its test is not a failed test.
+            return false;
         }
     }
 }

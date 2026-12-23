@@ -19,17 +19,7 @@ public sealed class FolioScratchTests : IDisposable
 
     public FolioScratchTests() => Directory.CreateDirectory(_root);
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A temp folder that outlives the test is not a failed test.
-        }
-    }
+    public void Dispose() => TempFolder.Remove(_root);
 
     private static int Sweep(string root, DateTime? now = null) =>
         FolioScratch.SweepStale(NullLogger.Instance, root, now);

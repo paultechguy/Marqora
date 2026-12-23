@@ -11,8 +11,25 @@ namespace PaulTechGuy.MQ.Folio.Tests;
 /// The round trip, and the fact that a Folio is the one file Marqora reads that somebody else
 /// wrote. Half of these are the journey working; the other half are it being lied to.
 /// </summary>
-public sealed class FolioRoundTripTests
+public sealed class FolioRoundTripTests : IDisposable
 {
+    /// <summary>Holds every folder one test unpacks into, so that removing it removes them all.</summary>
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "marqora-folio-tests", Guid.NewGuid().ToString("n"));
+
+    public FolioRoundTripTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A temp folder that outlives the test is not a failed test.
+        }
+    }
+
     /// <summary>A one-pixel PNG, so that the bytes really are an image when they are sniffed.</summary>
     private static readonly byte[] Png =
     [
@@ -38,8 +55,7 @@ public sealed class FolioRoundTripTests
     private static string Image(string entry) =>
         $"<img data-mq-asset=\"{entry}\" src=\"data:image/png;base64,{Convert.ToBase64String(Png)}\" />";
 
-    private static string Folder() =>
-        Path.Combine(Path.GetTempPath(), "marqora-folio-tests", Guid.NewGuid().ToString("n"));
+    private string Folder() => Path.Combine(_root, Guid.NewGuid().ToString("n"));
 
     [Fact]
     public void A_payload_survives_being_encoded_and_read_back()

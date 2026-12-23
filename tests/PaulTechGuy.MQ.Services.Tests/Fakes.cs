@@ -121,11 +121,25 @@ internal sealed class TempFolder : IDisposable
         File.SetLastWriteTimeUtc(full, DateTime.UtcNow.AddSeconds(5));
     }
 
-    public void Dispose()
+    public void Dispose() => Remove(Path);
+
+    /// <summary>
+    /// Deletes a test's folder. Junctions directly inside it go first, each by itself: a recursive
+    /// delete that meets one empties the folder and then throws, leaving the folder behind.
+    /// </summary>
+    public static void Remove(string folder)
     {
         try
         {
-            Directory.Delete(Path, recursive: true);
+            foreach (string child in Directory.GetDirectories(folder))
+            {
+                if (File.GetAttributes(child).HasFlag(FileAttributes.ReparsePoint))
+                {
+                    Directory.Delete(child);
+                }
+            }
+
+            Directory.Delete(folder, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
