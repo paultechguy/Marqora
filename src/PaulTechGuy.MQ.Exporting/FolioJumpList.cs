@@ -134,21 +134,11 @@ public static class FolioJumpList
             font-size: 15px;
             color: var(--mq-text);
             background: var(--mq-bg);
+            /* A little of the page shows through. A browser without color-mix keeps the line above. */
+            background: color-mix(in srgb, var(--mq-bg) 85%, transparent);
             border: 1px solid var(--mq-border-strong);
             border-radius: 8px;
             box-shadow: var(--mq-shadow);
-          }
-
-          /*
-            A little of the page shows through, blurred: at this strength without the blur, its
-            words come through between the titles and compete with them. So a browser that cannot
-            blur keeps the solid background above.
-          */
-          @supports (backdrop-filter: blur(6px)) and (color: color-mix(in srgb, red 80%, transparent)) {
-            .mq-folio-jump:popover-open {
-              background: color-mix(in srgb, var(--mq-bg) 80%, transparent);
-              backdrop-filter: blur(6px);
-            }
           }
 
           /* An open diagram has the window to itself. */
