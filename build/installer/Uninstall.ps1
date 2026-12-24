@@ -10,7 +10,7 @@
     from the manifest the installer wrote, so an install that skipped the desktop shortcut
     or went to a non-default directory uninstalls correctly rather than by guesswork.
 
-    User data - settings, recent files, snippets and logs under
+    User data - settings, recent files, snippets, color themes and logs under
     %LOCALAPPDATA%\PaulTechGuy\Marqora - is deliberately left alone unless -RemoveUserData
     is given. An upgrade is an uninstall followed by an install often enough that silently
     deleting hand-written snippets would be a bad default, and the script prints where the
@@ -29,11 +29,11 @@
 
 .PARAMETER RemoveUserData
     Also deletes %LOCALAPPDATA%\PaulTechGuy\Marqora. This is not recoverable: custom
-    snippets and settings go with it.
+    snippets, settings and the color themes you made go with it.
 
 .PARAMETER Force
-    Closes a running Marqora that has not responded to a polite request to shut down. A
-    running Marqora is always asked to close first, with or without this.
+    Closes a running Marqora, or its theme manager, that has not responded to a polite request
+    to shut down. Both are always asked to close first, with or without this.
 
 .PARAMETER Quiet
     Suppresses progress output and never pauses. This is what the Settings > Apps entry
@@ -81,7 +81,9 @@ $ErrorActionPreference = 'Stop'
 
 $appName = 'Marqora'
 $exeName = 'Marqora.exe'
-$processName = 'Marqora'
+
+# The programs with a window, which are asked to close before their files are touched.
+$processNames = @('Marqora', 'marqora-themes')
 $progId = 'PaulTechGuy.Marqora.Markdown'
 $arpKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Marqora'
 $dataDirectory = Join-Path $env:LOCALAPPDATA 'PaulTechGuy\Marqora'
@@ -211,7 +213,7 @@ function Invoke-Relaunch {
 }
 
 function Stop-RunningMarqora {
-    $running = @(Get-Process -Name $processName -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name $processNames -ErrorAction SilentlyContinue)
 
     if ($running.Count -eq 0) {
         return
@@ -236,17 +238,21 @@ function Stop-RunningMarqora {
 
     $deadline = (Get-Date).AddSeconds(15)
 
-    while ((Get-Date) -lt $deadline -and @(Get-Process -Name $processName -ErrorAction SilentlyContinue).Count -gt 0) {
+    while ((Get-Date) -lt $deadline -and @(Get-Process -Name $processNames -ErrorAction SilentlyContinue).Count -gt 0) {
         Start-Sleep -Milliseconds 250
     }
 
-    $remaining = @(Get-Process -Name $processName -ErrorAction SilentlyContinue)
+    $remaining = @(Get-Process -Name $processNames -ErrorAction SilentlyContinue)
 
     if ($remaining.Count -eq 0) {
         return
     }
 
     if (-not $Force) {
+        if (@($remaining | Where-Object { $_.ProcessName -eq $appName }).Count -eq 0) {
+            throw "The $appName theme manager is still running. Close it and try again, or pass -Force to close it regardless."
+        }
+
         throw "$appName is still running, and may be asking about unsaved changes. Finish closing it and try again, or pass -Force to close it regardless."
     }
 
@@ -411,11 +417,11 @@ try {
     if ($RemoveUserData) {
         if (Test-Path -LiteralPath $dataDirectory) {
             Remove-Item -LiteralPath $dataDirectory -Recurse -Force
-            Write-Plain "Removed your settings, snippets and logs from $dataDirectory"
+            Write-Plain "Removed your settings, snippets, color themes and logs from $dataDirectory"
         }
     }
     elseif (Test-Path -LiteralPath $dataDirectory) {
-        Write-Plain 'Your settings, recent files and snippets were kept, in case this is an upgrade:'
+        Write-Plain 'Your settings, recent files, snippets and color themes were kept, in case this is an upgrade:'
         Write-Plain "  $dataDirectory"
         Write-Plain 'Delete that folder, or re-run this uninstaller with -RemoveUserData, to remove them too.'
     }

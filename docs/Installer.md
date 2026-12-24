@@ -60,7 +60,7 @@ README.txt        plain text, no markdown, because they cannot read markdown yet
 Install.cmd       double-click this
 Uninstall.cmd     or this
 install/          Install.ps1, Uninstall.ps1, Register-FileAssociation.ps1, UserPath.ps1
-app/              the published application, with marqora-cli.exe beside Marqora.exe
+app/              the published application: Marqora.exe, marqora-cli.exe and marqora-themes.exe
 ```
 
 After `Install.cmd`:
@@ -69,6 +69,7 @@ After `Install.cmd`:
 %LOCALAPPDATA%\Programs\Marqora\
     Marqora.exe
     marqora-cli.exe
+    marqora-themes.exe
     Assets\web\...
     uninstall\
         Uninstall.ps1
@@ -76,7 +77,7 @@ After `Install.cmd`:
         UserPath.ps1
         install-manifest.json
 
-%LOCALAPPDATA%\PaulTechGuy\Marqora\      settings, recent files, snippets, logs
+%LOCALAPPDATA%\PaulTechGuy\Marqora\      settings, recent files, snippets, color themes, logs
                                           (written by the app; see AppPaths)
 ```
 
@@ -94,7 +95,7 @@ Plus a Start menu shortcut, a desktop shortcut, the markdown file associations, 
 | Packaging | plain zip + scripts | MSIX needs a certificate. WiX/Inno add a build dependency and a second language for a job that is "copy a folder, write six registry keys". |
 | Signing | none; strip the zone marker instead | There is no certificate yet, and the marker is what sets off the warnings. See **Mark of the web** below. |
 | Shell | Windows PowerShell 5.1 | pwsh 7 is not on a stock Windows install. Needing to install a shell before you can install the app defeats the point. |
-| User data on uninstall | kept unless `-RemoveUserData` | An upgrade is an uninstall followed by an install often enough that silently deleting hand-written snippets is a bad default. |
+| User data on uninstall | kept unless `-RemoveUserData` | An upgrade is an uninstall followed by an install often enough that silently deleting hand-written snippets, or color themes somebody made, is a bad default. |
 | What uninstall removes | read from a manifest | An install run with `-NoDesktopShortcut`, or into a non-default `-InstallDir`, has to uninstall correctly rather than by guesswork. |
 | Association logic | one script, copied into the zip | `Register-FileAssociation.ps1` is useful on its own during development. Copying it at stage time means one source, and no chance of the shipped copy drifting from the one that gets exercised by hand. |
 
@@ -131,7 +132,7 @@ promoting `dev` to `master`, tagging, the draft release — is
 
 **Web assets** and, under `-Test`, **tests** run once, because the tests run on x64 whichever zip
 is being built. Then this version's old zips and checksums are removed, so a failure cannot leave a
-new zip beside an old one, and steps 2 to 6 run for each architecture in its own folder,
+new zip beside an old one, and steps 2 to 7 run for each architecture in its own folder,
 `<staging>\win-x64` and `<staging>\win-arm64`. Each step is one line of output:
 
 1. **web assets** — runs `Get-WebAssets.ps1` if `webshell\vendor\monaco\vs\loader.js` is
@@ -141,11 +142,13 @@ new zip beside an old one, and steps 2 to 6 run for each architecture in its own
 2. **publish** — `dotnet publish -c Release -o <staging>\app`.
 3. **publish marqora-cli** — publishes the command line into `<staging>\cli` and merges it
    into `app\`; see **marqora-cli in the release** below.
-4. **check files** — reads the header of every `.exe` and `.dll` after the merge; see **Proving
+4. **publish theme manager** — the same for `marqora-themes`; see **The theme manager in the
+   release** below.
+5. **check files** — reads the header of every `.exe` and `.dll` after the merges; see **Proving
    a zip's architecture** below.
-5. **stage** — assembles the release folder and fills the placeholders in `README.txt`: the
+6. **stage** — assembles the release folder and fills the placeholders in `README.txt`: the
    version, the zip's name and its requirement lines. A placeholder nothing fills fails the build.
-6. **zip** — `ZipFile.CreateFromDirectory` with `includeBaseDirectory: false`, so the
+7. **zip** — `ZipFile.CreateFromDirectory` with `includeBaseDirectory: false`, so the
    staged folder's *contents* are the zip, not the folder itself. The staged folder is
    still named `Marqora-<version>-win-<architecture>`, which is what `-KeepStaging` leaves behind.
 
@@ -210,6 +213,19 @@ imported by both projects. The merge then checks it rather than trusting it:
 - **The versions must agree.** `marqora-cli.exe`'s file version must equal the app's, and so
   must what `marqora-cli version` prints when run. The CLI promises to be the app's version,
   and this is where that promise is kept.
+
+### The theme manager in the release
+
+`marqora-themes.exe` goes in the same way: `Add-CliToPublish` and `Add-ThemeManagerToPublish` both call
+`Merge-ProgramIntoPublish`, which publishes a program on its own, compares every shared file and copies
+in what is left. The manager is a second WinUI program in one folder, which adds two things:
+
+- **Nothing of its may take a name of the app's.** Its application definition is `ThemesApp.xaml`,
+  because two programs cannot both ship an `App.xbf`, and its resource index is `marqora-themes.pri`.
+  The merge fails if either is missing.
+- **Its version is read from the file.** A windowed program has nothing to ask.
+
+It has no Start menu shortcut, file association or PATH entry. Marqora opens it.
 
 ---
 
@@ -387,6 +403,9 @@ is worse than repeating fifteen lines.
 ---
 
 ## Closing a running app
+
+There are two to close: Marqora, and the theme manager, which can be open on its own. Both hold files
+in the install folder. The manager writes its drafts as they are edited, so closing it loses nothing.
 
 Both scripts share this, and it was got wrong the first time.
 

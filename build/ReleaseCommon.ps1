@@ -1180,15 +1180,87 @@ function Get-PublishedVersion {
     throw 'Could not determine the version to name the release after.'
 }
 
-# Publishes marqora-cli and merges it into the app's published folder, for the release and
-# the dev build alike: a build that leaves the CLI out would not notice the CLI had stopped
-# compiling against the libraries it shares with the app, and a dev zip would ship without it.
+# Publishes a program that ships beside the app and merges it into the app's published folder,
+# for the release and the dev build alike: a build that leaves one out would not notice it had
+# stopped compiling against the libraries it shares with the app, and a dev zip would ship
+# without it.
 #
-# marqora-cli ships in the same app\ folder, sharing the runtime, the web shell and the themes
-# (CLI-PKG-01). Published on its own and merged in, rather than by pointing both publishes at
-# one folder, so that a file the two would both write is compared instead of quietly won by
-# whichever came second. build\Publish.props is what makes them equal; this is what notices
-# if they stop being.
+# marqora-cli and the theme manager ship in the same app\ folder, sharing the runtime, the web
+# shell and the themes (CLI-PKG-01). Each is published on its own and merged in, rather than by
+# pointing every publish at one folder, so that a file two of them would both write is compared
+# instead of quietly won by whichever came second. build\Publish.props is what makes them equal;
+# this is what notices if they stop being.
+#
+# Throws, after Write-Failed, on anything wrong. Returns the version its executable carries and
+# the summary for Write-Done.
+function Merge-ProgramIntoPublish {
+    param(
+        [Parameter(Mandatory)][string] $Project,
+        [Parameter(Mandatory)][string] $Name,
+        [Parameter(Mandatory)][string] $PublishDir,
+        [Parameter(Mandatory)][string] $StagingRoot,
+        [Parameter(Mandatory)][string] $Configuration,
+        [Parameter(Mandatory)][string] $Architecture,
+        [string[]] $ExtraArguments = @(),
+        [switch] $ShowBuildOutput
+    )
+
+    $ownPublishDir = Join-Path $StagingRoot $Name
+
+    Invoke-Dotnet `
+        -Arguments (@('publish', $Project, '-c', $Configuration, '-o', $ownPublishDir, "-p:MarqoraArch=$Architecture") + $ExtraArguments + @('--nologo')) `
+        -FailureMessage "The $Name publish failed." `
+        -Stream:$ShowBuildOutput
+
+    $differing = New-Object System.Collections.Generic.List[string]
+    $own = New-Object System.Collections.Generic.List[string]
+    $shared = 0
+
+    foreach ($file in Get-ChildItem -LiteralPath $ownPublishDir -Recurse -File) {
+        $relative = [System.IO.Path]::GetRelativePath($ownPublishDir, $file.FullName)
+        $inApp = Join-Path $PublishDir $relative
+
+        if (-not (Test-Path -LiteralPath $inApp -PathType Leaf)) {
+            $own.Add($relative)
+        }
+        elseif ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $inApp).Hash) {
+            $differing.Add($relative)
+        }
+        else {
+            $shared++
+        }
+    }
+
+    if ($differing.Count -gt 0) {
+        Write-Failed
+        throw "$Name and the app publish different copies of $($differing.Count) shared file(s), and only one copy can ship:`n  $($differing -join "`n  ")`nCheck that both projects import build\Publish.props and reference the same package versions."
+    }
+
+    foreach ($relative in $own) {
+        $destination = Join-Path $PublishDir $relative
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ownPublishDir $relative) -Destination $destination
+    }
+
+    Remove-Item -LiteralPath $ownPublishDir -Recurse -Force
+
+    $exe = Join-Path $PublishDir "$Name.exe"
+
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        Write-Failed
+        throw "The $Name publish completed but no $Name.exe reached '$PublishDir'."
+    }
+
+    $version = Get-PublishedVersion -Exe $exe
+
+    return [pscustomobject]@{
+        Exe     = $exe
+        Version = $version
+        Summary = "v$version, $($own.Count) files of its own, $shared shared"
+    }
+}
+
+# marqora-cli, merged in as above.
 #
 # One version for both (CLI-VB-VER-01): read from the executable as the installer reads the
 # app's, and asked of the CLI itself, which answers from the same ProductVersion About shows.
@@ -1208,72 +1280,75 @@ function Add-CliToPublish {
         [switch] $ShowBuildOutput
     )
 
-    $cliPublishDir = Join-Path $StagingRoot 'cli'
-
-    Invoke-Dotnet `
-        -Arguments (@('publish', $CliProject, '-c', $Configuration, '-o', $cliPublishDir, "-p:MarqoraArch=$Architecture") + $ExtraArguments + @('--nologo')) `
-        -FailureMessage 'The marqora-cli publish failed.' `
-        -Stream:$ShowBuildOutput
-
-    $differing = New-Object System.Collections.Generic.List[string]
-    $cliOnly = New-Object System.Collections.Generic.List[string]
-    $shared = 0
-
-    foreach ($file in Get-ChildItem -LiteralPath $cliPublishDir -Recurse -File) {
-        $relative = [System.IO.Path]::GetRelativePath($cliPublishDir, $file.FullName)
-        $inApp = Join-Path $PublishDir $relative
-
-        if (-not (Test-Path -LiteralPath $inApp -PathType Leaf)) {
-            $cliOnly.Add($relative)
-        }
-        elseif ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $inApp).Hash) {
-            $differing.Add($relative)
-        }
-        else {
-            $shared++
-        }
-    }
-
-    if ($differing.Count -gt 0) {
-        Write-Failed
-        throw "marqora-cli and the app publish different copies of $($differing.Count) shared file(s), and only one copy can ship:`n  $($differing -join "`n  ")`nCheck that both projects import build\Publish.props and reference the same package versions."
-    }
-
-    foreach ($relative in $cliOnly) {
-        $destination = Join-Path $PublishDir $relative
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $cliPublishDir $relative) -Destination $destination
-    }
-
-    Remove-Item -LiteralPath $cliPublishDir -Recurse -Force
-
-    $publishedCli = Join-Path $PublishDir 'marqora-cli.exe'
-
-    if (-not (Test-Path -LiteralPath $publishedCli -PathType Leaf)) {
-        Write-Failed
-        throw "The marqora-cli publish completed but no marqora-cli.exe reached '$PublishDir'."
-    }
-
-    $cliVersion = Get-PublishedVersion -Exe $publishedCli
-    $summary = "v$cliVersion, $($cliOnly.Count) files of its own, $shared shared"
+    $cli = Merge-ProgramIntoPublish `
+        -Project $CliProject `
+        -Name 'marqora-cli' `
+        -PublishDir $PublishDir `
+        -StagingRoot $StagingRoot `
+        -Configuration $Configuration `
+        -Architecture $Architecture `
+        -ExtraArguments $ExtraArguments `
+        -ShowBuildOutput:$ShowBuildOutput
 
     if (-not (Test-CanRunArchitecture -Architecture $Architecture)) {
-        if ($cliVersion -ne $AppVersion) {
+        if ($cli.Version -ne $AppVersion) {
             Write-Failed
-            throw "marqora-cli is not at the app's version: the app is $AppVersion and marqora-cli.exe is $cliVersion. This PC cannot run the $Architecture build, so the file's properties are all that was read."
+            throw "marqora-cli is not at the app's version: the app is $AppVersion and marqora-cli.exe is $($cli.Version). This PC cannot run the $Architecture build, so the file's properties are all that was read."
         }
 
-        return "$summary, version read from the file"
+        return "$($cli.Summary), version read from the file"
     }
 
-    $cliAnswer = (& $publishedCli version 2>&1 | Out-String).Trim()
+    $cliAnswer = (& $cli.Exe version 2>&1 | Out-String).Trim()
 
-    if ($LASTEXITCODE -ne 0 -or $cliVersion -ne $AppVersion -or $cliAnswer -notmatch [regex]::Escape($AppVersion)) {
+    if ($LASTEXITCODE -ne 0 -or $cli.Version -ne $AppVersion -or $cliAnswer -notmatch [regex]::Escape($AppVersion)) {
         Write-Failed
-        throw "marqora-cli is not at the app's version: the app is $AppVersion, marqora-cli.exe is $cliVersion, and 'marqora-cli version' said '$cliAnswer'."
+        throw "marqora-cli is not at the app's version: the app is $AppVersion, marqora-cli.exe is $($cli.Version), and 'marqora-cli version' said '$cliAnswer'."
     }
 
-    return $summary
+    return $cli.Summary
+}
+
+# The theme manager, merged in the same way. It is a windowed program with nothing to ask its
+# version of, so the file's properties are the whole check. Its two WinUI resources are looked
+# for as the app's are: without either it starts, shows nothing and dies.
+#
+# Throws, after Write-Failed, on anything wrong; returns the summary for Write-Done.
+function Add-ThemeManagerToPublish {
+    param(
+        [Parameter(Mandatory)][string] $ThemeManagerProject,
+        [Parameter(Mandatory)][string] $PublishDir,
+        [Parameter(Mandatory)][string] $StagingRoot,
+        [Parameter(Mandatory)][string] $Configuration,
+        [Parameter(Mandatory)][string] $AppVersion,
+        [Parameter(Mandatory)][string] $Architecture,
+        [string[]] $ExtraArguments = @(),
+        [switch] $ShowBuildOutput
+    )
+
+    $manager = Merge-ProgramIntoPublish `
+        -Project $ThemeManagerProject `
+        -Name 'marqora-themes' `
+        -PublishDir $PublishDir `
+        -StagingRoot $StagingRoot `
+        -Configuration $Configuration `
+        -Architecture $Architecture `
+        -ExtraArguments $ExtraArguments `
+        -ShowBuildOutput:$ShowBuildOutput
+
+    foreach ($required in @('marqora-themes.pri', 'ThemesApp.xbf')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $PublishDir $required) -PathType Leaf)) {
+            Write-Failed
+            throw "The theme manager's publish is missing '$required'. It would install but not start."
+        }
+    }
+
+    if ($manager.Version -ne $AppVersion) {
+        Write-Failed
+        throw "The theme manager is not at the app's version: the app is $AppVersion and marqora-themes.exe is $($manager.Version)."
+    }
+
+    return $manager.Summary
 }
 
 # Lays the published app out next to the installer scripts, in the shape the zip ships:

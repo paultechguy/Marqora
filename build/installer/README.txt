@@ -73,6 +73,15 @@ Guide opens it.
 
 
 ---------------------------------------------------------------------------
+Your own color themes
+---------------------------------------------------------------------------
+
+The theme manager, marqora-themes.exe, is installed beside Marqora.exe. Open
+it from Marqora with View > Color Theme > Manage Themes. It has no Start
+menu entry of its own.
+
+
+---------------------------------------------------------------------------
 Requirements
 ---------------------------------------------------------------------------
 
@@ -145,8 +154,9 @@ Either of these:
 Both remove the app, the shortcuts, the file associations and the Settings
 entry.
 
-Your settings, recent files list and custom snippets are KEPT, so that
-installing a newer version does not lose them. They live in:
+Your settings, recent files list, custom snippets and the color themes you
+made are KEPT, so that installing a newer version does not lose them.
+They live in:
 
   %LOCALAPPDATA%\PaulTechGuy\Marqora
 
@@ -170,11 +180,14 @@ install\, so from a command prompt:
                                         No unless you say yes)
   Install.cmd -InstallDir "D:\Apps\Marqora"
                                         install somewhere else
-  Install.cmd -Force                    close Marqora if it is running
+  Install.cmd -Force                    close Marqora and its theme manager
+                                        if they are running
   Install.cmd -Quiet                    no progress output
 
-  Uninstall.cmd -RemoveUserData         also delete settings and snippets
-  Uninstall.cmd -Force                  close Marqora if it is running
+  Uninstall.cmd -RemoveUserData         also delete settings, snippets
+                                        and your color themes
+  Uninstall.cmd -Force                  close Marqora and its theme manager
+                                        if they are running
 
 An upgrade is just an install: run Install.cmd from the newer release and it
 replaces what is there, keeping your settings.

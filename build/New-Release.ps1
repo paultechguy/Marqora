@@ -7,8 +7,8 @@
 
 .DESCRIPTION
     Restores the third-party web assets if they are missing. Then, for each architecture, it
-    publishes the app and marqora-cli into one folder, checks the files they share are the same
-    bytes, checks every native file is built for that architecture, stages it alongside the
+    publishes the app, marqora-cli and the theme manager into one folder, checks the files they
+    share are the same bytes, checks every native file is built for that architecture, stages it alongside the
     installer scripts, and compresses the lot into
 
         build\artifacts\Marqora-<version>-win-x64.zip      for x64 PCs
@@ -30,7 +30,7 @@
         Install.cmd         double-click to install
         Uninstall.cmd       double-click to remove
         install\            the scripts both wrappers call
-        app\                the published application, with marqora-cli beside it
+        app\                the published application, with marqora-cli and marqora-themes beside it
 
     An x64 PC cannot start the ARM64 build, so the ARM64 zip is proven by reading its files
     here and by running it on an ARM PC before release (docs/ARM-Release-Checklist.md).
@@ -102,6 +102,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.App\PaulTechGuy.MQ.App.csproj'
 $cliProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.Cli\PaulTechGuy.MQ.Cli.csproj'
+$themeManagerProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.ThemeManager\PaulTechGuy.MQ.ThemeManager.csproj'
 $solution = Join-Path $repoRoot 'PaulTechGuy.MQ.slnx'
 $buildProps = Join-Path $repoRoot 'Directory.Build.props'
 $installerSource = Join-Path $PSScriptRoot 'installer'
@@ -116,8 +117,8 @@ $webAssetSentinel = Join-Path $repoRoot 'webshell\vendor\monaco\vs\loader.js'
 $artifacts = if ($OutputDirectory) { [System.IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $PSScriptRoot 'artifacts' }
 $staging = Join-Path $artifacts '.stage'
 
-# Web assets and, when asked for, the tests happen once. Five steps happen per architecture.
-Initialize-TaskList -Total ($MqReleaseArchitectures.Count * 5 + $(if ($Test) { 2 } else { 1 }))
+# Web assets and, when asked for, the tests happen once. Six steps happen per architecture.
+Initialize-TaskList -Total ($MqReleaseArchitectures.Count * 6 + $(if ($Test) { 2 } else { 1 }))
 
 try {
     Write-Host ''
@@ -237,7 +238,19 @@ try {
             -ShowBuildOutput:$ShowBuildOutput
         Write-Done $cliSummary
 
-        # ---- every native file, after the merge, so one pass covers both executables
+        # ---- the theme manager, beside the app the same way
+        Write-Task "publish theme manager $architecture"
+        $themeManagerSummary = Add-ThemeManagerToPublish `
+            -ThemeManagerProject $themeManagerProject `
+            -PublishDir $publishDir `
+            -StagingRoot $archStaging `
+            -Configuration $Configuration `
+            -AppVersion $appVersion `
+            -Architecture $architecture `
+            -ShowBuildOutput:$ShowBuildOutput
+        Write-Done $themeManagerSummary
+
+        # ---- every native file, after the merges, so one pass covers all three executables
         Write-Task "check files $architecture"
         Write-Done (Assert-PublishArchitecture -PublishDir $publishDir -Architecture $architecture)
 

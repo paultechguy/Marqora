@@ -50,6 +50,8 @@ $$ e^{i\pi} + 1 = 0 $$
       marqora-cli export pdf Guide.md
       marqora-cli export word Guide.md
 
+- [ ] 7. **View > Color Theme > Manage Themes...** opens the theme manager, and its sample page draws.
+
 ---
 
 ## Full check, first release only
@@ -64,7 +66,7 @@ double-click, as someone downloading it would.
 - [ ] 2. Change a setting in Preferences.
 - [ ] 3. Install the **ARM64** dev zip over it. No note this time. The setting survived, and Task
       Manager shows `Marqora.exe` as ARM64.
-- [ ] 4. All six steps of the short check above.
+- [ ] 4. All seven steps of the short check above.
 
 ### The app
 

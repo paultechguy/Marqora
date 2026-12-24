@@ -58,7 +58,11 @@
     <ProjectReference Include="..\PaulTechGuy.MQ.Ui\PaulTechGuy.MQ.Ui.csproj" />
   </ItemGroup>
 
-  <!-- The app's packages and no others; see Directory.Packages.props. -->
+  <!--
+    The app's packages and no others; see Directory.Packages.props. Microsoft.Extensions.Hosting is
+    here for its versions: without it Serilog brings in older copies of six libraries that the app
+    ships newer, and the two programs share one folder.
+  -->
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
@@ -67,6 +71,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
     <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />

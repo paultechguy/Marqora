@@ -4818,6 +4818,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void RefreshColorThemes() => _colorThemeWatcher.EnsureWatching();
 
+    /// <summary>The files in the themes folder that could not be used, or not as they now are.</summary>
+    public IReadOnlyList<RefusedTheme> RefusedColorThemes => _colorThemes.Refused;
+
+    /// <summary>
+    /// Opens the theme manager, on a theme when one is named. A copy of Marqora without it, such
+    /// as one run from a development build, says so.
+    /// </summary>
+    [RelayCommand]
+    private void ManageThemes(string? themeId)
+    {
+        try
+        {
+            if (!ThemeManagerProgram.Open(themeId))
+            {
+                StatusText = "The theme manager, marqora-themes.exe, is not in Marqora's folder";
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The theme manager could not be started.");
+            StatusText = "The theme manager could not be started";
+        }
+
+        // The manager takes the foreground, so this is where the keyboard is on coming back.
+        RestoreDocumentFocusAfterChrome();
+    }
+
     /// <summary>
     /// One of the user's own themes was added, edited or removed. The ids are worked out again
     /// from the settings, because the one in force may have gone, or come back.

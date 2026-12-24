@@ -56,9 +56,9 @@
 
 .PARAMETER Force
     Proceeds when the target directory holds something that does not look like a previous
-    Marqora install, and closes a running Marqora that has not responded to a polite
-    request to shut down. A running Marqora is always asked to close first, with or
-    without this.
+    Marqora install, and closes a running Marqora, or its theme manager, that has not
+    responded to a polite request to shut down. Both are always asked to close first, with
+    or without this.
 
 .PARAMETER Quiet
     Suppresses progress output. Warnings and errors are still written and the exit code still
@@ -104,7 +104,9 @@ $ErrorActionPreference = 'Stop'
 $appName = 'Marqora'
 $exeName = 'Marqora.exe'
 $cliExeName = 'marqora-cli.exe'
-$processName = 'Marqora'
+
+# The programs with a window, which are asked to close before their files are touched.
+$processNames = @('Marqora', 'marqora-themes')
 $publisher = 'PaulTechGuy'
 
 # The ARP key name is the identity Windows Settings stores this install under. Like the
@@ -261,7 +263,7 @@ function Test-WebView2Runtime {
 }
 
 function Stop-RunningMarqora {
-    $running = @(Get-Process -Name $processName -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name $processNames -ErrorAction SilentlyContinue)
 
     if ($running.Count -eq 0) {
         return
@@ -285,11 +287,11 @@ function Stop-RunningMarqora {
 
     $deadline = (Get-Date).AddSeconds(15)
 
-    while ((Get-Date) -lt $deadline -and @(Get-Process -Name $processName -ErrorAction SilentlyContinue).Count -gt 0) {
+    while ((Get-Date) -lt $deadline -and @(Get-Process -Name $processNames -ErrorAction SilentlyContinue).Count -gt 0) {
         Start-Sleep -Milliseconds 250
     }
 
-    $remaining = @(Get-Process -Name $processName -ErrorAction SilentlyContinue)
+    $remaining = @(Get-Process -Name $processNames -ErrorAction SilentlyContinue)
 
     if ($remaining.Count -eq 0) {
         return
@@ -299,6 +301,10 @@ function Stop-RunningMarqora {
     # answer, or the process is wedged. Which of those it is, and what to do about it, is
     # the user's call - so only -Force makes it.
     if (-not $Force) {
+        if (@($remaining | Where-Object { $_.ProcessName -eq $appName }).Count -eq 0) {
+            throw "The $appName theme manager is still running. Close it and run this installer again, or pass -Force to close it regardless."
+        }
+
         throw "$appName is still running, and may be asking about unsaved changes. Finish closing it and run this installer again, or pass -Force to close it regardless."
     }
 

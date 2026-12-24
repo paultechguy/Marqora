@@ -19,8 +19,9 @@ namespace PaulTechGuy.MQ.App.Views;
 ///
 /// Both are built from the themes there are, so one added as a file shows up in each with
 /// nothing to edit here. The user's own can come and go while the window is open: the menu is
-/// built again when they do, and the gallery each time it opens. The menu is for the keyboard and for anyone who knows the
-/// name they want; the gallery is for looking. Pointing at a card shows that theme on the real
+/// built again when they do, and the gallery each time it opens. Both end with the way into the
+/// theme manager. The menu is for the keyboard and for anyone who knows the name they want; the
+/// gallery is for looking. Pointing at a card shows that theme on the real
 /// preview without choosing it - the moment the feature exists for - and a click keeps it.
 /// The previewed theme holds while the gallery is open, and the document under it still scrolls,
 /// so more of it can be read in that theme. Closing the gallery any way but a click on a card -
@@ -81,6 +82,12 @@ public sealed partial class MainWindow
         {
             ColorThemeMenu.Items.Add(BuildMenuItem(theme));
         }
+
+        var manage = new MenuFlyoutItem { Text = "Manage Themes...", Command = ViewModel.ManageThemesCommand };
+        ToolTipService.SetToolTip(manage, "Make, change, import and export color themes of your own");
+
+        ColorThemeMenu.Items.Add(new MenuFlyoutSeparator());
+        ColorThemeMenu.Items.Add(manage);
 
         ShowChosenColorTheme(ViewModel.ColorThemeId);
     }
@@ -151,6 +158,9 @@ public sealed partial class MainWindow
         // closes.
         ColorThemeFlyout.OverlayInputPassThroughElement = PreviewSurface;
 
+        ColorThemeManage.Click += (_, _) => ManageThemesFromGallery(null);
+        ColorThemeRefusedLink.Click += (_, _) => ManageThemesFromGallery(RefusedThemeToOpen());
+
         ColorThemeFilter.TextChanged += (_, _) => ShowCards();
         ColorThemeFilter.KeyDown += (_, e) =>
         {
@@ -190,6 +200,17 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>Closes the gallery, which puts the theme in force back, and opens the manager.</summary>
+    private void ManageThemesFromGallery(string? themeId)
+    {
+        ColorThemeFlyout.Hide();
+        ViewModel.ManageThemesCommand.Execute(themeId);
+    }
+
+    /// <summary>The first refused theme the manager can be sent to. One too broken to have an id has none.</summary>
+    private string? RefusedThemeToOpen() =>
+        ViewModel.RefusedColorThemes.Select(refused => refused.Theme?.Id).FirstOrDefault(id => id is not null);
+
     private void FillGallery()
     {
         _galleryKept = false;
@@ -209,6 +230,13 @@ public sealed partial class MainWindow
         {
             ColorThemeExportNote.Visibility = Visibility.Collapsed;
         }
+
+        int refused = ViewModel.RefusedColorThemes.Count;
+
+        ColorThemeRefusedText.Text = refused == 1
+            ? "1 of your themes needs attention."
+            : $"{refused} of your themes need attention.";
+        ColorThemeRefused.Visibility = refused > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ColorThemeFilter.Visibility = ViewModel.ColorThemes.Count > ThemesWithoutFilter ? Visibility.Visible : Visibility.Collapsed;
 

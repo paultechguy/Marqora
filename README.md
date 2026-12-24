@@ -1129,8 +1129,8 @@ mermaid theme of its own keeps it.
 
 **Your own color themes**
 
-The theme manager, `marqora-themes.exe` beside `Marqora.exe`, makes and looks after themes of your
-own:
+The theme manager makes and looks after themes of your own. Open it with **View > Color Theme >
+Manage Themes...**, or **Manage Themes...** at the foot of the gallery:
 
 1. Select a theme to start from and choose **New from This...**
 2. Pick a color in the list and change it, with the color picker or by typing its `#rrggbb` value.

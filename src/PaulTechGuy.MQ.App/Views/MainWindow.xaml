@@ -1063,8 +1063,8 @@
                         <!--
                             The color theme every document is drawn and exported in. Filled in
                             code from the theme catalog - see BuildColorThemeMenu - so a theme added
-                            as a file appears here with nothing to edit, Default first and the rest
-                            by name. Toggles, like the Theme submenu above; the view model has one
+                            as a file appears here with nothing to edit, the user's own first, then the
+                            rest, Default at their head, and Manage Themes... last. Toggles, like the Theme submenu above; the view model has one
                             theme in force, so the group is exclusive either way.
                         -->
                         <MenuFlyoutSubItem x:Name="ColorThemeMenu"
@@ -1901,6 +1901,42 @@
                                             </GroupStyle>
                                         </GridView.GroupStyle>
                                     </GridView>
+
+                                    <!--
+                                        The way into the theme manager, and on the same line, only
+                                        when there is one, word of a theme of the user's that
+                                        could not be used.
+                                    -->
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel x:Name="ColorThemeRefused"
+                                                    Orientation="Horizontal"
+                                                    Spacing="12"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="Collapsed">
+                                            <TextBlock x:Name="ColorThemeRefusedText"
+                                                       Style="{StaticResource MqErrorCaptionTextStyle}"
+                                                       VerticalAlignment="Center" />
+                                            <controls:HandCursorButton x:Name="ColorThemeRefusedLink"
+                                                                       Style="{StaticResource MqPathLinkStyle}"
+                                                                       VerticalAlignment="Center"
+                                                                       AutomationProperties.Name="See what is wrong in the theme manager">
+                                                <TextBlock Text="See why"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold" />
+                                            </controls:HandCursorButton>
+                                        </StackPanel>
+
+                                        <Button x:Name="ColorThemeManage"
+                                                Grid.Column="1"
+                                                Content="Manage Themes..."
+                                                Style="{StaticResource MqCommandButtonStyle}"
+                                                ToolTipService.ToolTip="Make, change, import and export color themes of your own" />
+                                    </Grid>
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>

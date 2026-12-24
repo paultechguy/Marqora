@@ -121,6 +121,9 @@ gh release download v0.3.0 --dir $env:TEMP\marqora-0.3.0
 & "$env:LOCALAPPDATA\Programs\Marqora\marqora-cli.exe" version    # says 0.3.0 too
 ```
 
+In that Marqora, **View > Color Theme > Manage Themes...** has to open the theme manager, with its
+sample page drawn.
+
 Then the ARM64 zip, which this PC cannot run. On the ARM PC, work through the short check in
 [`ARM-Release-Checklist.md`](ARM-Release-Checklist.md). A release waits for this step: if the ARM PC
 is not to hand, the draft stays a draft.

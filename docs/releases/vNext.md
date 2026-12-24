@@ -14,8 +14,8 @@
 Marqora now comes with a **theme manager**, a small program for making color themes of your own.
 Start from any theme you like, change its colors, and watch a sample page follow as you drag:
 headings, links, callouts, tables, code and diagrams, in light and in dark. Choose **Install**, and
-your theme is in Marqora's gallery, with no restart. It is `marqora-themes.exe`, in the same
-folder as `Marqora.exe`.
+your theme is in Marqora's gallery, with no restart. Open it with **View > Color Theme > Manage
+Themes...**, or **Manage Themes...** at the foot of the gallery.
 
 - **You can't make a theme that is hard to read.** Every text color is checked against what it sits
   on, in light and in dark, and a theme installs only when all of them pass. When one doesn't, the

@@ -972,9 +972,10 @@ choice whose theme is missing instead of showing Default as though it had been p
 ### The theme manager
 
 `marqora-themes.exe` makes, checks and installs themes. It is a program of its own so that
-Marqora does not carry an editor for something most people never edit, and it is built to go in
-Marqora's folder so that the two share every library. Neither references the other. They meet in
-the themes folder and nowhere else: the manager reads Marqora's settings, to wear its Light or
+Marqora does not carry an editor for something most people never edit, and it ships in
+Marqora's folder so that the two share every library. Neither references the other. **Manage
+Themes...** starts it by its file name (`ThemeManagerProgram`), with `--theme <id>` when the gallery
+sends somebody to a theme that was refused; past that they meet in the themes folder and nowhere else: the manager reads Marqora's settings, to wear its Light or
 Dark and to say when a theme being deleted is the one in use, and never writes them.
 
 - **Built-in themes are read only, and installed ones are never edited in place.** A change goes

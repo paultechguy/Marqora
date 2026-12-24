@@ -119,6 +119,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.App\PaulTechGuy.MQ.App.csproj'
 $cliProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.Cli\PaulTechGuy.MQ.Cli.csproj'
+$themeManagerProject = Join-Path $repoRoot 'src\PaulTechGuy.MQ.ThemeManager\PaulTechGuy.MQ.ThemeManager.csproj'
 $solution = Join-Path $repoRoot 'PaulTechGuy.MQ.slnx'
 $installerSource = Join-Path $PSScriptRoot 'installer'
 $associationScript = Join-Path $PSScriptRoot 'Register-FileAssociation.ps1'
@@ -206,8 +207,8 @@ This is not a release. It was built straight from a working tree:
 It is here to try something out, and nothing has tested it beyond whoever
 sent it to you. Installing it replaces any Marqora already on this machine
 - same install folder, same shortcuts, same file associations - and Help >
-About will report the version above. Your settings, recent files list and
-snippets are kept, as they are across any upgrade.
+About will report the version above. Your settings, recent files list,
+snippets and color themes are kept, as they are across any upgrade.
 
 To get back to a real release, download it from the project's releases page
 and run its Install.cmd over the top of this one.
@@ -221,7 +222,7 @@ and run its Install.cmd over the top of this one.
     Set-Content -LiteralPath $path -Value ($banner + $existing) -Encoding UTF8 -NoNewline
 }
 
-Initialize-TaskList -Total $(if ($Test) { 7 } else { 6 })
+Initialize-TaskList -Total $(if ($Test) { 8 } else { 7 })
 
 try {
     $numericVersion = Assert-DevVersion -Value $Version
@@ -333,7 +334,20 @@ try {
         -ShowBuildOutput:$ShowBuildOutput
     Write-Done $cliSummary
 
-    # ---- every native file, after the merge, so one pass covers both executables
+    # ---- the theme manager, beside the app the same way
+    Write-Task 'publish theme manager'
+    $themeManagerSummary = Add-ThemeManagerToPublish `
+        -ThemeManagerProject $themeManagerProject `
+        -PublishDir $publishDir `
+        -StagingRoot $staging `
+        -Configuration $configuration `
+        -AppVersion $Version `
+        -Architecture $Architecture `
+        -ExtraArguments @("-p:Version=$Version", "-p:AssemblyVersion=$numericVersion.0", "-p:FileVersion=$numericVersion.0") `
+        -ShowBuildOutput:$ShowBuildOutput
+    Write-Done $themeManagerSummary
+
+    # ---- every native file, after the merges, so one pass covers all three executables
     Write-Task 'check files'
     Write-Done (Assert-PublishArchitecture -PublishDir $publishDir -Architecture $Architecture)
 
