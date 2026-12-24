@@ -1,7 +1,7 @@
 # Writing a color theme
 
-How to add a theme to Marqora's color theme gallery. This is for developers; people using the
-app pick themes, they do not write them.
+How to add a theme to the ones that ship with Marqora. This is for developers. People using the app
+make their own in the theme manager, `marqora-themes.exe`, which holds them to the same rules.
 
 A color theme decides how Marqora colors markdown: headings, links, callouts, tables, code and
 its syntax, lists, quotes, rules, highlights and diagrams. One theme is in force for the whole
@@ -19,6 +19,7 @@ theme choices in Preferences list what the folder holds.
 id and not by file name: `sweetheart.json`, named "Sweetheart", lands between Sunset and Vintage
 Press because that is where its name falls. `ThemeCatalog` sorts once, and every list in the
 app reads that one list, so nothing else sorts and nothing needs telling where a new theme goes.
+The user's own themes are listed ahead of these, sorted the same way.
 A test holds the order.
 
 The files are embedded in the Themes library at build time, so they ship inside the app rather

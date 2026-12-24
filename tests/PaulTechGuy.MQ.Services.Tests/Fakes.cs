@@ -350,6 +350,10 @@ internal sealed class FakeAppPaths(string root) : IAppPaths
 
     public string SnippetsDirectory => System.IO.Path.Combine(DataDirectory, "snippets");
 
+    public string ThemesDirectory => System.IO.Path.Combine(DataDirectory, "themes");
+
+    public string ThemeDraftsDirectory => System.IO.Path.Combine(DataDirectory, "theme-drafts");
+
     public string RecycleDirectory => System.IO.Path.Combine(DataDirectory, "recycle");
 
     public string WebAssetsDirectory => System.IO.Path.Combine(InstallDirectory, "Assets", "web");

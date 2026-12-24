@@ -61,23 +61,30 @@ internal static class ThemeResolver
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        if (option is not null)
-        {
-            return new ResolvedTheme(Find(option, "--theme", catalog), ThemeSourceKind.Option);
-        }
-
-        if (settings.Settings.ExportColorTheme is { Length: > 0 } export)
-        {
-            return new ResolvedTheme(Find(export, $"The export theme in {settings.Origin}", catalog), ThemeSourceKind.SettingsExport);
-        }
-
-        if (settings.Settings.ColorTheme is { Length: > 0 } screen)
-        {
-            return new ResolvedTheme(Find(screen, $"The theme in {settings.Origin}", catalog), ThemeSourceKind.SettingsScreen);
-        }
-
-        return new ResolvedTheme(catalog.Default, ThemeSourceKind.Default);
+        return Named(option, settings) is { } choice
+            ? new ResolvedTheme(Find(choice.Name, choice.Where, catalog), choice.Source)
+            : new ResolvedTheme(catalog.Default, ThemeSourceKind.Default);
     }
+
+    /// <summary>The theme named for the run, before looking for it, and where; null when nothing names one.</summary>
+    public static (string Name, string Where, ThemeSourceKind Source)? Named(string? option, SettingsSource settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return (option, settings.Settings) switch
+        {
+            ({ } named, _) => (named, "--theme", ThemeSourceKind.Option),
+            (_, { ExportColorTheme: { Length: > 0 } export }) => (export, $"The export theme in {settings.Origin}", ThemeSourceKind.SettingsExport),
+            (_, { ColorTheme: { Length: > 0 } screen }) => (screen, $"The theme in {settings.Origin}", ThemeSourceKind.SettingsScreen),
+            _ => null,
+        };
+    }
+
+    /// <summary>The theme with this id or gallery name, ignoring case, or null.</summary>
+    public static ColorTheme? Match(string named, ThemeCatalog catalog) =>
+        catalog.Themes.FirstOrDefault(theme => Same(theme.Id, named) || Same(theme.Name, named));
+
+    public static bool Same(string name, string named) => string.Equals(name, named.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A theme by id or gallery name, ignoring case; never a fallback.</summary>
     public static ColorTheme Find(string named, string where, ThemeCatalog catalog)
@@ -87,9 +94,7 @@ internal static class ThemeResolver
 
         string wanted = named.Trim();
 
-        ColorTheme? match = catalog.Themes.FirstOrDefault(theme =>
-            string.Equals(theme.Id, wanted, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(theme.Name, wanted, StringComparison.OrdinalIgnoreCase));
+        ColorTheme? match = Match(wanted, catalog);
 
         if (match is not null)
         {

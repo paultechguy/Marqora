@@ -19,6 +19,7 @@ using PaulTechGuy.MQ.App.Controls;
 using PaulTechGuy.MQ.App.Services;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Imaging;
+using PaulTechGuy.MQ.Ui;
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Graphics.Imaging;

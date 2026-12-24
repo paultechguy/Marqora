@@ -34,6 +34,18 @@ public static class RepositoryServiceCollectionExtensions
         services.TryAddSingleton<IUserDictionaryRepository, TextUserDictionaryRepository>();
         services.TryAddSingleton<ISnippetCatalog, SnippetCatalog>();
 
+        // Read as it is made, so whoever asks first already has the user's own themes.
+        services.TryAddSingleton(provider =>
+        {
+            var library = new ThemeLibrary(
+                provider.GetRequiredService<IAppPaths>(),
+                provider.GetRequiredService<ILogger<ThemeLibrary>>());
+
+            library.Reload();
+
+            return library;
+        });
+
         services.TryAddSingleton<IPreferencesTransfer>(provider => new PreferencesTransferService(
             appVersion,
             provider.GetRequiredService<ILogger<PreferencesTransferService>>()));

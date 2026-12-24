@@ -10,12 +10,12 @@
     What it enforces is the mechanical half of the standard - the half that is a fact about
     the text rather than a judgement about the design:
 
-      keys        every Mq resource named in XAML or through MqStyles exists in App.xaml
+      keys        every Mq resource named in XAML or through MqStyles exists in a XAML file
       accent      nothing names AccentButtonStyle directly; it goes through the Mq styles
       geometry    no size, padding, radius or font set inline on a button
       dialogs     every ContentDialog names a DefaultButton
       destructive a destructive confirm does not leave Enter on the destructive answer
-      web         webshell/diagram.css and app.css agree with App.xaml about the compact metrics
+      web         webshell/diagram.css and app.css agree with Buttons.xaml about the compact metrics
 
     What it cannot do is judge design. It cannot tell a commit from a dismissal, so it cannot
     say which button in a row deserves the accent; it cannot know that "Clear" is destructive
@@ -49,14 +49,14 @@
 [CmdletBinding()]
 param(
     [switch]$Check,
-    [string[]]$Path = @('src/PaulTechGuy.MQ.App', 'webshell')
+    [string[]]$Path = @('src/PaulTechGuy.MQ.App', 'src/PaulTechGuy.MQ.Ui', 'src/PaulTechGuy.MQ.ThemeManager', 'webshell')
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$appXaml = Join-Path $repoRoot 'src/PaulTechGuy.MQ.App/App.xaml'
+$buttonsXaml = Join-Path $repoRoot 'src/PaulTechGuy.MQ.Ui/Themes/Buttons.xaml'
 $webCssFiles = @('webshell/diagram.css', 'webshell/app.css')
 
 $findings = New-Object System.Collections.Generic.List[object]
@@ -145,7 +145,7 @@ $csFiles = @($files | Where-Object { $_.Extension -eq '.cs' })
     null in silence and leave the control wearing the stock style.
 #>
 $defined = @{}
-foreach ($file in @($appXaml) + @($xamlFiles | ForEach-Object { $_.FullName })) {
+foreach ($file in @($buttonsXaml) + @($xamlFiles | ForEach-Object { $_.FullName })) {
     if (-not (Test-Path $file)) { continue }
     foreach ($match in [regex]::Matches((Get-Content -Raw $file), 'x:Key="(Mq[A-Za-z0-9]*)"')) {
         $defined[$match.Groups[1].Value] = $true
@@ -171,8 +171,11 @@ foreach ($file in $xamlFiles) {
     every other file is checked for members it does not have. That keeps the mapping in one
     place instead of restating the key strings here.
 #>
-$mqStylesPath = Join-Path $repoRoot 'src/PaulTechGuy.MQ.App/Views/MqStyles.cs'
-if (Test-Path $mqStylesPath) {
+$mqStylesPath = Join-Path $repoRoot 'src/PaulTechGuy.MQ.Ui/MqStyles.cs'
+if (-not (Test-Path $mqStylesPath)) {
+    throw "$mqStylesPath is not there. If it moved, this script has to be told where."
+}
+else {
     $mqStylesText = Get-Content -Raw $mqStylesPath
 
     $members = @{}
@@ -187,7 +190,7 @@ if (Test-Path $mqStylesPath) {
                 File    = Get-Relative $mqStylesPath
                 Line    = 0
                 Rule    = 'keys'
-                Message = "MqStyles asks for '$key', which App.xaml does not define."
+                Message = "MqStyles asks for '$key', which no XAML file defines."
             })
         }
     }
@@ -199,7 +202,7 @@ if (Test-Path $mqStylesPath) {
         for ($i = 0; $i -lt $lines.Count; $i++) {
             foreach ($match in [regex]::Matches($lines[$i], 'MqStyles\.(\w+)')) {
                 $member = $match.Groups[1].Value
-                if ($member -ne 'Verify' -and -not $members.ContainsKey($member)) {
+                if ($member -notin 'Verify', 'Style' -and -not $members.ContainsKey($member)) {
                     Add-Finding $file.FullName $lines $i 'keys' "MqStyles has no member '$member'."
                 }
             }
@@ -216,10 +219,10 @@ if (Test-Path $mqStylesPath) {
     AccentButtonStyle declares no BasedOn and sets six properties. A button that names
     AccentButtonStyle itself is a different size from the neutral one beside it.
 
-    App.xaml is where the two Mq styles legitimately derive from it, so it is exempt.
+    Buttons.xaml is where the two Mq styles legitimately derive from it, so it is exempt.
 #>
 foreach ($file in @($xamlFiles) + @($csFiles)) {
-    if ($file.FullName -eq $appXaml) { continue }
+    if ($file.FullName -eq $buttonsXaml) { continue }
 
     $lines = Get-Content $file.FullName
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -242,7 +245,7 @@ $buttonTag = '^\s*<(Button|ToggleButton|DropDownButton|HyperlinkButton)\b'
 $geometry = 'Padding|CornerRadius|FontSize|FontFamily|Background|Foreground|MinWidth|MinHeight|\bWidth|\bHeight'
 
 foreach ($file in $xamlFiles) {
-    if ($file.FullName -eq $appXaml) { continue }
+    if ($file.FullName -eq $buttonsXaml) { continue }
 
     $lines = Get-Content $file.FullName
 
@@ -382,7 +385,7 @@ foreach ($file in $csFiles) {
 # ------------------------------------------------------------- rule: web
 
 <#
-    The web layer's buttons and App.xaml have to agree.
+    The web layer's buttons and Buttons.xaml have to agree.
 
     The one duplication the standard allows: a handful of web buttons do not justify pushing
     metrics across the WebView bridge the way MatchColors pushes colors, but they do justify a
@@ -391,8 +394,11 @@ foreach ($file in $csFiles) {
     preview's floating Comment button - and each is checked on its own, so one drifting cannot
     hide behind the other agreeing.
 #>
-if (Test-Path $appXaml) {
-    $xamlText = Get-Content -Raw $appXaml
+if (-not (Test-Path $buttonsXaml)) {
+    throw "$buttonsXaml is not there. If it moved, this script has to be told where."
+}
+else {
+    $xamlText = Get-Content -Raw $buttonsXaml
 
     function Get-XamlDouble {
         param([string]$Key)
@@ -427,7 +433,7 @@ if (Test-Path $appXaml) {
                     File    = $webCss
                     Line    = 0
                     Rule    = 'web'
-                    Message = "Could not read the $($pair.What) from both App.xaml and $cssName."
+                    Message = "Could not read the $($pair.What) from both Buttons.xaml and $cssName."
                 })
                 continue
             }
@@ -437,7 +443,7 @@ if (Test-Path $appXaml) {
                     File    = $webCss
                     Line    = 0
                     Rule    = 'web'
-                    Message = "The $($pair.What) is $left in App.xaml and $right in $cssName."
+                    Message = "The $($pair.What) is $left in Buttons.xaml and $right in $cssName."
                 })
             }
         }
@@ -447,14 +453,22 @@ if (Test-Path $appXaml) {
             $pill = $Matches[1]
             $cssRadius = Get-CssPixels 'mq-btn-radius'
 
-            if ($null -ne $cssRadius -and [double]$pill -ne [double]$cssRadius) {
+            if ($null -eq $cssRadius -or [double]$pill -ne [double]$cssRadius) {
                 $findings.Add([pscustomobject]@{
                     File    = $webCss
                     Line    = 0
                     Rule    = 'web'
-                    Message = "The button radius is $pill in App.xaml (MqPillRadius) and $cssRadius in $cssName."
+                    Message = "The button radius is $pill in Buttons.xaml (MqPillRadius) and $cssRadius in $cssName."
                 })
             }
+        }
+        else {
+            $findings.Add([pscustomobject]@{
+                File    = Get-Relative $buttonsXaml
+                Line    = 0
+                Rule    = 'web'
+                Message = 'Could not read MqPillRadius, so the button radius was not compared.'
+            })
         }
     }
 }

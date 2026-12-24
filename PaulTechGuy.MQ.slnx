@@ -41,12 +41,15 @@
     <Project Path="src/PaulTechGuy.MQ.Folders/PaulTechGuy.MQ.Folders.csproj" />
     <Project Path="src/PaulTechGuy.MQ.Services/PaulTechGuy.MQ.Services.csproj" />
     <Project Path="src/PaulTechGuy.MQ.App/PaulTechGuy.MQ.App.csproj" />
+    <Project Path="src/PaulTechGuy.MQ.ThemeManager/PaulTechGuy.MQ.ThemeManager.csproj" />
+    <Project Path="src/PaulTechGuy.MQ.Ui/PaulTechGuy.MQ.Ui.csproj" />
     <Project Path="src/PaulTechGuy.MQ.WebRender/PaulTechGuy.MQ.WebRender.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PaulTechGuy.MQ.Domain.Tests/PaulTechGuy.MQ.Domain.Tests.csproj" />
     <Project Path="tests/PaulTechGuy.MQ.Markdown.Tests/PaulTechGuy.MQ.Markdown.Tests.csproj" />
     <Project Path="tests/PaulTechGuy.MQ.Themes.Tests/PaulTechGuy.MQ.Themes.Tests.csproj" />
+    <Project Path="tests/PaulTechGuy.MQ.ThemeManager.Tests/PaulTechGuy.MQ.ThemeManager.Tests.csproj" />
     <Project Path="tests/PaulTechGuy.MQ.Rendering.Tests/PaulTechGuy.MQ.Rendering.Tests.csproj" />
     <Project Path="tests/PaulTechGuy.MQ.Cli.Tests/PaulTechGuy.MQ.Cli.Tests.csproj" />
     <Project Path="tests/PaulTechGuy.MQ.Docx.Tests/PaulTechGuy.MQ.Docx.Tests.csproj" />

@@ -12,10 +12,11 @@ namespace PaulTechGuy.MQ.Themes.Tests;
 /// The shared document colors: the text and background colors an author picks, one file for
 /// every theme.
 ///
-/// The slot rules in ShippedThemeTests already hold each text color to the page and body text
+/// The slots' own contrast rules already hold each text color to the page and body text
 /// to each background, because the shared slots carry contrast rules like any other. What is
-/// here is what those rules cannot say: that any text color reads on any background, that each
-/// reads on the fills a theme draws, and that no two swatches are the same color by another name.
+/// here is what those rules cannot say: that any text color reads on any background, and that no
+/// two swatches are the same color by another name. That each reads on the fills a theme draws is
+/// one of the rules a theme passes, in ThemeRules.
 /// </summary>
 public sealed partial class SharedColorsTests
 {
@@ -24,13 +25,6 @@ public sealed partial class SharedColorsTests
     /// as chosen keeps at least 0.048; below this a person starts to see one color twice.
     /// </summary>
     private const double DistinctFloor = 0.045;
-
-    /// <summary>The fills a colored word can sit on inside a document, in every theme.</summary>
-    private static readonly string[] ThemeFills =
-    [
-        "quote-fill", "table-stripe", "table-header-fill",
-        "callout-note-fill", "callout-tip-fill", "callout-important-fill", "callout-warning-fill", "callout-caution-fill",
-    ];
 
     private static readonly ThemeCatalog Catalog = ThemeCatalog.Load();
 
@@ -97,40 +91,6 @@ public sealed partial class SharedColorsTests
     }
 
     /// <summary>
-    /// A colored word in a quote, a table or a callout sits on that theme's fill. Not on
-    /// mark-fill: a palette text color inside a ==highlight== is dropped by the stylesheet,
-    /// because on some dark highlights it would read at about 2.5:1.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(Modes))]
-    public void Every_text_color_reads_on_every_themes_fills(PaletteMode mode)
-    {
-        List<string> failures = [];
-
-        foreach (ColorTheme theme in Catalog.Themes)
-        {
-            ThemePalette palette = theme.PaletteFor(mode);
-
-            foreach (string slot in ThemeFills)
-            {
-                string under = palette[slot];
-
-                foreach ((string text, string ink) in TextColors(mode))
-                {
-                    double ratio = Contrast.Ratio(ink, under);
-
-                    if (ratio < Contrast.Text)
-                    {
-                        failures.Add($"{text} {ink} on {theme.Id}.{slot} {under}: {ratio:0.00}:1");
-                    }
-                }
-            }
-        }
-
-        failures.ShouldBeEmpty(mode.ToString());
-    }
-
-    /// <summary>
     /// Every background but gray has a hue, as the highlight must: a neutral fill reads as a
     /// stain, and passes every contrast check while doing so. The same measure as mark-fill's.
     /// </summary>
@@ -139,7 +99,7 @@ public sealed partial class SharedColorsTests
     public void Every_background_but_gray_has_a_hue(PaletteMode mode) =>
         Fills(mode)
             .Where(fill => fill.Name != "gray")
-            .Where(fill => Spread(fill.Hex) < 24)
+            .Where(fill => Contrast.Spread(fill.Hex) < ThemeRules.HighlightSpread)
             .Select(fill => $"{fill.Name} {fill.Hex}")
             .ShouldBeEmpty(mode.ToString());
 
@@ -215,13 +175,6 @@ public sealed partial class SharedColorsTests
         ThemeSlots.TextColorNames.Concat(ThemeSlots.TextFillNames)
             .Where(name => name.Length == 0 || !name.All(char.IsAsciiLetterLower))
             .ShouldBeEmpty();
-
-    private static int Spread(string hex)
-    {
-        int[] channels = [Channel(hex, 1), Channel(hex, 3), Channel(hex, 5)];
-
-        return channels.Max() - channels.Min();
-    }
 
     private static int Channel(string hex, int at) =>
         int.Parse(hex.AsSpan(at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);

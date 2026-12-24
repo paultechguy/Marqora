@@ -71,35 +71,57 @@ public static class ThemeSlots
     /// <summary>The slot holding a background color, such as <c>text-fill-yellow</c>.</summary>
     public static string TextFill(string name) => $"text-fill-{name}";
 
+    /// <summary>
+    /// The revision of this list, which a theme file may carry as <c>"slots"</c>.
+    ///
+    /// It is what lets an older Marqora read a newer theme: a color it has not heard of is a
+    /// typo in a file from its own revision, and simply newer in a file from a later one. Raise
+    /// it when a slot is added or removed. A slot added after revision 1 must also be given a
+    /// color for the files that predate it, or every theme a user has made stops passing the
+    /// day the slot arrives; a removed one must go on being ignored by name.
+    /// </summary>
+    public const int Revision = 1;
+
+    /// <summary>
+    /// The fills a word an author colored can sit on, so every shared text color has to read on
+    /// each of them. Not mark-fill: a palette text color inside a ==highlight== is dropped by
+    /// the stylesheet, because on some dark highlights it would read at about 2.5:1.
+    /// </summary>
+    public static IReadOnlyList<string> ColoredTextFills { get; } =
+    [
+        "quote-fill", "table-stripe", "table-header-fill",
+        "callout-note-fill", "callout-tip-fill", "callout-important-fill", "callout-warning-fill", "callout-caution-fill",
+    ];
+
     private static readonly ContrastRule OnPage = new(Page, Contrast.Text);
     private static readonly ContrastRule LargeOnPage = new(Page, Contrast.LargeText);
     private static readonly ContrastRule OnCode = new("code-block-fill", Contrast.Text);
 
     public static IReadOnlyList<ThemeSlot> All { get; } =
     [
-        new("heading-1", HeadingsGroup, "Level 1 heading text.", LargeOnPage),
-        new("heading-2", HeadingsGroup, "Level 2 heading text.", LargeOnPage),
-        new("heading-3", HeadingsGroup, "Level 3 heading text.", LargeOnPage),
-        new("heading-4", HeadingsGroup, "Level 4 heading text.", OnPage),
-        new("heading-5", HeadingsGroup, "Level 5 heading text.", OnPage),
-        new("heading-6", HeadingsGroup, "Level 6 heading text, small and uppercase.", OnPage),
-        new("heading-rule", HeadingsGroup, "The line under a level 2 heading."),
-        new("rule", HeadingsGroup, "A horizontal rule (---)."),
+        new("heading-1", HeadingsGroup, "Level 1 heading text", "Level 1 heading text.", LargeOnPage),
+        new("heading-2", HeadingsGroup, "Level 2 heading text", "Level 2 heading text.", LargeOnPage),
+        new("heading-3", HeadingsGroup, "Level 3 heading text", "Level 3 heading text.", LargeOnPage),
+        new("heading-4", HeadingsGroup, "Level 4 heading text", "Level 4 heading text.", OnPage),
+        new("heading-5", HeadingsGroup, "Level 5 heading text", "Level 5 heading text.", OnPage),
+        new("heading-6", HeadingsGroup, "Level 6 heading text", "Level 6 heading text, small and uppercase.", OnPage),
+        new("heading-rule", HeadingsGroup, "Line under a level 2 heading", "The line under a level 2 heading."),
+        new("rule", HeadingsGroup, "Horizontal rule", "A horizontal rule (---)."),
 
-        new("link", LinksGroup, "Link text.", OnPage),
-        new("link-underline", LinksGroup, "The quiet line under a link at rest; hover draws it in the link color."),
+        new("link", LinksGroup, "Link text", "Link text.", OnPage),
+        new("link-underline", LinksGroup, "Link underline", "The quiet line under a link at rest; hover draws it in the link color."),
 
-        new("strong", EmphasisGroup, "Bold text.", OnPage),
-        new("emphasis", EmphasisGroup, "Italic text.", OnPage),
+        new("strong", EmphasisGroup, "Bold text", "Bold text.", OnPage),
+        new("emphasis", EmphasisGroup, "Italic text", "Italic text.", OnPage),
 
-        new("list-marker", ListsGroup, "Bullets and the numbers of an ordered list.", OnPage),
-        new("task-check", ListsGroup, "A ticked task list checkbox: its fill, with the tick cut out so the page shows through.", new ContrastRule(Page, Contrast.NonText)),
-        new("task-box", ListsGroup, "The border of an unticked task list checkbox: task-check about 75% over the page, darker if 3:1 needs it.", new ContrastRule(Page, Contrast.NonText)),
-        new("footnote-ref", ListsGroup, "The superscript footnote number in the text.", OnPage),
+        new("list-marker", ListsGroup, "List marker", "Bullets and the numbers of an ordered list.", OnPage),
+        new("task-check", ListsGroup, "Ticked task box", "A ticked task list checkbox: its fill, with the tick cut out so the page shows through.", new ContrastRule(Page, Contrast.NonText)),
+        new("task-box", ListsGroup, "Unticked task box border", "The border of an unticked task list checkbox: task-check about 75% over the page, darker if 3:1 needs it.", new ContrastRule(Page, Contrast.NonText)),
+        new("footnote-ref", ListsGroup, "Footnote number", "The superscript footnote number in the text.", OnPage),
 
-        new("quote-bar", QuotesGroup, "The bar down the left of a blockquote."),
-        new("quote-fill", QuotesGroup, "Behind a blockquote's text; the page color for none."),
-        new("quote-text", QuotesGroup, "A blockquote's text.", new ContrastRule("quote-fill", Contrast.Text)),
+        new("quote-bar", QuotesGroup, "Quote bar", "The bar down the left of a blockquote."),
+        new("quote-fill", QuotesGroup, "Quote background", "Behind a blockquote's text; the page color for none."),
+        new("quote-text", QuotesGroup, "Quote text", "A blockquote's text.", new ContrastRule("quote-fill", Contrast.Text)),
 
         .. Callout("note", "A Note callout"),
         .. Callout("tip", "A Tip callout"),
@@ -107,54 +129,56 @@ public static class ThemeSlots
         .. Callout("warning", "A Warning callout"),
         .. Callout("caution", "A Caution callout"),
 
-        new("table-header-fill", TablesGroup, "Behind the header row."),
-        new("table-header-text", TablesGroup, "Header row text.", new ContrastRule("table-header-fill", Contrast.Text)),
-        new("table-header-rule", TablesGroup, "The heavier line under the header row."),
-        new("table-border", TablesGroup, "Cell borders."),
-        new("table-stripe", TablesGroup, "Behind every other body row."),
+        new("table-header-fill", TablesGroup, "Table header background", "Behind the header row."),
+        new("table-header-text", TablesGroup, "Table header text", "Header row text.", new ContrastRule("table-header-fill", Contrast.Text)),
+        new("table-header-rule", TablesGroup, "Line under a table header", "The heavier line under the header row."),
+        new("table-border", TablesGroup, "Table border", "Cell borders."),
+        new("table-stripe", TablesGroup, "Table stripe", "Behind every other body row."),
 
-        new("code-inline-text", CodeGroup, "Inline code text.", new ContrastRule("code-inline-fill", Contrast.Text)),
-        new("code-inline-fill", CodeGroup, "Behind inline code."),
-        new("code-inline-border", CodeGroup, "The outline around inline code."),
-        new("code-block-text", CodeGroup, "Code block text that no syntax color claims.", OnCode),
-        new("code-block-fill", CodeGroup, "Behind a code block."),
-        new("code-block-border", CodeGroup, "The outline around a code block."),
+        new("code-inline-text", CodeGroup, "Inline code text", "Inline code text.", new ContrastRule("code-inline-fill", Contrast.Text)),
+        new("code-inline-fill", CodeGroup, "Inline code background", "Behind inline code."),
+        new("code-inline-border", CodeGroup, "Inline code border", "The outline around inline code."),
+        new("code-block-text", CodeGroup, "Code block text", "Code block text that no syntax color claims.", OnCode),
+        new("code-block-fill", CodeGroup, "Code block background", "Behind a code block."),
+        new("code-block-border", CodeGroup, "Code block border", "The outline around a code block."),
 
-        new("syntax-keyword", SyntaxGroup, "Keywords: if, return, class, and the language's own variables such as this.", OnCode),
-        new("syntax-type", SyntaxGroup, "Type names.", OnCode),
-        new("syntax-function", SyntaxGroup, "Function, method and class names where they are declared.", OnCode),
-        new("syntax-variable", SyntaxGroup, "Variables.", OnCode),
-        new("syntax-number", SyntaxGroup, "Numbers and literals, attributes, operators, selectors, and a markdown section.", OnCode),
-        new("syntax-string", SyntaxGroup, "Strings and regular expressions.", OnCode),
-        new("syntax-builtin", SyntaxGroup, "Built-ins and symbols, and a list bullet inside a markdown block.", OnCode),
-        new("syntax-comment", SyntaxGroup, "Comments.", OnCode),
-        new("syntax-tag", SyntaxGroup, "Tag and element names, and quotes.", OnCode),
-        new("syntax-punctuation", SyntaxGroup, "Punctuation.", OnCode),
-        new("syntax-addition", SyntaxGroup, "An added line in a diff.", new ContrastRule("syntax-addition-fill", Contrast.Text)),
-        new("syntax-addition-fill", SyntaxGroup, "Behind an added line in a diff."),
-        new("syntax-deletion", SyntaxGroup, "A removed line in a diff.", new ContrastRule("syntax-deletion-fill", Contrast.Text)),
-        new("syntax-deletion-fill", SyntaxGroup, "Behind a removed line in a diff."),
+        new("syntax-keyword", SyntaxGroup, "Code keyword", "Keywords: if, return, class, and the language's own variables such as this.", OnCode),
+        new("syntax-type", SyntaxGroup, "Code type name", "Type names.", OnCode),
+        new("syntax-function", SyntaxGroup, "Code function name", "Function, method and class names where they are declared.", OnCode),
+        new("syntax-variable", SyntaxGroup, "Code variable", "Variables.", OnCode),
+        new("syntax-number", SyntaxGroup, "Code number", "Numbers and literals, attributes, operators, selectors, and a markdown section.", OnCode),
+        new("syntax-string", SyntaxGroup, "Code string", "Strings and regular expressions.", OnCode),
+        new("syntax-builtin", SyntaxGroup, "Code built-in name", "Built-ins and symbols, and a list bullet inside a markdown block.", OnCode),
+        new("syntax-comment", SyntaxGroup, "Code comment", "Comments.", OnCode),
+        new("syntax-tag", SyntaxGroup, "Code tag name", "Tag and element names, and quotes.", OnCode),
+        new("syntax-punctuation", SyntaxGroup, "Code punctuation", "Punctuation.", OnCode),
+        new("syntax-addition", SyntaxGroup, "Added line text", "An added line in a diff.", new ContrastRule("syntax-addition-fill", Contrast.Text)),
+        new("syntax-addition-fill", SyntaxGroup, "Added line background", "Behind an added line in a diff."),
+        new("syntax-deletion", SyntaxGroup, "Removed line text", "A removed line in a diff.", new ContrastRule("syntax-deletion-fill", Contrast.Text)),
+        new("syntax-deletion-fill", SyntaxGroup, "Removed line background", "Behind a removed line in a diff."),
 
-        new("mark-fill", HighlightGroup, "Behind ==highlighted== text.", new ContrastRule(BodyText, Contrast.Text)),
+        new("mark-fill", HighlightGroup, "Highlight", "Behind ==highlighted== text.", new ContrastRule(BodyText, Contrast.Text)),
 
-        new("diagram-primary", DiagramsGroup, "Diagram node fill."),
-        new("diagram-primary-border", DiagramsGroup, "Diagram node outline."),
-        new("diagram-primary-text", DiagramsGroup, "Text in a diagram node.", new ContrastRule("diagram-primary", Contrast.Text)),
-        new("diagram-secondary", DiagramsGroup, "Second node fill, which mermaid uses for alternates and some diagram kinds."),
-        new("diagram-tertiary", DiagramsGroup, "Third node fill, used for clusters and backgrounds."),
-        new("diagram-line", DiagramsGroup, "Diagram lines and arrows."),
-        new("diagram-note", DiagramsGroup, "Diagram note fill."),
-        new("diagram-note-text", DiagramsGroup, "Text in a diagram note.", new ContrastRule("diagram-note", Contrast.Text)),
+        new("diagram-primary", DiagramsGroup, "Diagram node background", "Diagram node fill."),
+        new("diagram-primary-border", DiagramsGroup, "Diagram node border", "Diagram node outline."),
+        new("diagram-primary-text", DiagramsGroup, "Diagram text", "Text in a diagram node.", new ContrastRule("diagram-primary", Contrast.Text)),
+        new("diagram-secondary", DiagramsGroup, "Second diagram background", "Second node fill, which mermaid uses for alternates and some diagram kinds."),
+        new("diagram-tertiary", DiagramsGroup, "Third diagram background", "Third node fill, used for clusters and backgrounds."),
+        new("diagram-line", DiagramsGroup, "Diagram line", "Diagram lines and arrows."),
+        new("diagram-note", DiagramsGroup, "Diagram note background", "Diagram note fill."),
+        new("diagram-note-text", DiagramsGroup, "Diagram note text", "Text in a diagram note.", new ContrastRule("diagram-note", Contrast.Text)),
 
         .. TextColorNames.Select(name => new ThemeSlot(
             TextColor(name),
             SharedGroup,
+            $"Text colored {name}",
             $"Shared, not set by a theme: text an author colored {name} (mq-{name}).",
             OnPage,
             Shared: true)),
         .. TextFillNames.Select(name => new ThemeSlot(
             TextFill(name),
             SharedGroup,
+            $"Background colored {name}",
             $"Shared, not set by a theme: behind text an author gave a {name} background (mq-bg-{name}).",
             new ContrastRule(BodyText, Contrast.Text),
             Shared: true)),
@@ -182,12 +206,13 @@ public static class ThemeSlots
     private static ThemeSlot[] Callout(string kind, string name)
     {
         string fill = $"callout-{kind}-fill";
+        string label = $"{string.Concat(kind[..1].ToUpperInvariant(), kind[1..])} callout";
 
         return
         [
-            new($"callout-{kind}-bar", CalloutsGroup, $"{name}'s bar down the left edge."),
-            new(fill, CalloutsGroup, $"Behind {LowerFirst(name)}'s text."),
-            new($"callout-{kind}-title", CalloutsGroup, $"{name}'s title and icon.", new ContrastRule(fill, Contrast.Text)),
+            new($"callout-{kind}-bar", CalloutsGroup, $"{label} bar", $"{name}'s bar down the left edge."),
+            new(fill, CalloutsGroup, $"{label} background", $"Behind {LowerFirst(name)}'s text."),
+            new($"callout-{kind}-title", CalloutsGroup, $"{label} title", $"{name}'s title and icon.", new ContrastRule(fill, Contrast.Text)),
         ];
     }
 

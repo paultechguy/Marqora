@@ -175,23 +175,16 @@ public static class Program
         builder.Services.AddMarqoraFolio();
         builder.Services.AddMarqoraServices(AppVersion.Current, welcomeRequested);
 
-        // The color themes are read once, from the files embedded in the Themes library, which
-        // has no container of its own to register with. A theme file with a fault still loads -
-        // the catalog fills its gaps from Default - and the fault is logged here rather than lost.
-        builder.Services.AddSingleton(sp =>
+        // The color themes come from the repositories' ThemeLibrary: the ones that ship and the
+        // user's own. The exporters below the app take the catalog in force at the moment they
+        // ask, rather than the library, which marqora-cli has no use for.
+        builder.Services.AddSingleton<Func<ThemeCatalog>>(sp =>
         {
-            ThemeCatalog catalog = ThemeCatalog.Load();
-            Microsoft.Extensions.Logging.ILogger<ThemeCatalog> log =
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ThemeCatalog>>();
+            ThemeLibrary library = sp.GetRequiredService<ThemeLibrary>();
 
-            foreach (string problem in catalog.Problems)
-            {
-                // Spelled out: this file imports Serilog, whose ILogger the short form would collide with.
-                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(log, "Color theme: {Problem}", problem);
-            }
-
-            return catalog;
+            return () => library.Current;
         });
+        builder.Services.AddSingleton<ColorThemeWatcher>();
 
         // UI-layer implementations of the shared abstractions.
         builder.Services.AddSingleton<IFileDialogService, FileDialogService>();

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 using Windows.UI;
 

@@ -6,6 +6,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Analysis;
 using PaulTechGuy.MQ.Abstractions.Editing;
@@ -48,7 +49,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IFileDialogService _fileDialogs;
     private readonly IDialogService _dialogs;
     private readonly IThemeService _themeService;
-    private readonly ThemeCatalog _colorThemes;
+    private readonly ThemeLibrary _colorThemes;
+    private readonly ColorThemeWatcher _colorThemeWatcher;
     private readonly IUiDispatcher _ui;
     private readonly HtmlExportJob _htmlJob;
     private readonly WordExportJob _wordJob;
@@ -843,7 +845,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IFileDialogService fileDialogs,
         IDialogService dialogs,
         IThemeService theme,
-        ThemeCatalog colorThemes,
+        ThemeLibrary colorThemes,
+        ColorThemeWatcher colorThemeWatcher,
         IUiDispatcher ui,
         HtmlExportJob htmlJob,
         WordExportJob wordJob,
@@ -892,6 +895,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _themeService = theme;
         _colorThemes = colorThemes;
+        _colorThemeWatcher = colorThemeWatcher;
         _ui = ui;
         _htmlJob = htmlJob;
         _wordJob = wordJob;
@@ -1110,17 +1114,46 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private string _colorThemeId = ThemeCatalog.DefaultId;
 
-    /// <summary>Every color theme, in gallery order: Default first, then by name.</summary>
-    public IReadOnlyList<ColorTheme> ColorThemes => _colorThemes.Themes;
+    /// <summary>Every color theme: Default first, then by name.</summary>
+    public IReadOnlyList<ColorTheme> ColorThemes => _colorThemes.Current.Themes;
 
     /// <summary>
-    /// The theme the user named for exports, or null for the same theme as the screen. See
-    /// <see cref="AppSettings.ExportColorTheme"/>.
+    /// The themes the user made. Wherever themes are listed to choose from, these come first and
+    /// apart, or they are lost among the ones that ship.
     /// </summary>
-    public string? ExportColorThemeChoice { get; private set; }
+    public IEnumerable<ColorTheme> UserColorThemes => _colorThemes.Current.UserThemes;
+
+    /// <summary>The themes that ship, Default first.</summary>
+    public IEnumerable<ColorTheme> BuiltInColorThemes => _colorThemes.Current.BuiltInThemes;
+
+    /// <summary>True for a theme the user made, rather than one that ships.</summary>
+    public bool IsUserColorTheme(string themeId) => _colorThemes.Current.IsUserTheme(themeId);
+
+    /// <summary>
+    /// The theme the user named for exports, or null for the same theme as the screen - and for
+    /// one that is not there. See <see cref="AppSettings.ExportColorTheme"/>.
+    /// </summary>
+    public string? ExportColorThemeChoice => Existing(_settings.Current.ExportColorTheme);
 
     /// <summary>The theme exports are drawn in: the one named for them, or else the screen's.</summary>
-    public string ExportColorThemeId => _colorThemes.Find(ExportColorThemeChoice ?? ColorThemeId).Id;
+    public string ExportColorThemeId => ChosenColorThemes.Export.Id;
+
+    /// <summary>
+    /// The id saved for the screen when there is no such theme, or null. It stays saved until
+    /// another is picked, so a theme that comes back is in force again.
+    /// </summary>
+    public string? MissingColorThemeId => Missing(_settings.Current.ColorTheme);
+
+    /// <summary>As <see cref="MissingColorThemeId"/>, for the export theme.</summary>
+    public string? MissingExportColorThemeId => Missing(_settings.Current.ExportColorTheme);
+
+    private ThemeChoice ChosenColorThemes =>
+        ThemeChoice.Resolve(_colorThemes.Current, _settings.Current.ColorTheme, _settings.Current.ExportColorTheme);
+
+    private string? Existing(string? themeId) => _colorThemes.Current.Contains(themeId) ? themeId : null;
+
+    private string? Missing(string? themeId) =>
+        string.IsNullOrEmpty(themeId) || _colorThemes.Current.Contains(themeId) ? null : themeId;
 
     public string ZoomLabel => $"{ActiveZoomPercent}%";
 
@@ -1160,8 +1193,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         ViewMode = current.ViewMode;
         Theme = current.Theme;
-        ColorThemeId = _colorThemes.Find(current.ColorTheme).Id;
-        ExportColorThemeChoice = _colorThemes.Contains(current.ExportColorTheme) ? current.ExportColorTheme : null;
+        ColorThemeId = ChosenColorThemes.Screen.Id;
+        _colorThemes.Changed += OnColorThemesChanged;
+        _colorThemeWatcher.EnsureWatching();
         ScrollSyncEnabled = current.ScrollSyncEnabled;
 
         // A name the palette no longer has, or one typed into the settings file, falls back.
@@ -4692,13 +4726,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Puts a color theme in force for every document and remembers it, without touching
-    /// focus - for the preferences dialog, as <see cref="ApplyTheme"/> is.
-    ///
-    /// Default is saved as no choice at all, so the settings file names a theme only when one
-    /// was picked, and Default's id lives in one place.
-    /// </summary>
-    /// <summary>
     /// Shows a color theme on the preview without choosing it - the theme gallery's hover.
     /// Nothing is saved and <see cref="ColorThemeId"/> does not move, so the gallery can put
     /// the chosen theme back with <see cref="EndColorThemePreviewAsync"/>.
@@ -4710,48 +4737,108 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public Task EndColorThemePreviewAsync() =>
         _host?.SetColorThemeAsync(ColorThemeId) ?? Task.CompletedTask;
 
-    public async Task ApplyColorThemeAsync(string? themeId)
+    /// <summary>
+    /// Puts a color theme in force for every document and remembers it, without touching
+    /// focus - for the preferences dialog, as <see cref="ApplyTheme"/> is.
+    ///
+    /// Default is saved as no choice at all, so the settings file names a theme only when one
+    /// was picked, and Default's id lives in one place. A theme that has gone since it was
+    /// listed is refused, not saved as the Default it would fall back to.
+    /// </summary>
+    public Task ApplyColorThemeAsync(string? themeId)
     {
-        string id = _colorThemes.Find(themeId).Id;
-
-        ColorThemeId = id;
-
-        _settings.Update(s => s with { ColorTheme = id == ThemeCatalog.DefaultId ? null : id });
-
-        OnPropertyChanged(nameof(ExportColorThemeId));
-
-        if (_host is not null)
+        if (RefuseMissingColorTheme(themeId))
         {
-            await _host.SetColorThemeAsync(id).ConfigureAwait(true);
-
-            // Exports follow the screen unless a theme was named for them.
-            if (ExportColorThemeChoice is null)
-            {
-                await _host.SetExportColorThemeAsync(ExportColorThemeId).ConfigureAwait(true);
-            }
+            return Task.CompletedTask;
         }
+
+        // Before the settings, whose change an open Preferences window answers by reading this.
+        ColorThemeId = themeId ?? ThemeCatalog.DefaultId;
+
+        _settings.Update(s => s with { ColorTheme = themeId == ThemeCatalog.DefaultId ? null : themeId });
+
+        return ShowChosenColorThemesAsync();
     }
 
     /// <summary>
     /// Names the theme exports are drawn in, or null for the screen's, and remembers it. For the
     /// preferences dialog, the one place it is chosen.
     /// </summary>
-    public async Task ApplyExportColorThemeAsync(string? themeId)
+    public Task ApplyExportColorThemeAsync(string? themeId)
     {
-        ExportColorThemeChoice = _colorThemes.Contains(themeId) ? themeId : null;
+        if (RefuseMissingColorTheme(themeId))
+        {
+            return Task.CompletedTask;
+        }
+
+        _settings.Update(s => s with { ExportColorTheme = themeId });
+
+        return ShowChosenColorThemesAsync();
+    }
+
+    /// <summary>
+    /// Puts in force whatever the settings name, leaving what they name alone. For settings
+    /// that arrive whole - Preferences canceled, reset or imported - which may name a theme
+    /// this machine does not have.
+    /// </summary>
+    public async Task ShowChosenColorThemesAsync()
+    {
+        ThemeChoice chosen = ChosenColorThemes;
+
+        ColorThemeId = chosen.Screen.Id;
 
         OnPropertyChanged(nameof(ExportColorThemeChoice));
         OnPropertyChanged(nameof(ExportColorThemeId));
 
-        string? choice = ExportColorThemeChoice;
-
-        _settings.Update(s => s with { ExportColorTheme = choice });
-
         if (_host is not null)
         {
-            await _host.SetExportColorThemeAsync(ExportColorThemeId).ConfigureAwait(true);
+            await _host.SetColorThemeAsync(chosen.Screen.Id).ConfigureAwait(true);
+            await _host.SetExportColorThemeAsync(chosen.Export.Id).ConfigureAwait(true);
         }
     }
+
+    private bool RefuseMissingColorTheme(string? themeId)
+    {
+        if (themeId is null || _colorThemes.Current.Contains(themeId))
+        {
+            return false;
+        }
+
+        StatusText = "That color theme is no longer available.";
+
+        // The item clicked has marked itself as chosen; this puts the marks back.
+        OnPropertyChanged(nameof(ColorThemeId));
+
+        return true;
+    }
+
+    /// <summary>
+    /// The gallery is about to list the themes: makes sure the folder is still being followed,
+    /// and reads it now if it was not.
+    /// </summary>
+    public void RefreshColorThemes() => _colorThemeWatcher.EnsureWatching();
+
+    /// <summary>
+    /// One of the user's own themes was added, edited or removed. The ids are worked out again
+    /// from the settings, because the one in force may have gone, or come back.
+    /// </summary>
+    private void OnColorThemesChanged(object? sender, EventArgs e)
+    {
+        ThemeChoice chosen = ChosenColorThemes;
+
+        // Before the ids: the page has to have the palettes an id is about to name.
+        _ = _host?.ReloadColorThemesAsync(chosen.Screen.Id, chosen.Export.Id);
+
+        OnPropertyChanged(nameof(ColorThemes));
+
+        ColorThemeId = chosen.Screen.Id;
+
+        OnPropertyChanged(nameof(ExportColorThemeChoice));
+        OnPropertyChanged(nameof(ExportColorThemeId));
+    }
+
+    /// <summary>A theme that changes during an export waits for the end of it.</summary>
+    partial void OnIsBusyChanged(bool value) => _colorThemeWatcher.Held = value;
 
     /// <summary>
     /// Switches theme without touching focus, for the preferences dialog. See the note above
@@ -8886,7 +8973,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         setup,
                         layout,
                         ImagesFor(document),
-                        _colorThemes.Find(ExportColorThemeId)))
+                        ChosenColorThemes.Export))
                 .ConfigureAwait(true);
 
             IReadOnlyList<ExportIssue> issues = outcome.Issues;

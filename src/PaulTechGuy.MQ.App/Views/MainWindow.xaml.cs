@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Services;
@@ -49,7 +50,7 @@ public sealed partial class MainWindow : Window
     private readonly IImageWindowService _imageWindows;
     private readonly IFindAllWindowService _findAll;
     private readonly IPreferencesDialogService _preferencesDialogs;
-    private readonly ThemeCatalog _colorThemes;
+    private readonly ThemeLibrary _colorThemes;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<MainWindow> _logger;
 
@@ -86,7 +87,7 @@ public sealed partial class MainWindow : Window
         IImageWindowService imageWindows,
         IFindAllWindowService findAll,
         IPreferencesDialogService preferencesDialogs,
-        ThemeCatalog colorThemes,
+        ThemeLibrary colorThemes,
         ILoggerFactory loggerFactory,
         ILogger<MainWindow> logger)
     {
@@ -112,7 +113,8 @@ public sealed partial class MainWindow : Window
         _context.Window = this;
 
         ConfigureChrome();
-        BuildColorThemeChoices();
+        FillColorThemeMenu();
+        WireColorThemeGallery();
         InitializeTextColors();
         RegisterAccelerators();
 #if DEBUG
@@ -1087,6 +1089,11 @@ public sealed partial class MainWindow : Window
 
             case nameof(MainViewModel.ActiveTab):
                 ApplySelectionFromViewModel();
+                break;
+
+            case nameof(MainViewModel.ColorThemes):
+                FillColorThemeMenu();
+                ResumeGalleryPreview();
                 break;
 
             case nameof(MainViewModel.ColorThemeId):

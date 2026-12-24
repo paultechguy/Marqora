@@ -17,6 +17,13 @@
 
 .EXAMPLE
     pwsh .\build\New-AppIcon.ps1
+
+.EXAMPLE
+    pwsh .\build\New-AppIcon.ps1 `
+        -Source .\src\PaulTechGuy.MQ.ThemeManager\Assets\ThemeManagerLogo.png `
+        -Destination .\src\PaulTechGuy.MQ.ThemeManager\Assets\ThemeManagerLogo.ico
+
+    The theme manager's icon.
 #>
 [CmdletBinding()]
 param(

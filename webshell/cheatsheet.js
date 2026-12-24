@@ -62,6 +62,9 @@
   var screenThemeId = '';
   var exportThemeId = '';
 
+  /* True while the diagrams are in older colors than the page; see setTheme. */
+  var diagramsHeld = false;
+
   /* Set once the content has been rendered and any saved scroll offset restored. */
   var contentReady = false;
 
@@ -531,7 +534,8 @@
       var redraw = false;
 
       if (p.colorTheme && p.colorThemeId) {
-        var key = p.colorThemeId + '|' + (p.exportColorThemeId || p.colorThemeId);
+        // With the revision, because one of the user's own themes can be edited and keep its id.
+        var key = p.colorThemeId + '|' + (p.exportColorThemeId || p.colorThemeId) + '|' + (p.colorThemeRevision || 0);
 
         if (key !== colorThemeKey) {
           colorTheme = p.colorTheme;
@@ -553,7 +557,20 @@
         redraw = true;
       }
 
-      if (redraw) { redrawDiagrams(); }
+      /*
+        The theme manager shows this page too, with a sample in it, and sends a color for every
+        step of a drag. It asks for the diagrams to be left until the color settles, then sends
+        the same colors once more without asking.
+      */
+      if (redraw && p.holdDiagrams) {
+        diagramsHeld = true;
+        return;
+      }
+
+      if (redraw || diagramsHeld) {
+        diagramsHeld = false;
+        redrawDiagrams();
+      }
     },
 
     /*

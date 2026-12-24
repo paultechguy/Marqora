@@ -3,10 +3,10 @@
 
 using Microsoft.UI.Xaml;
 
-namespace PaulTechGuy.MQ.App.Views;
+namespace PaulTechGuy.MQ.Ui;
 
 /// <summary>
-/// The vocabulary App.xaml states - the buttons, and the row a navigable list draws - reachable
+/// The vocabulary Themes/Buttons.xaml states - the buttons and the metrics they share - reachable
 /// from the windows that are built in code.
 ///
 /// Code cannot write {StaticResource} - that is a XAML markup extension - so a code-built window
@@ -30,7 +30,7 @@ namespace PaulTechGuy.MQ.App.Views;
 /// in code resolves against the application's theme, which is the operating system's rather than
 /// the one the user chose in Marqora. See PaletteWindow.SurfaceBrush.
 /// </summary>
-internal static class MqStyles
+public static class MqStyles
 {
     /// <summary>A quiet toolbar button: no chrome until the pointer arrives.</summary>
     public static Style ToolButton => Style("MqToolButtonStyle");
@@ -53,18 +53,6 @@ internal static class MqStyles
     /// <summary>A split action standing in an action row.</summary>
     public static Style CommandDropDown => Style("MqCommandDropDownStyle");
 
-    /// <summary>
-    /// A row in a list that is navigated rather than edited, selected plainly enough to be
-    /// found while the keyboard is somewhere else.
-    /// </summary>
-    public static Style ListRow => Style("MqListRowStyle");
-
-    /// <summary>
-    /// The folder panel's row: the list row's plate, with the teal bar on the active document
-    /// (the "Active" state) rather than on selection.
-    /// </summary>
-    public static Style TreeRow => Style("MqTreeRowStyle");
-
     /// <summary>A side panel's header button: fold, menu, pin, X. Its glyph takes <see cref="PanelIcon"/>.</summary>
     public static Style PanelButton => Style("MqPanelButtonStyle");
 
@@ -73,6 +61,15 @@ internal static class MqStyles
 
     /// <summary>The Link tier: reads as text, grows a hit target on hover. Wear it on a HandCursorButton.</summary>
     public static Style PathLink => Style("MqPathLinkStyle");
+
+    /// <summary>Quieter, smaller text beside something.</summary>
+    public static Style CaptionText => Style("MqCaptionTextStyle");
+
+    /// <summary>A message about something that went wrong, in Windows' critical color.</summary>
+    public static Style ErrorText => Style("MqErrorTextStyle");
+
+    /// <summary><see cref="ErrorText"/> at the size of a caption.</summary>
+    public static Style ErrorCaptionText => Style("MqErrorCaptionTextStyle");
 
     /// <summary>The gap between buttons in a row.</summary>
     public static double ButtonGroupSpacing => Number("MqButtonGroupSpacing");
@@ -96,23 +93,28 @@ internal static class MqStyles
         _ = CommandButton;
         _ = PrimaryCommandButton;
         _ = CommandDropDown;
-        _ = ListRow;
-        _ = TreeRow;
         _ = PanelButton;
         _ = PanelIcon;
         _ = PathLink;
+        _ = CaptionText;
+        _ = ErrorText;
+        _ = ErrorCaptionText;
         _ = ButtonGroupSpacing;
         _ = FormRowHeight;
     }
 
-    private static Style Style(string key) =>
+    /// <summary>
+    /// A style by its key, for a program that has shared styles of its own beside these. It
+    /// throws, naming the key, when there is none.
+    /// </summary>
+    public static Style Style(string key) =>
         Lookup(key) as Style
-            ?? throw new InvalidOperationException($"App.xaml has no Style with the key '{key}'.");
+            ?? throw new InvalidOperationException($"The application has no Style with the key '{key}'.");
 
     private static double Number(string key) =>
         Lookup(key) is double value
             ? value
-            : throw new InvalidOperationException($"App.xaml has no x:Double with the key '{key}'.");
+            : throw new InvalidOperationException($"The application has no x:Double with the key '{key}'.");
 
     private static object? Lookup(string key)
     {
@@ -123,9 +125,7 @@ internal static class MqStyles
 
                 TryGetValue and ContainsKey look only at a dictionary's own entries, while the
                 indexer performs the full lookup - merged dictionaries and the active theme
-                dictionary included. Every key here is an own entry of Application.Resources
-                today, but the difference is a trap not worth leaving for whoever first moves
-                one into a merged file.
+                dictionary included, and a merged dictionary is where these are.
             */
             return Application.Current.Resources[key];
         }

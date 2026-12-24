@@ -55,6 +55,10 @@ public sealed class AppPaths : IAppPaths
 
     public string SnippetsDirectory => Path.Combine(DataDirectory, "snippets");
 
+    public string ThemesDirectory => Path.Combine(DataDirectory, "themes");
+
+    public string ThemeDraftsDirectory => Path.Combine(DataDirectory, "theme-drafts");
+
     public string RecycleDirectory => Path.Combine(DataDirectory, "recycle");
 
     public string WebAssetsDirectory { get; }
@@ -74,5 +78,7 @@ public sealed class AppPaths : IAppPaths
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(LogDirectory);
         Directory.CreateDirectory(SnippetsDirectory);
+        Directory.CreateDirectory(ThemesDirectory);
+        Directory.CreateDirectory(ThemeDraftsDirectory);
     }
 }

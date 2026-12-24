@@ -28,4 +28,9 @@
     <EmbeddedResource Include="Shared\*.json" LogicalName="shared/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The tests reach the single-color check and the OKLab math directly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="PaulTechGuy.MQ.Themes.Tests" />
+  </ItemGroup>
+
 </Project>

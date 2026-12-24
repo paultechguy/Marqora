@@ -26,7 +26,7 @@
 
 /*
   The zoom strip's buttons: the Compact chrome tier from docs/Button-App-Standards.md, and
-  the only buttons in the whole web layer. They mirror MqCompactToolButtonStyle in App.xaml.
+  the only buttons in the whole web layer. They mirror MqCompactToolButtonStyle in Buttons.xaml.
 
   Compact rather than the 34 the main window's chrome wears, and for the same reason the
   native palette toolbars are: this window's floor is 320x240, and a taller strip takes

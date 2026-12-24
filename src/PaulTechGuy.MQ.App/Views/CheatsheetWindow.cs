@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.Web.WebView2.Core;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
@@ -55,11 +56,11 @@ public sealed partial class CheatsheetWindow : PaletteWindow
     private readonly IMarkdownRenderer _renderer;
     private readonly ISettingsService _settings;
     private readonly IThemeService _theme;
-    private readonly ThemeCatalog _colorThemes;
+    private readonly ThemeLibrary _colorThemes;
     private readonly ILogger<CheatsheetWindow> _logger;
 
     /// <summary>The color theme and export theme last sent, so a settings change that touches neither sends nothing.</summary>
-    private (string Screen, string Export) _sentColorThemes;
+    private (string Screen, string Export, int Revision) _sentColorThemes;
 
     private readonly WebView2 _webView = new();
 
@@ -81,7 +82,7 @@ public sealed partial class CheatsheetWindow : PaletteWindow
         IMarkdownRenderer renderer,
         ISettingsService settings,
         IThemeService theme,
-        ThemeCatalog colorThemes,
+        ThemeLibrary colorThemes,
         IntPtr ownerHandle,
         ILogger<CheatsheetWindow> logger)
         : base("Cheatsheet", DefaultMinimumWidth, DefaultMinimumHeight, settings, theme, ownerHandle, logger)
@@ -113,6 +114,7 @@ public sealed partial class CheatsheetWindow : PaletteWindow
 
         _theme.EffectiveThemeChanged += OnEffectiveThemeChanged;
         _settings.SettingsChanged += OnSettingsChanged;
+        _colorThemes.Changed += OnColorThemesChanged;
     }
 
     /// <summary>Where the cheatsheet was last left. See <see cref="AppSettings.CheatsheetPlacement"/>.</summary>
@@ -483,7 +485,7 @@ public sealed partial class CheatsheetWindow : PaletteWindow
     {
         (ColorTheme screen, ColorTheme export) = ChosenColorThemes(_settings.Current);
 
-        _sentColorThemes = (screen.Id, export.Id);
+        _sentColorThemes = (screen.Id, export.Id, _colorThemes.Revision);
 
         Send(
             "setTheme",
@@ -496,22 +498,16 @@ public sealed partial class CheatsheetWindow : PaletteWindow
                 colorTheme = ColorThemePayloads.Palettes(screen),
                 exportColorThemeId = export.Id,
                 exportColorTheme = ColorThemePayloads.Palettes(export),
+                colorThemeRevision = _colorThemes.Revision,
             });
     }
 
-    /// <summary>
-    /// The theme on screen and the one exports are drawn in, read from settings the way
-    /// MainViewModel reads them: an export theme that is not in the catalog means the screen's.
-    /// </summary>
-    private (ColorTheme Screen, ColorTheme Export) ChosenColorThemes(AppSettings settings)
-    {
-        ColorTheme screen = _colorThemes.Find(settings.ColorTheme);
-        ColorTheme export = _colorThemes.Contains(settings.ExportColorTheme)
-            ? _colorThemes.Find(settings.ExportColorTheme)
-            : screen;
+    /// <summary>The theme on screen and the one exports are drawn in.</summary>
+    private ThemeChoice ChosenColorThemes(AppSettings settings) =>
+        ThemeChoice.Resolve(_colorThemes.Current, settings.ColorTheme, settings.ExportColorTheme);
 
-        return (screen, export);
-    }
+    /// <summary>One of the user's own themes was added, edited or removed.</summary>
+    private void OnColorThemesChanged(object? sender, EventArgs e) => OnSettingsChanged(sender, _settings.Current);
 
     /// <summary>
     /// Follows a color theme or export theme the user chose, from the gallery, the View menu or
@@ -522,7 +518,7 @@ public sealed partial class CheatsheetWindow : PaletteWindow
     {
         (ColorTheme screen, ColorTheme export) = ChosenColorThemes(settings);
 
-        if ((screen.Id, export.Id) == _sentColorThemes)
+        if ((screen.Id, export.Id, _colorThemes.Revision) == _sentColorThemes)
         {
             return;
         }
@@ -634,6 +630,7 @@ public sealed partial class CheatsheetWindow : PaletteWindow
 
         _theme.EffectiveThemeChanged -= OnEffectiveThemeChanged;
         _settings.SettingsChanged -= OnSettingsChanged;
+        _colorThemes.Changed -= OnColorThemesChanged;
         AppWindow.Changed -= OnAppWindowChanged;
 
         if (_webView.CoreWebView2 is { } core)

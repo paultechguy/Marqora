@@ -74,7 +74,7 @@ internal static class FolioVerb
         bool dryRun = parse.GetValue(options.DryRun);
 
         SettingsSource settings = await SettingsSource.LoadAsync(context).ConfigureAwait(false);
-        ResolvedTheme theme = ThemeResolver.Resolve(parse.GetValue(options.Theme), settings, context.Environment.Themes());
+        ResolvedTheme theme = context.Themes.Resolve(parse.GetValue(options.Theme), settings);
 
         (IReadOnlyList<InputFile> files, ExitCode resolved) = Documents.Resolve(context, parse, options.Inputs, InputOrder.AsNamed);
 
@@ -416,7 +416,7 @@ internal static class FolioVerb
         // settings: the theme this run resolved is put there, as export html does.
         AppSettings fixedSettings = settings.Settings with { ExportColorTheme = theme.Theme.Id };
 
-        var packager = new RenderedHtmlPackager(context.Environment.AppPaths(), context.Environment.Themes(), new FixedSettings(fixedSettings), new ReporterLogger<RenderedHtmlPackager>(context.Reporter));
+        var packager = new RenderedHtmlPackager(context.Environment.AppPaths(), () => context.Themes.Catalog, new FixedSettings(fixedSettings), new ReporterLogger<RenderedHtmlPackager>(context.Reporter));
         var job = new FolioPageJob(
             new MarkdigMarkdownRenderer(new ReporterLogger<MarkdigMarkdownRenderer>(context.Reporter)),
             new FolioHtmlWriter(packager, new ReporterLogger<FolioHtmlWriter>(context.Reporter)),
@@ -434,7 +434,7 @@ internal static class FolioVerb
 
         var setup = new RenderSetup(
             context.Environment.AppPaths(),
-            context.Environment.Themes(),
+            context.Themes.Catalog,
             theme.Theme.Id,
             PreviewPreferences.FromSettings(fixedSettings),
             timeout,

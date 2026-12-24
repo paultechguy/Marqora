@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.Json;
+using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Cli.Settings;
 using PaulTechGuy.MQ.Cli.Tests.Harness;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Themes;
 using Shouldly;
 using Xunit;
@@ -118,6 +120,80 @@ public sealed class ThemeTests
 
         parsed.RootElement.EnumerateArray().Select(theme => theme.GetProperty("id").GetString())
             .ShouldBe(Catalog.Themes.Select(theme => theme.Id));
+    }
+
+    // ------------------------------------------------------------------ the user's own
+
+    private static AppPaths WithUserTheme(Func<ColorTheme, ColorTheme>? edit = null)
+    {
+        var paths = new AppPaths(Path.Combine(Path.GetTempPath(), "marqora-cli-tests", Guid.NewGuid().ToString("n")), Repo.CliFolder);
+        ColorTheme theme = Catalog.Find("ocean") with { Id = "my-company", Name = "My Company" };
+
+        Directory.CreateDirectory(paths.ThemesDirectory);
+        File.WriteAllText(Path.Combine(paths.ThemesDirectory, "my-company.json"), ThemeWriter.Write(edit?.Invoke(theme) ?? theme));
+
+        return paths;
+    }
+
+    private static RunThemes Themes(IAppPaths paths) => new(TestEnvironment.Discarding() with { AppPaths = () => paths });
+
+    [Theory]
+    [InlineData("my-company")]
+    [InlineData("MY COMPANY")]
+    public void One_of_the_users_themes_is_named_like_any_other(string named)
+    {
+        RunThemes themes = Themes(WithUserTheme());
+
+        themes.Resolve(named, SettingsSource.BuiltIn).Theme.Id.ShouldBe("my-company");
+        themes.Catalog.Contains("my-company").ShouldBeTrue("the renderer is handed this catalog");
+    }
+
+    [Fact]
+    public void One_of_the_users_themes_in_the_settings_is_found()
+    {
+        Themes(WithUserTheme()).Resolve(null, With(screen: "my-company")).Theme.Id.ShouldBe("my-company");
+    }
+
+    [Fact]
+    public void The_users_folder_is_left_alone_by_a_run_in_a_built_in_theme()
+    {
+        RunThemes themes = Themes(WithUserTheme());
+
+        themes.Resolve("ocean", SettingsSource.BuiltIn).Theme.Id.ShouldBe("ocean");
+        themes.Catalog.Contains("my-company").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void One_that_fails_a_check_is_refused_with_the_reason()
+    {
+        RunThemes themes = Themes(WithUserTheme(theme => theme.WithColor(PaletteMode.Light, "mark-fill", "#dddddd")));
+
+        UsageException error = Should.Throw<UsageException>(() => themes.Resolve("my-company", SettingsSource.BuiltIn));
+
+        error.Message.ShouldContain("my-company.json");
+        error.Message.ShouldContain("Highlight (Light) is gray.");
+    }
+
+    [Fact]
+    public async Task Themes_list_marks_the_users_own_and_warns_of_one_it_leaves_out()
+    {
+        AppPaths paths = WithUserTheme();
+        File.WriteAllText(Path.Combine(paths.ThemesDirectory, "broken.json"), "not json");
+
+        CliResult text = await CliRunner.RunAsync(["themes", "list"], appPaths: paths, cancellationToken: Ct);
+        CliResult json = await CliRunner.RunAsync(["themes", "list", "--json"], appPaths: paths, cancellationToken: Ct);
+
+        text.ExitCode.ShouldBe(0);
+        text.Out.ShouldContain("(your theme)");
+        text.Out.ShouldNotContain("broken");
+        text.Error.ShouldContain("broken.json");
+
+        using JsonDocument parsed = JsonDocument.Parse(json.Out);
+
+        parsed.RootElement.EnumerateArray()
+            .Where(theme => theme.GetProperty("source").GetString() == "user")
+            .Select(theme => theme.GetProperty("id").GetString())
+            .ShouldBe(["my-company"]);
     }
 
     /// <summary>A theme file the app gains is a row in the list, with nothing changed in the CLI.</summary>

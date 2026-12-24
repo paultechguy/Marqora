@@ -31,8 +31,11 @@ public sealed class ThemeCatalog
 
     private readonly Dictionary<string, ColorTheme> _byId;
 
-    private ThemeCatalog(IReadOnlyList<ColorTheme> themes, IReadOnlyList<string> problems)
+    private readonly HashSet<string> _userIds;
+
+    private ThemeCatalog(IReadOnlyList<ColorTheme> themes, IReadOnlyList<string> problems, IEnumerable<string>? userIds = null)
     {
+        _userIds = new HashSet<string>(userIds ?? [], StringComparer.Ordinal);
         Themes = themes;
         Problems = problems;
         Default = themes[0];
@@ -41,6 +44,12 @@ public sealed class ThemeCatalog
 
     /// <summary>Every theme, Default first and the rest alphabetical by name.</summary>
     public IReadOnlyList<ColorTheme> Themes { get; }
+
+    /// <summary>The themes the user made, by name.</summary>
+    public IEnumerable<ColorTheme> UserThemes => Themes.Where(theme => IsUserTheme(theme.Id));
+
+    /// <summary>The themes that ship, Default first.</summary>
+    public IEnumerable<ColorTheme> BuiltInThemes => Themes.Where(theme => !IsUserTheme(theme.Id));
 
     public ColorTheme Default { get; }
 
@@ -53,6 +62,28 @@ public sealed class ThemeCatalog
 
     /// <summary>True when a theme with this id exists.</summary>
     public bool Contains(string? id) => id is not null && _byId.ContainsKey(id);
+
+    /// <summary>True when the theme with this id is one the user made, rather than one that ships.</summary>
+    public bool IsUserTheme(string id) => _userIds.Contains(id);
+
+    /// <summary>
+    /// This catalog with the user's own themes among the rest. They
+    /// are taken as they come: <see cref="ThemeRules"/> has already passed each of them.
+    /// </summary>
+    public ThemeCatalog WithUserThemes(IReadOnlyCollection<ColorTheme> themes)
+    {
+        ArgumentNullException.ThrowIfNull(themes);
+
+        return new ThemeCatalog(
+            [
+                Default,
+                .. Themes.Skip(1).Concat(themes)
+                    .OrderBy(theme => theme.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(theme => theme.Id, StringComparer.Ordinal),
+            ],
+            Problems,
+            _userIds.Concat(themes.Select(theme => theme.Id)));
+    }
 
     /// <summary>The catalog of the themes embedded in this assembly.</summary>
     public static ThemeCatalog Load() => FromSources(EmbeddedSources(), EmbeddedSharedColors());
@@ -148,6 +179,19 @@ public sealed class ThemeCatalog
         problems.AddRange(shared.Problems);
 
         return new ThemeCatalog([.. themes.Select(theme => WithShared(theme, shared))], problems);
+    }
+
+    private static readonly Lazy<SharedColorsReadResult> EmbeddedShared = new(() => ThemeReader.ReadShared(EmbeddedSharedColors()));
+
+    /// <summary>
+    /// The theme with the embedded shared document colors in both palettes. For a theme that did
+    /// not come from a catalog: its colors are only checked in full with these beside them.
+    /// </summary>
+    public static ColorTheme WithSharedColors(ColorTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+
+        return WithShared(theme, EmbeddedShared.Value);
     }
 
     /// <summary>The theme with the shared document colors added to both palettes.</summary>

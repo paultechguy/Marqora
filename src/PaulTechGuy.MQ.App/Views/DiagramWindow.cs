@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
@@ -62,7 +63,7 @@ public sealed partial class DiagramWindow : Window
     private readonly ISettingsService _settings;
 
     /// <summary>For the export theme's palette a print carries; see <see cref="PrintMarkup"/>.</summary>
-    private readonly ThemeCatalog _colorThemes;
+    private readonly ThemeLibrary _colorThemes;
 
     private readonly ILogger<DiagramWindow> _logger;
 
@@ -103,7 +104,7 @@ public sealed partial class DiagramWindow : Window
         IWebAssetProvider assets,
         IThemeService theme,
         ISettingsService settings,
-        ThemeCatalog colorThemes,
+        ThemeLibrary colorThemes,
         Guid id,
         Guid documentId,
         string hash,
@@ -861,8 +862,7 @@ public sealed partial class DiagramWindow : Window
         }
 
         AppSettings current = _settings.Current;
-        ColorTheme export = _colorThemes.Find(
-            _colorThemes.Contains(current.ExportColorTheme) ? current.ExportColorTheme : current.ColorTheme);
+        ColorTheme export = ThemeChoice.Resolve(_colorThemes.Current, current.ColorTheme, current.ExportColorTheme).Export;
 
         return Task.FromResult<string?>(JsonSerializer.Serialize(new
         {

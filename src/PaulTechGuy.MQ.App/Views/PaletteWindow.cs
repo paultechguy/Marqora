@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 
 namespace PaulTechGuy.MQ.App.Views;

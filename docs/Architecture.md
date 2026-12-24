@@ -33,8 +33,11 @@ Repositories Rendering Analysis Spelling Services   App
 | `Exporting` | the export jobs and what they assemble: the HTML page and its packaging, the Folio's page and shrinking | reference Windows (it is plain `net10.0`), start a browser, or know which front end runs it |
 | `Imaging` | resizing a picture through Windows Imaging, for the Folio's shrink | know about documents |
 | `WebRender` | the browser without a window: the headless host, the shell bridge and its transport, the paged PDF engine | reference WinUI |
+| `Themes` | the color themes that ship, the slot list, the rules a theme must pass, suggested colors | reference anything; a foundation, like `Markdown` |
+| `Ui` | the button and menu styles, the action row and the caption, for both windowed programs | know about settings, services or the app |
 | `App` | window, view models, WebView bridge, the Windows spell engine | contain file or rendering logic |
 | `Cli` | marqora-cli: the command tree, the verbs, reporting and exit codes | reference the app, or be referenced by it |
+| `ThemeManager` | marqora-themes: making, checking and installing the user's themes | reference the app, or be referenced by it |
 
 **`Markdown` is a foundation rather than a concrete layer**, which is why two concrete layers may
 both depend on it. It has no state, no I/O and no references — every member takes and returns
@@ -763,7 +766,7 @@ Default first and the rest by name, falls back to Default for an id it does not 
 any gap in a theme from Default, logging what it filled. That forgiveness is not for the themes
 that ship: the tests hold every one of them to an empty problem list.
 
-`ThemeSlots.cs` is the only place slot ids are written: 67 per mode, each with what it colors
+`ThemeSlots.cs` is the only place slot ids are written: 68 per mode, each with what it colors
 and, for text, what it is read against and the ratio it needs. Everything else is checked
 against that list rather than copying it. The stylesheet reads `var(--mq-theme-<slot>)` and
 declares none. A test fails if any CSS names a slot that does not exist, and the slot table and
@@ -781,7 +784,7 @@ Because the page is fixed, that blend is exact.
 
 ### Getting colors into the page
 
-The host posts every palette once, in `OnShellReady`, ahead of anything queued, along with the
+The host posts every palette in `OnShellReady`, ahead of anything queued, along with the
 screen theme and the export theme. So the theme is in place before the first tab opens, and
 again on a page rebuilt after a crash. A change afterwards is a small message naming an id.
 
@@ -867,7 +870,12 @@ never becomes the theme a crash-rebuilt page returns to. It holds while the flyo
 the document still scrolls beneath it (`OverlayInputPassThroughElement`), so more of it can be
 read in that theme. A click keeps the theme; closing any other way puts the chosen one back.
 The previewed card wears a ring in its own link color, and the header names it, because a card
-can be half off the edge of the row.
+can be half out of view.
+
+The cards wrap and scroll up and down, about three rows at a time, which is all of the themes that
+ship: any taller and the gallery would cover the document it is previewing on. The user's own themes come first, under
+a heading, and each carries a person mark, so one is known when its heading is out of view. The
+menu and Preferences list them first as well. Past a dozen themes there is a filter box.
 
 ### Colors an author gives their own words
 
@@ -930,7 +938,65 @@ in the view model (`MainViewModel.FormatBrush.cs`) and the page only shows it, t
 `setFormatBrush`, and reports a mouse release over the source pane's text as
 `formatPainter.brush`. The preview has no such hook, so it can never paint.
 
+### The user's own themes
+
+`%LOCALAPPDATA%\PaulTechGuy\Marqora\themes` holds them, one file each, named by id, in the same
+format as the ones that ship. `ThemeLibrary` in `MQ.Repositories` reads the folder and holds the
+catalog in force; anything that lives longer than one operation takes the library and asks it for
+`Current`.
+
+**A theme of the user's is held to the rules the shipped ones are, by the same code.**
+`ThemeRules` states them once: the tests run it over every theme that ships, and the library, the
+theme manager and `marqora-cli` run it over every theme that does not. A file that fails is left
+out whole, with a sentence for each reason. `ThemeReader` stays forgiving, because a shipped
+theme with a fault is better shown than dropped. Nothing records that a file passed: it is
+checked each time it is read, so an edit by hand needs no permission and gets no exemption.
+
+**Changes arrive while Marqora runs.** `ColorThemeWatcher` follows the folder. Reading is done on
+a pool thread and changes nothing (`ThemeLibrary.Prepare`); putting it in force is done on the UI
+thread (`Apply`), and waits while an export is running. An export asks for its colors more than
+once, and this is what keeps one file in one set of them, with no theme to pass from step to
+step. A theme that worked and then breaks keeps its last good colors for the session, because a
+half-saved file is what an editor leaves for a moment on every save.
+
+**An edited theme keeps its id**, so nothing may decide by the id that colors have not changed.
+The catalog is posted again with a revision, which is part of every key that says "already
+showing", and diagrams are redrawn when a palette in force really differs.
+
+**The id the user chose is not the id in force.** A theme can go and come back. The settings keep
+the id as it was chosen, and `ThemeChoice.Resolve` turns the two saved ids into the two themes in
+force: a missing screen theme gives Default, a missing export theme gives the screen's. It is the
+one place that does, so Word and HTML exports cannot disagree. Preferences shows a line for a
+choice whose theme is missing instead of showing Default as though it had been picked.
+
+### The theme manager
+
+`marqora-themes.exe` makes, checks and installs themes. It is a program of its own so that
+Marqora does not carry an editor for something most people never edit, and it is built to go in
+Marqora's folder so that the two share every library. Neither references the other. They meet in
+the themes folder and nowhere else: the manager reads Marqora's settings, to wear its Light or
+Dark and to say when a theme being deleted is the one in use, and never writes them.
+
+- **Built-in themes are read only, and installed ones are never edited in place.** A change goes
+  into a draft (`theme-drafts`, which Marqora does not read), and only a draft that passes every
+  check replaces a theme. `ThemeInstaller` checks before writing, writes beside the target, reads
+  that back, and swaps it in.
+- **`ThemeDesk` is the program; `ManagerWindow` shows it.** The desk has no window in it, which is
+  how the tests can compile it in: a WinUI program cannot be referenced by a test project.
+- **Suggested colors** keep the hue. `ThemeSuggestions` steps the lightness in OKLab and takes
+  the nearest color that passes. *Fix All* does backgrounds first, against colors no theme sets,
+  then text against the backgrounds as they stand, and never changes a color set by hand.
+- **The preview is the cheatsheet's page** with `webshell/theme-sample.md` in it. While a color is
+  dragged only the stylesheet changes; the diagrams are drawn again once it stops
+  (`holdDiagrams`). A test holds the sample to showing every slot.
+- **`MQ.Ui`** holds what the two windowed programs draw the same way: the button and menu styles,
+  the action row and the caption. It knows WinUI and `Domain` only. The application definition is
+  `ThemesApp.xaml`, because two programs with an `App.xaml` would publish two different
+  `App.xbf` files into one folder.
+
 ### Adding a theme
+
+To the ones that ship, that is; for the user's own, see above.
 
 See `docs/ColorThemes-Authoring.md`: the rules, the generated slot table, a prompt for drafting
 a theme with an AI, and the steps. The tests check every slot, every value, and contrast in both
@@ -1815,7 +1881,7 @@ from `PaletteWindow`. A pop-out is something the reader arranges, perhaps on a s
 behind the editor. It belongs in the taskbar and Alt+Tab, has no owner, and remembers no
 placement. Each opens cascaded from the main window (`PopOutCascade`, shared by both kinds) and
 sized to what it shows. `ImageWindow` shares the caption theming and
-the surface brush with the palettes, through `Views/WindowChrome.cs`, which `PaletteWindow` now
+the surface brush with the palettes, through `WindowChrome.cs` in `MQ.Ui`, which `PaletteWindow` now
 calls too. `DiagramWindow` predates it and still themes itself.
 
 **From the preview to a picture.** The page posts `imageActivated` with the picture's address,

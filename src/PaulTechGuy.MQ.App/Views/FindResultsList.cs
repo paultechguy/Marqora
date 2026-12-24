@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Services;
+using PaulTechGuy.MQ.Ui;
 
 namespace PaulTechGuy.MQ.App.Views;
 
@@ -69,7 +70,7 @@ internal sealed partial class FindResultsList : ListView
         //
         // A Style rather than a Brush, which is what makes it safe to hand out from a static
         // dictionary lookup - see MqStyles for why the distinction matters here.
-        ItemContainerStyle = MqStyles.ListRow;
+        ItemContainerStyle = MqRowStyles.ListRow;
 
         ContainerContentChanging += OnContainerContentChanging;
     }

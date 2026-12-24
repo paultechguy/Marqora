@@ -229,7 +229,7 @@ would rather not reach for the mouse.
 | 🧩  | **Snippets and diagram starters**        | A catalogue of ready-made blocks on the Insert menu, plus your own snippet files alongside them                                                                                                                                          |
 | 📖  | **Cheatsheet at your elbow**             | `Ctrl+F1` opens a live markdown reference — real diagrams, real math — in a window you can leave open beside the editor                                                                                                                  |
 | 🌗  | **Light, dark or system**                | Mica, an extended title bar and a theme that tracks Windows as it changes, diagrams included                                                                                                                                             |
-| 🖌️  | **Color themes**                         | Palettes for headings, links, callouts, tables, code and diagrams, applied to the preview, to your exports, or to both, and previewed live from a gallery on the menu bar. Your files are never changed                                    |
+| 🖌️  | **Color themes**                         | Palettes for headings, links, callouts, tables, code and diagrams, applied to the preview, to your exports, or to both, and previewed live from a gallery on the menu bar. Make your own in the theme manager, which checks that every color can be read. Your files are never changed                                    |
 | 🖍️  | **Text and background color**            | Nine text colors and seven backgrounds for the words that have to stand out, from the formatting bar, a right-click, or `Ctrl+Shift+J` and `Ctrl+Shift+G`. The same in every theme, readable in light and dark, and kept in every export   |
 | 🪟  | **One window, well behaved**             | Single-instance by default, so "Open with" adds a tab instead of another copy. Drag files or folders straight onto it                                                                                                                    |
 | 👀  | **Files stay in sync**                   | Every open document is watched; change one outside the app and the tab reloads, or asks first if you have unsaved work                                                                                                                   |
@@ -1110,7 +1110,7 @@ while the app is running. The window uses Mica and an extended title bar.
 **Color themes**
 
 A color theme decides how Marqora colors markdown: headings, links, callouts, tables, code and
-its syntax, lists, quotes, highlights and mermaid diagrams. They ship in the box: Default, Ember,
+its syntax, lists, quotes, highlights and mermaid diagrams. Eleven ship in the box: Default, Ember,
 Forest, Nordic, Ocean, Orchid, Pastel, Slate, Sunset, Sweetheart and Vintage Press, each with a
 light and a dark palette. One theme is in force for every document, and your files are never
 changed.
@@ -1118,15 +1118,41 @@ changed.
 The palette button at the right-hand end of the menu bar, next to the zoom buttons, opens the
 gallery. Point at a theme, or reach it with the arrow keys, and the preview shows it at once;
 scroll the document to see more of it, click to keep it, or close the gallery to go back. The
-chevrons move along the row. The same choice is on `View > Color Theme` and under
-**Preferences > Appearance**.
+same choice is on `View > Color Theme` and under **Preferences > Appearance**. Themes of your own
+come first on each, marked as yours, and a filter box appears in the gallery once there are more
+than a dozen.
 
 Everything that leaves the app uses the theme too, in its light colors: print, PDF, HTML, Folio,
 Word, a shared review and the clipboard. To keep a colorful screen and send plainer files,
 choose another theme under **Preferences > Appearance > For exports**. A diagram that names a
 mermaid theme of its own keeps it.
 
-New themes are one JSON file each; see `docs/ColorThemes-Authoring.md`.
+**Your own color themes**
+
+The theme manager, `marqora-themes.exe` beside `Marqora.exe`, makes and looks after themes of your
+own:
+
+1. Select a theme to start from and choose **New from This...**
+2. Pick a color in the list and change it, with the color picker or by typing its `#rrggbb` value.
+   A sample page beside the list shows it as you go, in light or in dark. The filter box finds a
+   color by name
+3. Choose **Install**. The theme is in Marqora's gallery at once, with no restart
+
+Every text color is checked against what it is read on, in both modes, and **Install** waits until all
+of them pass. A color that fails says why and which way to go. **Use Suggested** takes the nearest one
+that works, and **Fix All Suggested** does that for every color you have not set yourself. Pure black
+and pure white text and gray highlights are refused too.
+
+- Changes to an installed theme are made in a draft, so Marqora keeps using the theme as it was until
+  you install them. Then open documents recolor by themselves, diagrams included
+- **Export...** and **Import...** share a theme as one JSON file. An imported theme is checked like any
+  other, and opens as a draft
+- Built-in themes can't be changed or deleted. Two themes can't have the same name
+- Delete a theme Marqora is using and it goes back to Default. Put the file back and it is used again
+
+Installed themes are checked again whenever Marqora reads them, so a file edited by hand that no longer
+passes is left out, and the theme manager says what is wrong with it. To add a theme to Marqora itself, see
+`docs/ColorThemes-Authoring.md`.
 
 **Text and background color**
 
@@ -1271,11 +1297,16 @@ is.
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\settings.json`         | Preferences and window placement                            |
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\recent-files.json`     | Recent and pinned files                                     |
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\snippets\`             | Your own snippets, one per file                             |
+| `%LOCALAPPDATA%\PaulTechGuy\Marqora\themes\`               | Your own color themes, one per file                         |
+| `%LOCALAPPDATA%\PaulTechGuy\Marqora\theme-drafts\`         | Themes you are still working on in the theme manager        |
+| `%LOCALAPPDATA%\PaulTechGuy\Marqora\theme-manager.json`    | Where the theme manager's window was                        |
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\logs\`                 | Rolling logs, 14 days                                       |
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\WebView2\`             | WebView2 cache                                              |
+| `%LOCALAPPDATA%\PaulTechGuy\Marqora\WebView2-Themes\`      | The theme manager's WebView2 cache                          |
 | `%LOCALAPPDATA%\PaulTechGuy\Marqora\Welcome to Marqora.md` | Your copy of the welcome document, replaced by each release |
 
-Deleting any of these is safe; the app recreates them. A corrupt state file is moved aside
+Deleting any of these is safe, and the app starts afresh without it, but snippets, themes and drafts
+are your own work and do not come back. A corrupt state file is moved aside
 rather than blocking startup.
 
 ---
@@ -1297,6 +1328,7 @@ PaulTechGuy.MQ.slnx
 │   ├── PaulTechGuy.MQ.Repositories    JSON persistence
 │   ├── PaulTechGuy.MQ.Markdown        Pure functions over markdown source text
 │   ├── PaulTechGuy.MQ.Rendering       Markdig pipeline, and markdown to HTML
+│   ├── PaulTechGuy.MQ.Themes          The color themes, and the rules every theme has to pass
 │   ├── PaulTechGuy.MQ.Docx            Markdown to Word, walking the same parse
 │   ├── PaulTechGuy.MQ.Formatting      The 16 tidy-up rules
 │   ├── PaulTechGuy.MQ.Editing         The Format menu's markdown commands
@@ -1308,16 +1340,20 @@ PaulTechGuy.MQ.slnx
 │   ├── PaulTechGuy.MQ.Imaging         Resizing pictures through Windows' own codecs
 │   ├── PaulTechGuy.MQ.WebRender       The preview shell in a browser with no window, and the PDF engine
 │   ├── PaulTechGuy.MQ.Services        Document lifetime, settings, recent files, watching
+│   ├── PaulTechGuy.MQ.Ui              Button styles and window chrome both windowed programs share
 │   ├── PaulTechGuy.MQ.App             WinUI 3 shell and view models
+│   ├── PaulTechGuy.MQ.ThemeManager    marqora-themes: makes, checks and installs color themes
 │   └── PaulTechGuy.MQ.Cli             marqora-cli: the same commands in a terminal
 └── tests/                       One xUnit v3 project per library above
 ```
 
 No concrete layer references another, with one documented exception: `Docx` references
 `Rendering` for the Markdig pipeline, so that the Word export reads a document exactly as the
-preview does. Everything else meets at the two composition roots,
-`src/PaulTechGuy.MQ.App/Program.cs` and `src/PaulTechGuy.MQ.Cli/CliApp.cs`. The command line
-never references the app, nor the app the command line, and a test holds both to it.
+preview does. Everything else meets at the three composition roots,
+`src/PaulTechGuy.MQ.App/Program.cs`, `src/PaulTechGuy.MQ.Cli/CliApp.cs` and
+`src/PaulTechGuy.MQ.ThemeManager/Program.cs`. The command line
+never references the app, nor the app the command line, and a test holds both to it. The theme
+manager and the app do not reference each other either.
 
 ---
 
@@ -1327,7 +1363,7 @@ never references the app, nor the app the command line, and a test holds both to
 dotnet test PaulTechGuy.MQ.slnx
 ```
 
-One project per library, fifteen in all. Most are pure text in and assertions out. A few
+Seventeen projects, nearly all of them one per library. Most are pure text in and assertions out. A few
 worth knowing:
 
 - **`PaulTechGuy.MQ.Editing.Tests`** exercises every Format-menu command through a small

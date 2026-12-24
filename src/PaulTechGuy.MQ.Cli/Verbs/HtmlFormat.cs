@@ -46,7 +46,7 @@ internal sealed class HtmlFormat : ExportFormat
         // settings: the theme this run resolved is put there, so --theme wins as it does for the render.
         AppSettings settings = run.Settings.Settings with { ExportColorTheme = input.Request.ColorThemeId };
 
-        var packager = new RenderedHtmlPackager(run.Paths, run.Themes, new FixedSettings(settings), new ReporterLogger<RenderedHtmlPackager>(run.Reporter));
+        var packager = new RenderedHtmlPackager(run.Paths, () => run.Themes, new FixedSettings(settings), new ReporterLogger<RenderedHtmlPackager>(run.Reporter));
         var job = new HtmlExportJob(
             new HtmlExporter(packager, new ReporterLogger<HtmlExporter>(run.Reporter)),
             new MarkdigMarkdownRenderer(new ReporterLogger<MarkdigMarkdownRenderer>(run.Reporter)));

@@ -52,4 +52,12 @@ public sealed record ColorTheme(
     ThemePalette Dark)
 {
     public ThemePalette PaletteFor(PaletteMode mode) => mode == PaletteMode.Dark ? Dark : Light;
+
+    /// <summary>The theme with one color changed.</summary>
+    public ColorTheme WithColor(PaletteMode mode, string slot, string hex)
+    {
+        ThemePalette palette = new(new Dictionary<string, string>(PaletteFor(mode).Colors, StringComparer.Ordinal) { [slot] = hex });
+
+        return mode == PaletteMode.Dark ? this with { Dark = palette } : this with { Light = palette };
+    }
 }

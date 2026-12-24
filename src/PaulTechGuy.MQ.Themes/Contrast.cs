@@ -35,13 +35,27 @@ public static class Contrast
         return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 
+    /// <summary>True when the first color is the lighter of the two.</summary>
+    public static bool IsLighter(string first, string second) => Luminance(first) >= Luminance(second);
+
+    /// <summary>The difference between a color's strongest and weakest channel: 0 for a gray, 255 at most.</summary>
+    public static int Spread(string hex)
+    {
+        int[] channels = [Channel(hex, 1), Channel(hex, 3), Channel(hex, 5)];
+
+        return channels.Max() - channels.Min();
+    }
+
     private static double Luminance(string hex) =>
         (0.2126 * Linear(hex, 1)) + (0.7152 * Linear(hex, 3)) + (0.0722 * Linear(hex, 5));
 
     private static double Linear(string hex, int at)
     {
-        double channel = int.Parse(hex.AsSpan(at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0;
+        double channel = Channel(hex, at) / 255.0;
 
         return channel <= 0.03928 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
     }
+
+    private static int Channel(string hex, int at) =>
+        int.Parse(hex.AsSpan(at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 }

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Paul Carver
 // SPDX-License-Identifier: Apache-2.0
 
-namespace PaulTechGuy.MQ.App.Views;
+namespace PaulTechGuy.MQ.Ui;
 
 /// <summary>
 /// The Windows display scale a window is at, where 1.5 is 150%. A size meant for 100% is
 /// multiplied by this before it goes to AppWindow, which works in physical pixels.
 /// </summary>
-internal static class DisplayScale
+public static class DisplayScale
 {
     /// <summary>The DPI Windows calls 100%.</summary>
     private const double DefaultDpi = 96.0;

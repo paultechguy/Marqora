@@ -26,19 +26,6 @@ public sealed class ShippedThemeTests
         return ids;
     }
 
-    public static TheoryData<string, PaletteMode> ThemesAndModes()
-    {
-        TheoryData<string, PaletteMode> cases = [];
-
-        foreach (ThemeSource source in ThemeCatalog.EmbeddedSources())
-        {
-            cases.Add(source.Id, PaletteMode.Light);
-            cases.Add(source.Id, PaletteMode.Dark);
-        }
-
-        return cases;
-    }
-
     /// <summary>Every slot named once per mode, every value six hex digits, and nothing extra.</summary>
     [Theory]
     [MemberData(nameof(ThemeIds))]
@@ -52,121 +39,31 @@ public sealed class ShippedThemeTests
         result.Problems.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The rules a user's own theme has to pass, run over the ones that ship. They used to be
+    /// written out here; they moved to <see cref="ThemeRules"/> so there is one copy of them.
+    /// Every failure is reported at once, so a theme can be fixed in one pass.
+    /// </summary>
     [Theory]
     [MemberData(nameof(ThemeIds))]
-    public void A_shipped_theme_has_a_name_and_a_description(string id)
+    public void A_shipped_theme_passes_every_rule(string id)
     {
-        ColorTheme theme = ThemeCatalog.Load().Find(id);
+        ThemeSource source = ThemeCatalog.EmbeddedSources().Single(s => s.Id == id);
 
-        theme.Id.ShouldBe(id);
-        theme.Name.ShouldNotBeNullOrWhiteSpace();
-        theme.Description.ShouldNotBeNullOrWhiteSpace();
+        ThemeCheck check = ThemeRules.CheckFile(source.Json, source.Id);
+
+        check.Findings.Select(finding => finding.Message).ShouldBeEmpty();
+        check.Passed.ShouldBeTrue();
     }
 
-    /// <summary>
-    /// Each text slot against what it is read on, at the bar its slot names. Every failure in a
-    /// palette is reported at once, with the ratio it reached, so a theme can be fixed in one
-    /// pass rather than one slot per run.
-    /// </summary>
     [Theory]
-    [MemberData(nameof(ThemesAndModes))]
-    public void Every_text_slot_stands_out_from_what_it_is_read_on(string id, PaletteMode mode)
+    [MemberData(nameof(ThemeIds))]
+    public void A_shipped_theme_is_unlike_every_other(string id)
     {
-        ThemePalette palette = ThemeCatalog.Load().Find(id).PaletteFor(mode);
-        (string page, string bodyText) = Repository.Neutrals(mode);
-        List<string> failures = [];
+        ThemeCatalog catalog = ThemeCatalog.Load();
 
-        foreach (ThemeSlot slot in ThemeSlots.All)
-        {
-            if (slot.Contrast is not { } rule || !palette.TryGet(slot.Id, out string foreground))
-            {
-                continue;
-            }
-
-            string background = rule.Against switch
-            {
-                ThemeSlots.Page => page,
-                ThemeSlots.BodyText => bodyText,
-                _ => palette[rule.Against],
-            };
-
-            // mark-fill is the background, and the body text is what is read on it.
-            (string text, string under) = rule.Against == ThemeSlots.BodyText
-                ? (background, foreground)
-                : (foreground, background);
-
-            double ratio = Contrast.Ratio(text, under);
-
-            if (ratio < rule.Minimum)
-            {
-                failures.Add($"{slot.Id} {text} on {rule.Against} {under}: {ratio:0.00}:1, needs {rule.Minimum:0.0}:1");
-            }
-        }
-
-        failures.ShouldBeEmpty($"{id} ({mode})");
+        ThemeRules.CheckAgainst(catalog.Find(id), catalog.Themes.Where(theme => theme.Id != id)).ShouldBeEmpty();
     }
-
-    /// <summary>
-    /// mermaid draws the text outside a node - edge labels, sequence messages and their arrows -
-    /// in the same color as the text inside one, straight onto the page. So the diagram text
-    /// slot answers to the page as well as to its node fill, which its own rule cannot say.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(ThemesAndModes))]
-    public void Diagram_text_reads_on_the_page_as_well_as_in_a_node(string id, PaletteMode mode)
-    {
-        ThemePalette palette = ThemeCatalog.Load().Find(id).PaletteFor(mode);
-
-        if (!palette.TryGet("diagram-primary-text", out string text))
-        {
-            return;
-        }
-
-        (string page, _) = Repository.Neutrals(mode);
-
-        Contrast.Ratio(text, page).ShouldBeGreaterThanOrEqualTo(Contrast.Text, $"{id} ({mode})");
-    }
-
-    /// <summary>
-    /// No text slot is pure black or pure white. Those pass every contrast check while throwing
-    /// the theme's hue away, and a text color that lands on one has almost always been pushed as
-    /// far as it would go by something meant to nudge it - which is how a draft of the second
-    /// batch of themes once passed every other test here with most of its dark palette white.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(ThemesAndModes))]
-    public void No_text_slot_is_pure_black_or_white(string id, PaletteMode mode)
-    {
-        ThemePalette palette = ThemeCatalog.Load().Find(id).PaletteFor(mode);
-
-        ThemeSlots.All
-            .Where(slot => slot.Contrast is not null && slot.Contrast.Against != ThemeSlots.BodyText)
-            .Where(slot => palette.TryGet(slot.Id, out string hex) && hex is "#000000" or "#ffffff")
-            .Select(slot => slot.Id)
-            .ShouldBeEmpty($"{id} ({mode})");
-    }
-
-    /// <summary>
-    /// The highlight is a color. A ==highlight== is the one fill whose whole job is to stand out
-    /// from its surroundings, and a neutral gray does not - it reads as a stain. It also passes
-    /// every contrast check, which is how a drafting bug once handed four themes a gray dark
-    /// highlight while all the tests stayed green. The spread between the strongest and weakest
-    /// channel is the cheapest honest measure of "has a hue".
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(ThemesAndModes))]
-    public void The_highlight_has_a_hue(string id, PaletteMode mode)
-    {
-        ThemePalette palette = ThemeCatalog.Load().Find(id).PaletteFor(mode);
-        string hex = palette["mark-fill"];
-
-        int[] channels = [Channel(hex, 1), Channel(hex, 3), Channel(hex, 5)];
-
-        (channels.Max() - channels.Min()).ShouldBeGreaterThanOrEqualTo(24, $"{id} ({mode}) mark-fill {hex} is a gray");
-    }
-
-    private static int Channel(string hex, int at) =>
-        int.Parse(hex.AsSpan(at, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]
     public void The_catalog_reads_the_shipped_themes_without_a_problem() =>

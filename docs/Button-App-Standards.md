@@ -51,7 +51,8 @@ invent metrics.
 | **Link** | Reads as text and only grows a hit target on hover | `MqPathLinkStyle` | padding `5,1`, radius 4, negative left margin |
 | **Segment** | The source / split / preview switcher | `MqSegmentStyle` | 30 tall, font 12.5 — carries its own `ControlTemplate` on purpose. See §7 |
 
-All of these live in `src/PaulTechGuy.MQ.App/App.xaml`, in one block, beside the metrics they use.
+All of these live in `src/PaulTechGuy.MQ.Ui/Themes/Buttons.xaml`, beside the metrics they use. Both
+of Marqora's windowed programs, the app and the theme manager, merge that file.
 
 **A split button is Chrome with a second target.** The format bar's Text Color and Background
 Color are `SplitButton`s in `MqSplitButtonStyle`: the Chrome tier's height, padding, radius and
@@ -297,7 +298,7 @@ deliberately never names them. That is the right shape for a *color*, which chan
 and selection.
 
 These are metrics, and six web buttons do not justify a runtime bridge. So they are duplicated
-on purpose, and `build/Test-ButtonStandards.ps1` compares each stylesheet with App.xaml and fails
+on purpose, and `build/Test-ButtonStandards.ps1` compares each stylesheet with Buttons.xaml and fails
 if either drifts.
 A test is the cheaper source of truth here; a copy nobody checks is what this document exists to
 stop.
@@ -326,8 +327,8 @@ The tree matches this document. What moved, for anyone reading a diff:
 
 | Where | Change |
 |---|---|
-| `App.xaml` | The vocabulary: three named heights, the 96 floor, the 8 gap, and the styles — command, primary command, command drop-down, icon, compact tool, page action, card |
-| `Views/MqStyles.cs`, `Views/CommandFooter.cs` | New. The typed lookup and the shared action row; `MqStyles.Verify()` runs at launch so a renamed key fails there rather than in a rarely-opened flyout |
+| `Buttons.xaml` | The vocabulary: three named heights, the 96 floor, the 8 gap, and the styles — command, primary command, command drop-down, icon, compact tool, page action, card |
+| `MqStyles.cs`, `CommandFooter.cs` | New. The typed lookup and the shared action row; `MqStyles.Verify()` runs at launch so a renamed key fails there rather than in a rarely-opened flyout |
 | `IDialogService`, `DialogService`, `MainViewModel` | `ConfirmAsync` gained `destructivePrimary`. Reload-from-disk and clear-recent-files now put Enter on Cancel. The reload prompt's comment had claimed this for some time; the code did not do it |
 | `PreferencesWindow` | OK is accented and the footer comes from `CommandFooter`; the Discard flyout is reordered with the accent on *Keep editing*; Restore-defaults gained the Cancel it never had; the six Advanced-page buttons take the shared style |
 | `FindAllWindow` | *Find All* is the accented commit, *Clear* is neutral, and both take their size from the shared styles instead of this window's private constants. Two comments arguing from the removed teal override were rewritten |

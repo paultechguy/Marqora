@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using PaulTechGuy.MQ.Cli.Reporting;
+using PaulTechGuy.MQ.Cli.Settings;
 
 namespace PaulTechGuy.MQ.Cli;
 
@@ -9,6 +10,11 @@ namespace PaulTechGuy.MQ.Cli;
 internal sealed class RunContext
 {
     public required CliEnvironment Environment { get; init; }
+
+    /// <summary>The color themes this run can use.</summary>
+    public RunThemes Themes => _themes ??= new RunThemes(Environment);
+
+    private RunThemes? _themes;
 
     public required Reporter Reporter { get; init; }
 

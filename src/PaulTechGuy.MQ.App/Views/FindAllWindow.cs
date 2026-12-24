@@ -17,6 +17,7 @@ using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Finding;
 using PaulTechGuy.MQ.Folders;
 using PaulTechGuy.MQ.Services;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 using Windows.System;
 
@@ -80,7 +81,7 @@ public sealed partial class FindAllWindow : PaletteWindow
     ///
     /// The two buttons used to be sized from here as well, and that is what let this window
     /// drift: 32 and 14 were being restated privately where the rest of the app was reading
-    /// them from App.xaml. They are command buttons now and take MqCommandButtonStyle, whose
+    /// them from Buttons.xaml. They are command buttons now and take MqCommandButtonStyle, whose
     /// floor is the same 32 - MqFormRowHeight - so the row did not move.
     ///
     /// These two stay because the controls above are not buttons and have no shared style to

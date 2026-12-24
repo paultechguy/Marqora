@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 
@@ -361,7 +362,7 @@ public sealed partial class ExportReportWindow : PaletteWindow
     {
         _list.SelectionMode = ListViewSelectionMode.Single;
         _list.IsItemClickEnabled = true;
-        _list.ItemContainerStyle = MqStyles.ListRow;
+        _list.ItemContainerStyle = MqRowStyles.ListRow;
         _list.ItemsSource = _report.Issues;
 
         _list.ContainerContentChanging += OnContainerContentChanging;

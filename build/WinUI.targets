@@ -1,0 +1,75 @@
+<Project>
+
+  <!--
+    What a windowed Marqora program needs from a build that the SDK does not do. Imported by the
+    app and by the theme manager, which publish into one folder: the files both carry have to be
+    the same files, so there is one list of what is left out.
+
+    A program whose application definition is not App.xaml names its compiled form in
+    MarqoraAppXbf. Two programs in one folder cannot both have an App.xbf.
+  -->
+  <PropertyGroup>
+    <MarqoraAppXbf Condition="'$(MarqoraAppXbf)' == ''">App.xbf</MarqoraAppXbf>
+  </PropertyGroup>
+
+  <!--
+    WinUI ships the strings for its built-in controls, right-click menus and screen-reader
+    announcements as .mui resource files, one folder per language: 86 folders and 172 files
+    for an app whose own text is English only.
+
+    English is itself a .mui rather than being baked into Microsoft.ui.xaml.dll, so en-us
+    and en-GB must survive; dropping every folder would leave the stock controls with no
+    strings at all. On any other system language the controls fall back to English, which
+    matches the rest of the app.
+
+    The files are filtered out of the copy list rather than deleted afterwards, so an
+    incremental build does not copy them only to remove them again.
+  -->
+  <!--
+    The SDK builds its self-contained payload list inside
+    AddMicrosoftWindowsAppSDKPayloadFilesFromComponents and subtracts
+    MicrosoftWindowsAppSDKFilesExcluded from it. That item exists purely for consumers to
+    populate, which makes it the supported way to drop files rather than deleting them from
+    the output afterwards.
+
+    NativePlatform comes from GetWindowsAppSDKNativePlatform, so this target takes the same
+    dependency in order to glob the right architecture folder.
+  -->
+  <Target Name="TrimWinUILanguageResources"
+          BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          DependsOnTargets="GetWindowsAppSDKNativePlatform">
+    <ItemGroup>
+      <_MarqoraMuiFile
+          Include="%(WindowsAppSdkComponentPackages.Identity)runtimes-framework\win-$(NativePlatform)\native\**\*.mui" />
+
+      <MicrosoftWindowsAppSDKFilesExcluded
+          Include="@(_MarqoraMuiFile)"
+          Condition="!$([System.String]::Copy('%(Identity)').Contains('\en-us\'))
+                     and !$([System.String]::Copy('%(Identity)').Contains('\en-GB\'))" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    A folder publish drops two build outputs that WinUI needs at run time: the project's own
+    resource index, which is what resolves every ms-appx:/// URI, and the compiled application
+    definition: App.xbf, or whatever MarqoraAppXbf names. Without them the first InitializeComponent throws
+    "Cannot locate resource from 'ms-appx:///Views/MainWindow.xaml'" and the process dies
+    before a window appears - with no clue in the publish folder as to why.
+
+    They are carried into the publish folder by the MSIX packaging targets, which an
+    unpackaged app does not import, so they are added to the publish list by hand. Naming
+    the files rather than globing a directory means a publish fails loudly if either one
+    ever stops being produced, instead of shipping a folder that cannot start.
+  -->
+  <Target Name="PublishWinUIResources" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_MarqoraRuntimeResource Include="$(TargetDir)$(TargetName).pri" />
+      <_MarqoraRuntimeResource Include="$(TargetDir)$(MarqoraAppXbf)" />
+
+      <ResolvedFileToPublish Include="@(_MarqoraRuntimeResource)"
+                             RelativePath="%(Filename)%(Extension)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

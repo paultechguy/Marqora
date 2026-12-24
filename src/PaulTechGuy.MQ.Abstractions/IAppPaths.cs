@@ -58,6 +58,15 @@ public interface IAppPaths
     string SnippetsDirectory { get; }
 
     /// <summary>
+    /// The user's own color themes, one file each, named by the theme's id. The app and the
+    /// command line read it; the theme manager writes it. Every file is checked on every load.
+    /// </summary>
+    string ThemesDirectory { get; }
+
+    /// <summary>Themes being worked on in the theme manager. Nothing else reads them.</summary>
+    string ThemeDraftsDirectory { get; }
+
+    /// <summary>
     /// Where an image is put when the paste that created it is undone.
     ///
     /// Moved rather than deleted, and this is the whole reason the folder exists: nothing in

@@ -35,7 +35,8 @@ public sealed class ShellFixture : IAsyncLifetime
 
     private HeadlessRenderHost? _host;
 
-    public ThemeCatalog Themes { get; } = ThemeCatalog.Load();
+    /// <summary>The themes the host is given, asked for at each render as the app is. A test that changes them puts them back.</summary>
+    public ThemeCatalog Themes { get; set; } = ThemeCatalog.Load();
 
     /// <summary>Runs <paramref name="work"/> with the host, on the thread the host lives on.</summary>
     public Task<T> RunAsync<T>(Func<HeadlessRenderHost, Task<T>> work) =>
@@ -59,7 +60,7 @@ public sealed class ShellFixture : IAsyncLifetime
                     _window.Handle,
                     assets,
                     Path.Combine(_folder, "WebView2"),
-                    Themes,
+                    () => Themes,
                     Themes.Default.Id,
                     new MarkdigMarkdownRenderer(NullLogger<MarkdigMarkdownRenderer>.Instance),
                     RenderTimeout,

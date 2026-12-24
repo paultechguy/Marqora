@@ -156,7 +156,7 @@ internal sealed class RendererFactory(RenderSetup setup, Func<string?> runtimeVe
                         _window.Handle,
                         _assets!,
                         Path.Combine(_folder, "WebView2"),
-                        setup.Themes,
+                        () => setup.Themes,
                         setup.ThemeId,
                         new MarkdigMarkdownRenderer(new ReporterLogger<MarkdigMarkdownRenderer>(setup.Reporter)),
                         setup.Timeout,

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.System;
 
-namespace PaulTechGuy.MQ.App.Views;
+namespace PaulTechGuy.MQ.Ui;
 
 /// <summary>
 /// The row of buttons at the foot of a window, a flyout or a notice.
@@ -16,12 +16,12 @@ namespace PaulTechGuy.MQ.App.Views;
 /// different answer - different widths, different spacing, the accent on nothing at all, and in
 /// one case the destructive choice first and unmarked.
 ///
-/// What this fixes is not the pixels; those are two setters in App.xaml. It is the order and the
+/// What this fixes is not the pixels; those are two setters in Buttons.xaml. It is the order and the
 /// emphasis, which is the part a call site kept getting wrong.
 ///
 /// See docs/Button-App-Standards.md.
 /// </summary>
-internal static class CommandFooter
+public static class CommandFooter
 {
     /// <summary>
     /// The ordinary footer: OK then Cancel, Save then Discard then Cancel.

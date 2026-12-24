@@ -9,6 +9,35 @@
     any heading with nothing under it, and puts this stub back.
 -->
 
+## Make your own color themes
+
+Marqora now comes with a **theme manager**, a small program for making color themes of your own.
+Start from any theme you like, change its colors, and watch a sample page follow as you drag:
+headings, links, callouts, tables, code and diagrams, in light and in dark. Choose **Install**, and
+your theme is in Marqora's gallery, with no restart. It is `marqora-themes.exe`, in the same
+folder as `Marqora.exe`.
+
+- **You can't make a theme that is hard to read.** Every text color is checked against what it sits
+  on, in light and in dark, and a theme installs only when all of them pass. When one doesn't, the
+  manager says what is wrong and which way to go, and can suggest the nearest color that works, for
+  one color or for all of them at once.
+- **Edit an installed theme and open documents recolor by themselves**, diagrams included, without
+  losing your place. Until you install the changes, they stay in a draft, and Marqora goes on using
+  the theme as it was.
+- **A theme is one small file.** Export it to share it, and import one somebody sends you. It gets the
+  same checks as your own.
+- The themes that come with Marqora can't be changed or deleted, so there is always one to go back to
+  or start from.
+- Your themes work everywhere the built-in ones do: print, PDF, HTML, Word, Folios, and
+  `marqora-cli` with `--theme`.
+
+## An easier theme gallery
+
+The gallery on the menu bar now shows its themes in rows, all of the built-in ones at once, instead of
+one row that scrolled sideways. Your own themes come first, each marked with a person, there and on
+**View > Color Theme** and in Preferences. With more than a dozen themes, a filter box finds one by
+name or description.
+
 ## Find All searches a folder
 
 Find All can now look through every markdown file in the folder panel's folder, subfolders

@@ -808,8 +808,12 @@ marqora-cli unpack Handbook.html --out-dir Handbook
 
 ### `themes list`
 
-Lists the color themes an export or a Folio can wear: each one's id, name and description, in the
-gallery's order. `--theme` takes either the id or the name.
+Lists the color themes an export or a Folio can wear: each one's id, name and description, with
+Default first and the rest by name. `--theme` takes either the id or the name.
+
+Your own themes, the ones in Marqora's `themes` folder, are in the list too, marked
+`(your theme)`. With `--json`, each theme's `source` is `builtin` or `user`. A theme file that
+cannot be used is left out, with a warning that says why.
 
 <!-- cli-example: no-output -->
 
@@ -865,6 +869,11 @@ A theme is named by its id (`vintage-press`) or its name (`"Vintage Press"`), ig
 theme that does not exist stops the run with exit 2 before anything is made, even when it comes
 from a settings file: the app would quietly use Default instead, but a file sent in the wrong
 colors is found out only after it has gone. `marqora-cli themes list` shows them all.
+
+One of your own themes is named the same way. It passes the same checks here as in the app, and one
+that fails them stops the run with exit 2 and the reasons. Your own themes are on your machine
+only: a script that runs somewhere else needs the theme's file there, in
+`%LOCALAPPDATA%\PaulTechGuy\Marqora\themes`, named by its id.
 
 Whatever the theme, what leaves the app is light, as the app's exports are.
 

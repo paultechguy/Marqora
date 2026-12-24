@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions;
 using PaulTechGuy.MQ.Abstractions.Repositories;
 using PaulTechGuy.MQ.Abstractions.Services;
@@ -43,6 +44,7 @@ public sealed class PreferencesViewModel(
     IUserDictionaryRepository dictionaryFile,
     UserDictionaryService dictionary,
     IThemeService theme,
+    ThemeLibrary colorThemes,
     ILogger<PreferencesViewModel> logger)
 {
     /// <summary>
@@ -163,8 +165,14 @@ public sealed class PreferencesViewModel(
 
     public void SetTheme(AppTheme theme) => main.ApplyTheme(theme);
 
-    /// <summary>Every color theme, in the order the dialog lists them: Default first.</summary>
+    /// <summary>Every color theme: Default first, then by name.</summary>
     public IReadOnlyList<ColorTheme> ColorThemes => main.ColorThemes;
+
+    /// <summary>The themes the user made, which the dialog lists first.</summary>
+    public IEnumerable<ColorTheme> UserColorThemes => main.UserColorThemes;
+
+    /// <summary>The themes that ship, Default first.</summary>
+    public IEnumerable<ColorTheme> BuiltInColorThemes => main.BuiltInColorThemes;
 
     /// <summary>The color theme in force - always one that exists.</summary>
     public string ColorThemeId => main.ColorThemeId;
@@ -173,6 +181,19 @@ public sealed class PreferencesViewModel(
 
     /// <summary>The theme named for exports, or null for the same theme as the screen.</summary>
     public string? ExportColorThemeChoice => main.ExportColorThemeChoice;
+
+    /// <summary>The id saved for the screen, or for exports, when there is no such theme.</summary>
+    public string? MissingColorThemeId => main.MissingColorThemeId;
+
+    /// <inheritdoc cref="MissingColorThemeId"/>
+    public string? MissingExportColorThemeId => main.MissingExportColorThemeId;
+
+    /// <summary>Raised when the themes there are to choose from changed.</summary>
+    public event EventHandler? ColorThemesChanged
+    {
+        add => colorThemes.Changed += value;
+        remove => colorThemes.Changed -= value;
+    }
 
     public Task SetExportColorThemeAsync(string? themeId) => main.ApplyExportColorThemeAsync(themeId);
 
@@ -243,8 +264,7 @@ public sealed class PreferencesViewModel(
         settings.Update(_ => restored);
 
         SetTheme(restored.Theme);
-        await main.ApplyColorThemeAsync(restored.ColorTheme).ConfigureAwait(true);
-        await main.ApplyExportColorThemeAsync(restored.ExportColorTheme).ConfigureAwait(true);
+        await main.ShowChosenColorThemesAsync().ConfigureAwait(true);
         SetReloadOnExternalChange(restored.ReloadOnExternalChange);
         await main.SetKeepBookmarksAsync(restored.KeepBookmarks).ConfigureAwait(true);
 

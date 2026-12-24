@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml;
 using PaulTechGuy.MQ.App.Services;
 using PaulTechGuy.MQ.App.Views;
+using PaulTechGuy.MQ.Ui;
 using Serilog;
 
 namespace PaulTechGuy.MQ.App;
@@ -61,7 +62,7 @@ public partial class App : Application
             settingsLoaded = false;
         }
 
-        // Before any window is built, and before MqStyles.Verify below, which resolves the style
+        // Before any window is built, and before MqRowStyles.Verify below, which resolves the style
         // that uses these: Marqora's teal is stated in C# because the webshell is posted it too,
         // so the brushes XAML paints a selected list row with are put into the theme dictionaries
         // here rather than written out a second time in App.xaml.
@@ -72,6 +73,7 @@ public partial class App : Application
         // the stock style in whichever flyout happened to be opened first. This turns that into a
         // failure at launch, naming the key.
         MqStyles.Verify();
+        MqRowStyles.Verify();
 
         // Up before the main window is built, which is the part of a launch worth covering,
         // and after the settings, which say whether to show it and on which display.

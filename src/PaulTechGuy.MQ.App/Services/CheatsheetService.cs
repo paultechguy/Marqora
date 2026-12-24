@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
@@ -20,7 +21,7 @@ public sealed class CheatsheetService(
     IMarkdownRenderer renderer,
     ISettingsService settings,
     IThemeService theme,
-    ThemeCatalog colorThemes,
+    ThemeLibrary colorThemes,
     ILoggerFactory loggerFactory,
     ILogger<CheatsheetService> logger) : ICheatsheetService
 {

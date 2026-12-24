@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Marqora's theme manager, marqora-themes.exe: makes, checks and installs color themes. A
+    program of its own, so that Marqora carries none of it, in Marqora's folder, so that the two
+    share every library. Neither references the other; they meet in the themes folder.
+  -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>PaulTechGuy.MQ.ThemeManager</RootNamespace>
+    <AssemblyName>marqora-themes</AssemblyName>
+    <AssemblyTitle>Marqora Theme Manager</AssemblyTitle>
+    <UseWinUI>true</UseWinUI>
+    <ApplicationManifest>..\PaulTechGuy.MQ.App\app.manifest</ApplicationManifest>
+    <!--
+      Its own icon under its own name: both programs' files go in one folder. Made from
+      ThemeManagerLogo.png by build\New-AppIcon.ps1; the .svg is the master and does not ship.
+    -->
+    <ApplicationIcon>Assets\ThemeManagerLogo.ico</ApplicationIcon>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+
+    <!-- Not App.xaml: compiled, it would be a second App.xbf in Marqora's folder. -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <MarqoraAppXbf>ThemesApp.xbf</MarqoraAppXbf>
+  </PropertyGroup>
+
+  <Import Project="..\..\build\Publish.props" />
+
+  <ItemGroup>
+    <Page Remove="ThemesApp.xaml" />
+    <ApplicationDefinition Include="ThemesApp.xaml" />
+    <Content Remove="Assets\**" />
+    <Content Include="Assets\ThemeManagerLogo.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Files of the app's that need nothing of the app's. Not in MQ.Ui, which is styles and chrome. -->
+  <ItemGroup>
+    <Compile Include="..\PaulTechGuy.MQ.App\HexColor.cs" Link="Shared\HexColor.cs" />
+    <Compile Include="..\PaulTechGuy.MQ.App\Services\DialogExtensions.cs" Link="Shared\DialogExtensions.cs" />
+    <Compile Include="..\PaulTechGuy.MQ.App\Services\RecycleBin.cs" Link="Shared\RecycleBin.cs" />
+    <Compile Include="..\PaulTechGuy.MQ.App\Services\Win32Dialogs.cs" Link="Shared\Win32Dialogs.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PaulTechGuy.MQ.Abstractions\PaulTechGuy.MQ.Abstractions.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Domain\PaulTechGuy.MQ.Domain.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Exporting\PaulTechGuy.MQ.Exporting.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Folders\PaulTechGuy.MQ.Folders.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Rendering\PaulTechGuy.MQ.Rendering.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Repositories\PaulTechGuy.MQ.Repositories.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Themes\PaulTechGuy.MQ.Themes.csproj" />
+    <ProjectReference Include="..\PaulTechGuy.MQ.Ui\PaulTechGuy.MQ.Ui.csproj" />
+  </ItemGroup>
+
+  <!-- The app's packages and no others; see Directory.Packages.props. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\WebAssets.targets" />
+  <Import Project="..\..\build\WinUI.targets" />
+
+</Project>

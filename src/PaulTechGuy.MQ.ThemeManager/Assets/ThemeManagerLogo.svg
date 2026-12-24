@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The theme manager's icon: Marqora's M and arrow on a wheel of four colors. The M and the arrow
+  sit exactly where MarqoraLogo.png has them. The master for ThemeManagerLogo.png, from which
+  build/New-AppIcon.ps1 makes the .ico.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs><clipPath id="disc"><circle cx="256" cy="256" r="256"/></clipPath></defs>
+  <g clip-path="url(#disc)">
+    <rect x="0" y="0" width="256" height="256" fill="#88C0C7"/>
+    <rect x="256" y="0" width="256" height="256" fill="#F2B705"/>
+    <rect x="0" y="256" width="256" height="256" fill="#A58BE0"/>
+    <rect x="256" y="256" width="256" height="256" fill="#EC7A5C"/>
+  </g>
+  <path d="M174 326L253 405 334 326V414L253 494 174 414Z" fill="#fff"/>
+  <path d="M101 81H190L256 256 321 81H411V431H334V199L280 349H227L174 199V431H101Z"/>
+</svg>

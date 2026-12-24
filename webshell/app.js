@@ -180,6 +180,9 @@
       applyColorTheme.
     */
     colorThemes: {},
+
+    /// Goes up with every set of palettes, because an edited theme keeps its id.
+    colorThemesRevision: 0,
     colorTheme: 'default',
 
     // The theme everything that leaves the app is drawn in: the screen's, unless Preferences
@@ -8363,7 +8366,7 @@
     // And in the export theme: the copy leaves the app, and Preferences may have named a theme
     // for exports that is not the one on screen. Put back with the rest, below.
     var exportTheme = state.colorThemes[state.exportColorTheme];
-    if (exportTheme) { window.mqColorTheme.apply(exportTheme, exportTheme, 'copy|' + state.exportColorTheme); }
+    if (exportTheme) { window.mqColorTheme.apply(exportTheme, exportTheme, 'copy|' + state.colorThemesRevision + '|' + state.exportColorTheme); }
 
     document.body.appendChild(stage);
 
@@ -8941,8 +8944,25 @@
       window.mqColorTheme.apply(
         theme,
         state.colorThemes[state.exportColorTheme],
-        state.colorTheme + '|' + state.exportColorTheme);
+        state.colorThemesRevision + '|' + state.colorTheme + '|' + state.exportColorTheme);
     }
+  }
+
+  /// Everything about the themes in force that a diagram is drawn from, to compare before and after.
+  function diagramColorsInForce() {
+    function colors(id) {
+      var theme = state.colorThemes[id];
+
+      if (!theme) { return null; }
+
+      return ['light', 'dark'].map(function (mode) {
+        return Object.keys(theme[mode])
+          .filter(function (slot) { return slot.indexOf('diagram-') === 0; })
+          .map(function (slot) { return slot + theme[mode][slot]; });
+      });
+    }
+
+    return JSON.stringify([state.colorTheme, state.exportColorTheme, colors(state.colorTheme), colors(state.exportColorTheme)]);
   }
 
   /// True when what leaves the app cannot be the drawing on screen: the screen is dark, or
@@ -10016,7 +10036,8 @@
     /*
       Every theme's palettes and the one in force. The host sends this first, ahead of its
       queue, each time the page reports ready - so it is in place before the first tab opens,
-      and again on a page rebuilt after a crash.
+      and again on a page rebuilt after a crash. And whenever one of the user's own themes is
+      added, edited or removed, which is when it can find a document already on the page.
     */
     setColorThemes: function (p) {
       var themes = {};
@@ -10025,11 +10046,21 @@
         themes[theme.id] = { light: theme.light, dark: theme.dark };
       });
 
+      var before = diagramColorsInForce();
+
       state.colorThemes = themes;
+      state.colorThemesRevision += 1;
       state.colorTheme = p.currentId || 'default';
       state.exportColorTheme = p.exportId || state.colorTheme;
       diagramTheme = state.colorTheme;
       applyColorTheme();
+
+      // The theme's id can be the one it was with other colors behind it, so a pending redraw,
+      // which goes by the id, would not happen: whether to redraw is settled here.
+      clearTimeout(diagramTimer);
+      diagramTimer = 0;
+
+      if (before !== diagramColorsInForce() && els.preview.querySelector('pre.mermaid')) { redrawDiagrams(); }
     },
 
     /*

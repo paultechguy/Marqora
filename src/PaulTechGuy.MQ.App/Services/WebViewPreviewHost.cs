@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
@@ -35,7 +36,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     private readonly Panel _surface;
     private readonly Func<WebView2> _createWebView;
     private readonly IWebAssetProvider _assets;
-    private readonly ThemeCatalog _colorThemes;
+    private readonly ThemeLibrary _colorThemes;
 
     /// <summary>
     /// The color theme in force, which the page is told again whenever it reports ready - so a
@@ -126,7 +127,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         Panel surface,
         Func<WebView2> createWebView,
         IWebAssetProvider assets,
-        ThemeCatalog colorThemes,
+        ThemeLibrary colorThemes,
         ILogger<WebViewPreviewHost> logger)
     {
         _surface = surface;
@@ -705,14 +706,14 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     /// </summary>
     public Task SetExportColorThemeAsync(string themeId)
     {
-        _exportColorThemeId = _colorThemes.Find(themeId).Id;
+        _exportColorThemeId = _colorThemes.Current.Find(themeId).Id;
 
         return SendAsync("setExportColorTheme", new { id = _exportColorThemeId });
     }
 
     public Task SetColorThemeAsync(string themeId, bool preview = false)
     {
-        string id = _colorThemes.Find(themeId).Id;
+        string id = _colorThemes.Current.Find(themeId).Id;
 
         // A preview is the gallery's hover; the theme a rebuilt page returns to is the chosen one.
         if (!preview)
@@ -721,6 +722,18 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         }
 
         return SendAsync("setColorTheme", new { id, preview });
+    }
+
+    public Task ReloadColorThemesAsync(string themeId, string exportThemeId)
+    {
+        _colorThemeId = _colorThemes.Current.Find(themeId).Id;
+        _exportColorThemeId = _colorThemes.Current.Find(exportThemeId).Id;
+
+        // Before the page is up there is nothing to send: OnShellReady gives it the themes there
+        // are by then.
+        return IsReady
+            ? SendAsync("setColorThemes", ColorThemePayloads.Catalog(_colorThemes.Current, _colorThemeId, _exportColorThemeId))
+            : Task.CompletedTask;
     }
 
     public Task SetThemeAsync(AppTheme effectiveTheme)
@@ -2235,7 +2248,7 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
         // the rest of the app's state, because this is the one place that sees every ready -
         // the first, and each one after a crash rebuilt the page.
         Post(JsonSerializer.Serialize(
-            new { type = "setColorThemes", payload = ColorThemePayloads.Catalog(_colorThemes, _colorThemeId, _exportColorThemeId) },
+            new { type = "setColorThemes", payload = ColorThemePayloads.Catalog(_colorThemes.Current, _colorThemeId, _exportColorThemeId) },
             JsonOptions));
 
         // The paper spec, as the custom properties the print rules read - type and space on

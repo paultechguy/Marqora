@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using PaulTechGuy.MQ.App.Services;
+using PaulTechGuy.MQ.Ui;
 using Windows.System;
 
 namespace PaulTechGuy.MQ.App.Views;

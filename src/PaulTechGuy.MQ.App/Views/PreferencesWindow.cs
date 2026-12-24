@@ -14,6 +14,7 @@ using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.App.ViewModels;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 
 namespace PaulTechGuy.MQ.App.Views;
@@ -300,21 +301,19 @@ internal sealed class PreferencesWindow : PaletteWindow
             }
         });
 
-        // Listed by name in the catalog's order, Default first; the index is the theme.
-        _colorTheme = BuildCombo(_vm.ColorThemes.Select(t => t.Name).ToArray());
+        // Filled by ShowColorThemes, which Populate calls. Each entry carries the choice it
+        // makes; the one that says a theme is missing makes none.
+        _colorTheme = BuildCombo([]);
         _colorTheme.SelectionChanged += (_, _) => ApplyAsync(() =>
-            _colorTheme.SelectedIndex >= 0
-                ? _vm.SetColorThemeAsync(_vm.ColorThemes[_colorTheme.SelectedIndex].Id)
+            _colorTheme.SelectedItem is ColorThemeEntry { IsMissing: false } entry
+                ? _vm.SetColorThemeAsync(entry.Id!)
                 : Task.CompletedTask);
 
-        // "Same as the screen" first, as no choice at all; then every theme, in the same order.
-        _exportTheme = BuildCombo([SameAsScreen, .. _vm.ColorThemes.Select(t => t.Name)]);
-        _exportTheme.SelectionChanged += (_, _) => ApplyAsync(() => _exportTheme.SelectedIndex switch
-        {
-            < 0 => Task.CompletedTask,
-            0 => _vm.SetExportColorThemeAsync(null),
-            int index => _vm.SetExportColorThemeAsync(_vm.ColorThemes[index - 1].Id),
-        });
+        _exportTheme = BuildCombo([]);
+        _exportTheme.SelectionChanged += (_, _) => ApplyAsync(() =>
+            _exportTheme.SelectedItem is ColorThemeEntry { IsMissing: false } entry
+                ? _vm.SetExportColorThemeAsync(entry.Id)
+                : Task.CompletedTask);
 
         _sourceFont = BuildFontBox(MonospaceFonts);
         _sourceFont.TextSubmitted += (_, _) => ApplyAsync(() =>
@@ -751,6 +750,10 @@ internal sealed class PreferencesWindow : PaletteWindow
         // settings service is a singleton too, so this is unsubscribed on close as well.
         _vm.SettingsChanged += OnSettingsChanged;
         Closed += (_, _) => _vm.SettingsChanged -= OnSettingsChanged;
+
+        // The user's own color themes can change while this window is open; it lists them.
+        _vm.ColorThemesChanged += OnColorThemesChanged;
+        Closed += (_, _) => _vm.ColorThemesChanged -= OnColorThemesChanged;
 
         Populate();
 
@@ -1978,8 +1981,7 @@ internal sealed class PreferencesWindow : PaletteWindow
             AppSettings s = _vm.Current;
 
             _themeChoice.SelectedIndex = (int)s.Theme;
-            _colorTheme.SelectedIndex = IndexOfColorTheme(_vm.ColorThemeId);
-            _exportTheme.SelectedIndex = _vm.ExportColorThemeChoice is { } export ? IndexOfColorTheme(export) + 1 : 0;
+            ShowColorThemes();
 
             WriteFont(_sourceFont, s.SourceFontFamily);
             _sourceFontSize.Value = s.SourceFontSize;
@@ -2116,6 +2118,8 @@ internal sealed class PreferencesWindow : PaletteWindow
         _updateReminder.Value = s.UpdateReminderDays;
     }
 
+    private void OnColorThemesChanged(object? sender, EventArgs e) => ShowChangesMadeElsewhere(_vm.Current);
+
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
         if (DispatcherQueue.HasThreadAccess)
@@ -2151,7 +2155,7 @@ internal sealed class PreferencesWindow : PaletteWindow
         try
         {
             _themeChoice.SelectedIndex = (int)s.Theme;
-            _colorTheme.SelectedIndex = IndexOfColorTheme(_vm.ColorThemeId);
+            ShowColorThemes();
 
             _wordWrap.IsChecked = s.WordWrapEnabled;
             _lineNumbers.IsChecked = s.ShowLineNumbers;
@@ -2321,18 +2325,54 @@ internal sealed class PreferencesWindow : PaletteWindow
     /// <summary>The first entry in the export theme list, which is no choice at all.</summary>
     private const string SameAsScreen = "Same as the screen";
 
-    /// <summary>Where a color theme sits in the list; Default, at the top, for one that is not there.</summary>
-    private int IndexOfColorTheme(string themeId)
+    /// <summary>One line of a color theme list: what it says, and the id it chooses - null for no choice.</summary>
+    private sealed record ColorThemeEntry(string? Id, string Label, bool IsMissing = false)
     {
-        for (int i = 0; i < _vm.ColorThemes.Count; i++)
-        {
-            if (string.Equals(_vm.ColorThemes[i].Id, themeId, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
+        /// <summary>What the list shows.</summary>
+        public override string ToString() => Label;
+    }
 
-        return 0;
+    /// <summary>
+    /// Fills the two color theme lists and selects what is in force: the user's own
+    /// first and marked, then the ones that ship, and for exports "Same as the screen" above them.
+    ///
+    /// A saved theme that is not there gets a line of its own at the end saying so, selected.
+    /// Showing Default instead would hide that a choice is waiting for its theme to come back,
+    /// and Default stays in the list to be picked in its place. The caller holds
+    /// <see cref="_loading"/>.
+    /// </summary>
+    private void ShowColorThemes()
+    {
+        ColorThemeEntry[] themes =
+        [
+            .. _vm.UserColorThemes.Select(theme => new ColorThemeEntry(theme.Id, $"{theme.Name} (your theme)")),
+            .. _vm.BuiltInColorThemes.Select(theme => new ColorThemeEntry(theme.Id, theme.Name)),
+        ];
+
+        Fill(_colorTheme, themes, _vm.ColorThemeId, _vm.MissingColorThemeId, _vm.ColorThemes[0].Name);
+        Fill(_exportTheme, [new(null, SameAsScreen), .. themes], _vm.ExportColorThemeChoice, _vm.MissingExportColorThemeId, SameAsScreen);
+
+        static void Fill(ComboBox box, ColorThemeEntry[] entries, string? chosen, string? missing, string instead)
+        {
+            if (missing is not null)
+            {
+                entries = [.. entries, new(missing, $"{instead} ({missing} is not available)", IsMissing: true)];
+                chosen = missing;
+            }
+
+            // Left alone when nothing changed, so a list that is open is not emptied under the pointer.
+            if (!box.Items.Cast<ColorThemeEntry>().SequenceEqual(entries))
+            {
+                box.Items.Clear();
+
+                foreach (ColorThemeEntry entry in entries)
+                {
+                    box.Items.Add(entry);
+                }
+            }
+
+            box.SelectedIndex = Array.FindIndex(entries, entry => entry.Id == chosen);
+        }
     }
 
     private static ComboBox BuildCombo(IReadOnlyList<string> labels)

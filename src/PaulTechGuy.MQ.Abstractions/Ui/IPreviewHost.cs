@@ -734,6 +734,12 @@ public interface IPreviewHost
     /// </summary>
     Task SetExportColorThemeAsync(string themeId);
 
+    /// <summary>
+    /// Gives the page every palette again, after the user's own themes changed, and says which
+    /// two are in force. Documents and diagrams recolor in place.
+    /// </summary>
+    Task ReloadColorThemesAsync(string themeId, string exportThemeId);
+
     Task SetZoomAsync(EditorPane pane, ZoomLevel zoom);
 
     Task SetScrollSyncAsync(bool enabled);

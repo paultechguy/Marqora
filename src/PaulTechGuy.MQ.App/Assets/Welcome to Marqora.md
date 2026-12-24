@@ -99,6 +99,12 @@ tables, code and diagrams. Point at one and this document changes to it straight
 more, click to keep it. Prints and exports follow it too, and your markdown stays exactly as you
 wrote it.
 
+**Or make a theme of your own.** The theme manager is a small program that comes with Marqora:
+`marqora-themes.exe`, in the same folder as `Marqora.exe`. Start from any theme, change its colors
+while a sample page follows along, and choose **Install**; the theme is in the gallery at once. It
+checks that every text color can be read, in light and in dark, and suggests one that works when
+yours can't. Export a theme to share it, or import one you were sent.
+
 **Color in the words themselves, when one has to stand out.** Select a phrase and pick from the
 two color buttons on the formatting bar, or right-click and choose **Text Color** or
 **Background Color**: <span class="mq-blue">nine text colors</span>,

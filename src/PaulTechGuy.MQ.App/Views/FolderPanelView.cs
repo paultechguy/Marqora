@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.App.ViewModels;
 using PaulTechGuy.MQ.Folders;
+using PaulTechGuy.MQ.Ui;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 

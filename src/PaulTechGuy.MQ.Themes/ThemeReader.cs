@@ -14,7 +14,14 @@ namespace PaulTechGuy.MQ.Themes;
 /// more forgiving, because a theme with one bad color is still worth showing: the catalog fills
 /// the gaps from Default and logs the problems rather than dropping the theme.
 /// </summary>
-public sealed record ThemeReadResult(ColorTheme? Theme, IReadOnlyList<string> Problems);
+public sealed record ThemeReadResult(ColorTheme? Theme, IReadOnlyList<ThemeFinding> Findings)
+{
+    /// <summary>The id the file goes by in <see cref="Problems"/>.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The findings as lines for the log, each saying which file and which palette.</summary>
+    public IReadOnlyList<string> Problems => [.. Findings.Select(finding => ThemeReader.Line(Name, finding))];
+}
 
 /// <summary>
 /// What reading the shared document colors produced: the two palettes, holding whatever was
@@ -30,6 +37,8 @@ public sealed record SharedColorsReadResult(ThemePalette Light, ThemePalette Dar
 /// that is not six hex digits, a slot nobody has heard of - is reported, and the theme is built
 /// from whatever was good. Hex is read in either case and kept lowercase, because a theme
 /// drafted by an AI will sometimes answer in capitals and that is not worth a rejection.
+///
+/// Whether a theme may be used is not decided here: <see cref="ThemeRules"/> decides that.
 /// </summary>
 public static partial class ThemeReader
 {
@@ -40,13 +49,41 @@ public static partial class ThemeReader
     public const string StockDiagrams = "stock";
 
     /// <param name="json">The file's text.</param>
-    /// <param name="expectedId">The id its file name gives it, which the id inside must match.</param>
-    public static ThemeReadResult Read(string json, string expectedId)
+    /// <param name="expectedId">
+    /// The id its file name gives it, which the id inside must match, or null when the file is
+    /// not in a place where its name means anything.
+    /// </param>
+    public static ThemeReadResult Read(string json, string? expectedId)
     {
         ArgumentNullException.ThrowIfNull(json);
 
-        List<string> problems = [];
+        List<ThemeFinding> findings = [];
+        ColorTheme? theme;
 
+        try
+        {
+            theme = Read(json, expectedId, findings);
+        }
+        catch (InvalidOperationException)
+        {
+            // Half of a surrogate pair written as an escape: legal to the parser, and not text.
+            theme = null;
+            findings.Add(new(ThemeRule.File, "The file holds text that is not valid."));
+        }
+
+        return new ThemeReadResult(theme, findings) { Name = expectedId ?? theme?.Id ?? "theme" };
+    }
+
+    /// <summary>A finding as a line for the log.</summary>
+    internal static string Line(string name, ThemeFinding finding) => finding.Mode switch
+    {
+        PaletteMode.Light => $"{name}.light: {finding.Message}",
+        PaletteMode.Dark => $"{name}.dark: {finding.Message}",
+        _ => $"{name}: {finding.Message}",
+    };
+
+    private static ColorTheme? Read(string json, string? expectedId, List<ThemeFinding> problems)
+    {
         JsonDocument document;
 
         try
@@ -55,8 +92,8 @@ public static partial class ThemeReader
         }
         catch (JsonException ex)
         {
-            problems.Add($"{expectedId}: not valid JSON ({ex.Message})");
-            return new ThemeReadResult(null, problems);
+            problems.Add(new(ThemeRule.File, $"The file is not valid JSON ({ex.Message})"));
+            return null;
         }
 
         using (document)
@@ -65,35 +102,47 @@ public static partial class ThemeReader
 
             if (root.ValueKind != JsonValueKind.Object)
             {
-                problems.Add($"{expectedId}: the file is not a JSON object.");
-                return new ThemeReadResult(null, problems);
+                problems.Add(new(ThemeRule.File, "The file is not a JSON object."));
+                return null;
             }
 
             if (!TryGetInt(root, "schema", out int schema) || schema != Schema)
             {
-                problems.Add($"{expectedId}: \"schema\" should be {Schema}.");
+                problems.Add(new(ThemeRule.File, $"\"schema\" should be {Schema}."));
             }
+
+            int slots = ThemeSlots.Revision;
+
+            if (root.TryGetProperty("slots", out _) && (!TryGetInt(root, "slots", out slots) || slots < 1))
+            {
+                problems.Add(new(ThemeRule.File, "\"slots\" should be a whole number, 1 or more."));
+                slots = ThemeSlots.Revision;
+            }
+
+            bool newer = slots > ThemeSlots.Revision;
 
             string? id = GetString(root, "id");
             string? name = GetString(root, "name");
 
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
             {
-                problems.Add($"{expectedId}: a theme needs an \"id\" and a \"name\".");
-                return new ThemeReadResult(null, problems);
+                problems.Add(new(ThemeRule.File, "A theme needs an \"id\" and a \"name\"."));
+                return null;
             }
 
-            if (!string.Equals(id, expectedId, StringComparison.Ordinal))
+            CheckRepeats(root, null, problems);
+
+            if (expectedId is not null && !string.Equals(id, expectedId, StringComparison.Ordinal))
             {
-                problems.Add($"{expectedId}: the id inside is \"{id}\"; it must match the file name.");
+                problems.Add(new(ThemeRule.File, $"The id inside is \"{id}\"; it must match the file name."));
             }
 
             string? diagrams = GetString(root, "diagrams");
             bool stock = string.Equals(diagrams, StockDiagrams, StringComparison.Ordinal);
 
-            if (diagrams is not null && !stock)
+            if (!stock && root.TryGetProperty("diagrams", out _))
             {
-                problems.Add($"{expectedId}: \"diagrams\" may only be \"{StockDiagrams}\", or left out.");
+                problems.Add(new(ThemeRule.File, $"\"diagrams\" may only be \"{StockDiagrams}\", or left out."));
             }
 
             Func<ThemeSlot, string?> refusal = slot =>
@@ -105,12 +154,10 @@ public static partial class ThemeReader
 
             IReadOnlyList<ThemeSlot> required = [.. ThemeSlots.RequiredFor(stock)];
 
-            ThemePalette light = ReadPalette(root, "light", expectedId, refusal, required, problems);
-            ThemePalette dark = ReadPalette(root, "dark", expectedId, refusal, required, problems);
+            ThemePalette light = ReadPalette(root, "light", refusal, required, newer, problems);
+            ThemePalette dark = ReadPalette(root, "dark", refusal, required, newer, problems);
 
-            ColorTheme theme = new(expectedId, name, GetString(root, "description") ?? string.Empty, stock, light, dark);
-
-            return new ThemeReadResult(theme, problems);
+            return new ColorTheme(expectedId ?? id, name, GetString(root, "description") ?? string.Empty, stock, light, dark);
         }
     }
 
@@ -128,6 +175,7 @@ public static partial class ThemeReader
         ArgumentNullException.ThrowIfNull(json);
 
         List<string> problems = [];
+        List<ThemeFinding> findings = [];
 
         JsonDocument document;
 
@@ -161,8 +209,10 @@ public static partial class ThemeReader
 
             IReadOnlyList<ThemeSlot> required = [.. ThemeSlots.SharedSlots];
 
-            ThemePalette light = ReadPalette(root, "light", SharedColorsName, refusal, required, problems);
-            ThemePalette dark = ReadPalette(root, "dark", SharedColorsName, refusal, required, problems);
+            ThemePalette light = ReadPalette(root, "light", refusal, required, newer: false, findings);
+            ThemePalette dark = ReadPalette(root, "dark", refusal, required, newer: false, findings);
+
+            problems.AddRange(findings.Select(finding => Line(SharedColorsName, finding)));
 
             return new SharedColorsReadResult(light, dark, problems);
         }
@@ -174,19 +224,22 @@ public static partial class ThemeReader
     /// <param name="required">The slots the palette has to name.</param>
     private static ThemePalette ReadPalette(
         JsonElement root,
-        string mode,
-        string themeId,
+        string name,
         Func<ThemeSlot, string?> refusal,
         IReadOnlyList<ThemeSlot> required,
-        List<string> problems)
+        bool newer,
+        List<ThemeFinding> problems)
     {
+        PaletteMode mode = name == "dark" ? PaletteMode.Dark : PaletteMode.Light;
         Dictionary<string, string> colors = new(StringComparer.Ordinal);
 
-        if (!root.TryGetProperty(mode, out JsonElement palette) || palette.ValueKind != JsonValueKind.Object)
+        if (!root.TryGetProperty(name, out JsonElement palette) || palette.ValueKind != JsonValueKind.Object)
         {
-            problems.Add($"{themeId}: there is no \"{mode}\" palette.");
+            problems.Add(new(ThemeRule.File, $"There is no \"{name}\" palette."));
             return new ThemePalette(colors);
         }
+
+        CheckRepeats(palette, mode, problems);
 
         foreach (JsonProperty entry in palette.EnumerateObject())
         {
@@ -194,13 +247,18 @@ public static partial class ThemeReader
 
             if (slot is null)
             {
-                problems.Add($"{themeId}.{mode}: \"{entry.Name}\" is not a slot.");
+                // From a later Marqora it is a color this one does not draw. Otherwise it is a typo.
+                if (!newer)
+                {
+                    problems.Add(Bad(ThemeRule.Color, entry.Name, "is not a slot."));
+                }
+
                 continue;
             }
 
             if (refusal(slot) is { } reason)
             {
-                problems.Add($"{themeId}.{mode}: \"{entry.Name}\" {reason}");
+                problems.Add(Bad(ThemeRule.Color, entry.Name, reason));
                 continue;
             }
 
@@ -208,7 +266,7 @@ public static partial class ThemeReader
 
             if (value is null || !HexColor().IsMatch(value))
             {
-                problems.Add($"{themeId}.{mode}: \"{entry.Name}\" is \"{value}\", which is not #rrggbb.");
+                problems.Add(Bad(ThemeRule.Color, entry.Name, $"is \"{value}\", which is not #rrggbb."));
                 continue;
             }
 
@@ -219,12 +277,25 @@ public static partial class ThemeReader
         {
             if (!colors.ContainsKey(slot.Id))
             {
-                problems.Add($"{themeId}.{mode}: \"{slot.Id}\" is missing.");
+                problems.Add(Bad(ThemeRule.Missing, slot.Id, "is missing."));
             }
         }
 
         return new ThemePalette(colors);
+
+        ThemeFinding Bad(ThemeRule rule, string slot, string what) =>
+            new(rule, $"\"{slot}\" {what}") { Mode = mode, Slot = slot };
     }
+
+    /// <summary>
+    /// Reports a name written twice in one object. JSON allows it and the last one wins, so a
+    /// color changed in the wrong one of two lines would look like an edit that did nothing.
+    /// </summary>
+    private static void CheckRepeats(JsonElement element, PaletteMode? mode, List<ThemeFinding> problems) =>
+        problems.AddRange(element.EnumerateObject()
+            .GroupBy(entry => entry.Name, StringComparer.Ordinal)
+            .Where(entries => entries.Count() > 1)
+            .Select(entries => new ThemeFinding(ThemeRule.File, $"\"{entries.Key}\" is there more than once.") { Mode = mode }));
 
     private static string? GetString(JsonElement root, string property) =>
         root.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String

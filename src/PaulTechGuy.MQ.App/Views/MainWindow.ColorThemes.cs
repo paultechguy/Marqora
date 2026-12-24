@@ -6,8 +6,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Themes;
+using Windows.System;
 
 namespace PaulTechGuy.MQ.App.Views;
 
@@ -15,8 +17,9 @@ namespace PaulTechGuy.MQ.App.Views;
 /// The two ways to choose a color theme from the window: View > Color Theme, and the gallery
 /// on the toolbar.
 ///
-/// Both are built from the catalog when the window is, so a theme added as a file shows up in
-/// each with nothing to edit here. The menu is for the keyboard and for anyone who knows the
+/// Both are built from the themes there are, so one added as a file shows up in each with
+/// nothing to edit here. The user's own can come and go while the window is open: the menu is
+/// built again when they do, and the gallery each time it opens. The menu is for the keyboard and for anyone who knows the
 /// name they want; the gallery is for looking. Pointing at a card shows that theme on the real
 /// preview without choosing it - the moment the feature exists for - and a click keeps it.
 /// The previewed theme holds while the gallery is open, and the document under it still scrolls,
@@ -35,46 +38,75 @@ public sealed partial class MainWindow
     /// <summary>Set by a click on a card, so the flyout closing behind it does not put the old theme back.</summary>
     private bool _galleryKept;
 
-    /// <summary>The gallery row's own scroll viewer, which the chevrons drive. Null until the flyout has first opened.</summary>
-    private ScrollViewer? _galleryScroller;
+    /// <summary>With more themes than this the gallery offers a filter. Fewer can be taken in at a glance.</summary>
+    private const int ThemesWithoutFilter = 12;
+
+    /// <summary>The mark on a theme the user made: a person.</summary>
+    private const string UserThemeGlyph = "\uE77B";
 
     /// <summary>Each card's frame and the color its ring takes when it is the one being previewed.</summary>
     private readonly Dictionary<string, (Border Frame, Brush Ring)> _galleryRings = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The page behind the preview, in the theme the window is wearing - the same values as
-    /// --mq-bg in app.css. Read by the WebView's own background and by the gallery's cards,
-    /// which sit a theme's colors on the page they will be read against.
+    /// The page behind the preview, in the theme the window is wearing. Read by the WebView's
+    /// own background and by the gallery's cards, which sit a theme's colors on the page they
+    /// will be read against.
     /// </summary>
     private static Windows.UI.Color PageColor(bool dark) =>
-        dark
-            ? Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x1F, 0x1F)
-            : Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+        HexColor.Parse(ThemeNeutrals.Page(dark ? PaletteMode.Dark : PaletteMode.Light), nameof(ThemeNeutrals));
 
-    /// <summary>Fills the menu and wires the gallery. Once: the themes are compiled in.</summary>
-    private void BuildColorThemeChoices()
+    /// <summary>What a theme's tooltip says: its description, and whose it is when it is the user's.</summary>
+    private string DescribeColorTheme(ColorTheme theme) =>
+        ViewModel.IsUserColorTheme(theme.Id) ? $"{theme.Description}\nYour theme" : theme.Description;
+
+    /// <summary>Lists the themes on the menu, in place of the ones it listed before.</summary>
+    private void FillColorThemeMenu()
     {
-        foreach (ColorTheme theme in ViewModel.ColorThemes)
+        ColorThemeMenu.Items.Clear();
+
+        foreach (ColorTheme theme in ViewModel.UserColorThemes)
         {
-            var item = new ToggleMenuFlyoutItem
-            {
-                Text = theme.Name,
-                Tag = theme.Id,
-                Command = ViewModel.SetColorThemeCommand,
-                CommandParameter = theme.Id,
-            };
-
-            ToolTipService.SetToolTip(item, theme.Description);
-
-            // A toggle flips itself when clicked, which would leave the theme already in force
-            // unchecked when it is picked again; putting the marks right here keeps exactly one.
-            item.Click += (_, _) => ShowChosenColorTheme(theme.Id);
-
+            ToggleMenuFlyoutItem item = BuildMenuItem(theme);
+            item.Icon = new FontIcon { Glyph = UserThemeGlyph };
+            AutomationProperties.SetName(item, $"{theme.Name}, your theme");
             ColorThemeMenu.Items.Add(item);
         }
 
-        ShowChosenColorTheme(ViewModel.ColorThemeId);
+        if (ColorThemeMenu.Items.Count > 0)
+        {
+            ColorThemeMenu.Items.Add(new MenuFlyoutSeparator());
+        }
 
+        foreach (ColorTheme theme in ViewModel.BuiltInColorThemes)
+        {
+            ColorThemeMenu.Items.Add(BuildMenuItem(theme));
+        }
+
+        ShowChosenColorTheme(ViewModel.ColorThemeId);
+    }
+
+    private ToggleMenuFlyoutItem BuildMenuItem(ColorTheme theme)
+    {
+        var item = new ToggleMenuFlyoutItem
+        {
+            Text = theme.Name,
+            Tag = theme.Id,
+            Command = ViewModel.SetColorThemeCommand,
+            CommandParameter = theme.Id,
+        };
+
+        ToolTipService.SetToolTip(item, DescribeColorTheme(theme));
+
+        // A toggle flips itself when clicked, which would leave the theme already in force
+        // unchecked when it is picked again; putting the marks right here keeps exactly one.
+        item.Click += (_, _) => ShowChosenColorTheme(theme.Id);
+
+        return item;
+    }
+
+    /// <summary>Wires the gallery. Once, however often the themes change.</summary>
+    private void WireColorThemeGallery()
+    {
         // Built as the gallery opens rather than here, because a card shows the theme in the
         // mode the window is wearing, and that can change between one opening and the next.
         ColorThemeFlyout.Opening += (_, _) => FillGallery();
@@ -119,17 +151,25 @@ public sealed partial class MainWindow
         // closes.
         ColorThemeFlyout.OverlayInputPassThroughElement = PreviewSurface;
 
-        // The chevrons either side of the row. The scroll viewer is the GridView's own, which
-        // exists only once its template has been applied - so it is found when the flyout has
-        // opened, and the chevrons follow it from there.
-        ColorThemeGalleryBack.Click += (_, _) => ScrollGallery(-1);
-        ColorThemeGalleryForward.Click += (_, _) => ScrollGallery(1);
-        ColorThemeGallery.SizeChanged += (_, _) => UpdateGalleryChevrons();
+        ColorThemeFilter.TextChanged += (_, _) => ShowCards();
+        ColorThemeFilter.KeyDown += (_, e) =>
+        {
+            // Escape empties the box first, and closes the gallery when it is empty already.
+            if (e.Key == VirtualKey.Escape && ColorThemeFilter.Text.Length > 0)
+            {
+                e.Handled = true;
+                ColorThemeFilter.Text = string.Empty;
+            }
+            else if (e.Key == VirtualKey.Down && ColorThemeGallery.ContainerFromIndex(0) is GridViewItem first)
+            {
+                e.Handled = true;
+                first.Focus(FocusState.Keyboard);
+            }
+        };
+
+        // The theme in force in view, so a theme late in the list is not hidden below the fold.
         ColorThemeFlyout.Opened += (_, _) =>
         {
-            HookGalleryScroller();
-
-            // The theme in force in view, so a theme late in the list is not hidden off the end.
             if (ColorThemeGallery.Items.OfType<FrameworkElement>()
                     .FirstOrDefault(card => card.Tag as string == ViewModel.ColorThemeId) is { } chosen)
             {
@@ -154,15 +194,13 @@ public sealed partial class MainWindow
     {
         _galleryKept = false;
         _galleryPreview = null;
-        _galleryRings.Clear();
-
-        bool dark = RootGrid.ActualTheme == ElementTheme.Dark;
+        ViewModel.RefreshColorThemes();
 
         // Exports in a theme of their own: say so, or the gallery would be promising that what is
         // previewed here is what a PDF will look like.
         if (ViewModel.ExportColorThemeChoice is { } export)
         {
-            string name = ViewModel.ColorThemes.First(t => t.Id == export).Name;
+            string name = ViewModel.ColorThemes.FirstOrDefault(t => t.Id == export)?.Name ?? export;
 
             ColorThemeExportNote.Text = $"Exports use {name}, as chosen in Preferences, whatever is picked here.";
             ColorThemeExportNote.Visibility = Visibility.Visible;
@@ -172,14 +210,48 @@ public sealed partial class MainWindow
             ColorThemeExportNote.Visibility = Visibility.Collapsed;
         }
 
-        ColorThemeGallery.Items.Clear();
+        ColorThemeFilter.Visibility = ViewModel.ColorThemes.Count > ThemesWithoutFilter ? Visibility.Visible : Visibility.Collapsed;
 
-        foreach (ColorTheme theme in ViewModel.ColorThemes)
-        {
-            ColorThemeGallery.Items.Add(BuildCard(theme, dark, theme.Id == ViewModel.ColorThemeId));
-        }
+        // Emptying the box fills the gallery too, but only when there was something in it.
+        ColorThemeFilter.Text = string.Empty;
+        ShowCards();
+    }
 
-        HighlightCard(null);
+    /// <summary>
+    /// Puts the themes the filter finds in the gallery: the user's own first, each group under
+    /// its heading. Somebody with no themes of their own sees plain cards, since a single
+    /// heading would tell them nothing.
+    /// </summary>
+    private void ShowCards()
+    {
+        _galleryRings.Clear();
+
+        bool dark = RootGrid.ActualTheme == ElementTheme.Dark;
+        string wanted = ColorThemeFilter.Text.Trim();
+
+        ColorThemeGroup Group(string title, IEnumerable<ColorTheme> themes, bool yours) => new(
+            title,
+            themes
+                .Where(theme => theme.Name.Contains(wanted, StringComparison.CurrentCultureIgnoreCase)
+                    || theme.Description.Contains(wanted, StringComparison.CurrentCultureIgnoreCase))
+                .Select(theme => BuildCard(theme, dark, theme.Id == ViewModel.ColorThemeId, yours)));
+
+        ColorThemeGroup yours = Group("Your themes", ViewModel.UserColorThemes, yours: true);
+        ColorThemeGroup builtIn = Group("Built-in", ViewModel.BuiltInColorThemes, yours: false);
+
+        ColorThemeGallery.ItemsSource = ViewModel.UserColorThemes.Any()
+            ? new CollectionViewSource
+            {
+                IsSourceGrouped = true,
+                Source = new List<ColorThemeGroup>(new[] { yours, builtIn }.Where(group => group.Count > 0)),
+            }.View
+            : builtIn;
+
+        ColorThemeNoMatch.Text = $"No theme matches \"{wanted}\".";
+        ColorThemeNoMatch.Visibility = yours.Count + builtIn.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // New cards, so the ring goes back on the one being previewed if it is still here.
+        HighlightCard(_galleryPreview);
     }
 
     /// <summary>
@@ -191,7 +263,7 @@ public sealed partial class MainWindow
     /// those resolve against Windows' theme rather than Marqora's, which is the trap
     /// Button-App-Standards.md records.
     /// </summary>
-    private Border BuildCard(ColorTheme theme, bool dark, bool chosen)
+    private Border BuildCard(ColorTheme theme, bool dark, bool chosen, bool yours)
     {
         ThemePalette palette = theme.PaletteFor(dark ? PaletteMode.Dark : PaletteMode.Light);
 
@@ -239,7 +311,20 @@ public sealed partial class MainWindow
 
         var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
 
-        name.Children.Add(new TextBlock { Text = theme.Name, VerticalAlignment = VerticalAlignment.Center });
+        if (yours)
+        {
+            name.Children.Add(new FontIcon { Glyph = UserThemeGlyph, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        }
+
+        name.Children.Add(new TextBlock
+        {
+            Text = theme.Name,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+
+            // What the card's width leaves once the marks beside the name have theirs.
+            MaxWidth = 136 - (yours ? 18 : 0) - (chosen ? 18 : 0),
+        });
 
         if (chosen)
         {
@@ -266,8 +351,8 @@ public sealed partial class MainWindow
 
         _galleryRings[theme.Id] = (card, Brush("link"));
 
-        ToolTipService.SetToolTip(card, theme.Description);
-        AutomationProperties.SetName(card, chosen ? $"{theme.Name}, current theme" : theme.Name);
+        ToolTipService.SetToolTip(card, DescribeColorTheme(theme));
+        AutomationProperties.SetName(card, $"{theme.Name}{(yours ? ", your theme" : string.Empty)}{(chosen ? ", current theme" : string.Empty)}");
 
         card.PointerEntered += (_, _) => PreviewFromGallery(theme.Id);
 
@@ -320,130 +405,26 @@ public sealed partial class MainWindow
         };
     }
 
-    /// <summary>Finds the row's scroll viewer, once per instance, and follows it.</summary>
-    private void HookGalleryScroller()
-    {
-        if (FindDescendant<ScrollViewer>(ColorThemeGallery) is { } scroller && scroller != _galleryScroller)
-        {
-            _galleryScroller = scroller;
-            scroller.ViewChanged += (_, _) => UpdateGalleryChevrons();
-
-            // Land on a card's left edge when the wheel or the scroll bar lets go, as the
-            // chevrons do, so the card at the start of the row is never cut in half. Set here
-            // rather than in XAML because snap points are the scroll viewer's own properties, not
-            // attachable ones.
-            scroller.HorizontalSnapPointsType = SnapPointsType.Mandatory;
-            scroller.HorizontalSnapPointsAlignment = SnapPointsAlignment.Near;
-
-            // ViewChanged reports scrolling only. Whether there is anywhere to scroll is settled
-            // by layout, after the flyout has opened and the cards have been measured, so the
-            // scrollable width is followed directly as well.
-            scroller.RegisterPropertyChangedCallback(
-                ScrollViewer.ScrollableWidthProperty,
-                (_, _) => UpdateGalleryChevrons());
-        }
-
-        UpdateGalleryChevrons();
-    }
-
     /// <summary>
-    /// Scrolls the row by as many whole cards as fit, and lands on a card's left edge - so the
-    /// card at the start of the row is always whole, name and all, and the one that was cut off
-    /// at the far edge is the first one shown whole rather than skipped past. The snap points on
-    /// the GridView do the same for the wheel and the scroll bar.
+    /// The themes changed with the gallery open, which put the chosen one back on the preview.
+    /// The cards stay as they are - rebuilding them would move the one under the pointer - and
+    /// the theme being looked at is shown again, unless it is the one that went.
     /// </summary>
-    private void ScrollGallery(int direction)
+    private void ResumeGalleryPreview()
     {
-        if (_galleryScroller is not { } scroller)
+        if (_galleryPreview is not { } themeId)
         {
             return;
         }
 
-        double card = ColorThemeGallery.ContainerFromIndex(0) is FrameworkElement first
-            ? first.ActualWidth + first.Margin.Left + first.Margin.Right
-            : 0;
-
-        double target;
-
-        if (card > 1)
+        if (ViewModel.ColorThemes.Any(theme => theme.Id == themeId))
         {
-            int perView = Math.Max(1, (int)Math.Floor(scroller.ViewportWidth / card));
-
-            target = (Math.Round(scroller.HorizontalOffset / card) + (direction * perView)) * card;
+            _ = ViewModel.PreviewColorThemeAsync(themeId);
         }
         else
         {
-            target = scroller.HorizontalOffset + (direction * Math.Max(scroller.ViewportWidth - 48, 48));
-        }
-
-        target = Math.Clamp(target, 0, scroller.ScrollableWidth);
-
-        scroller.ChangeView(target, null, null);
-    }
-
-    /// <summary>
-    /// Both chevrons when the row is wider than the flyout, each grayed at its own end; neither
-    /// when every card fits, because a chevron that can never do anything is just clutter.
-    /// </summary>
-    private void UpdateGalleryChevrons()
-    {
-        AlignGalleryEnd();
-
-        ScrollViewer? scroller = _galleryScroller;
-        bool scrolls = scroller is { ScrollableWidth: > 0.5 };
-        Visibility shown = scrolls ? Visibility.Visible : Visibility.Collapsed;
-
-        ColorThemeGalleryBack.Visibility = shown;
-        ColorThemeGalleryForward.Visibility = shown;
-
-        if (scrolls)
-        {
-            ColorThemeGalleryBack.IsEnabled = scroller!.HorizontalOffset > 0.5;
-            ColorThemeGalleryForward.IsEnabled = scroller.HorizontalOffset < scroller.ScrollableWidth - 0.5;
-        }
-    }
-
-    /// <summary>
-    /// Pads the end of the row so the scrollable width is a whole number of cards.
-    ///
-    /// Snapping and the chevrons both land on a card's left edge, but the last stop is wherever
-    /// the row runs out, and with ten cards in a flyout of a given width that is rarely on an
-    /// edge - so the card at the start of the row was cut in half there, name and all. Less than
-    /// one card of space after the last one moves that final stop onto an edge as well; the
-    /// space only shows at the very end. Recomputed as the row's size changes, and only written
-    /// when it differs, so setting it does not set it off again.
-    /// </summary>
-    private void AlignGalleryEnd()
-    {
-        if (_galleryScroller is not { ViewportWidth: > 0 } scroller
-            || ColorThemeGallery.ContainerFromIndex(0) is not FrameworkElement first)
-        {
-            return;
-        }
-
-        double card = first.ActualWidth + first.Margin.Left + first.Margin.Right;
-
-        if (card < 1)
-        {
-            return;
-        }
-
-        double padded = ColorThemeGallery.Padding.Right;
-        double content = scroller.ExtentWidth - padded;
-        double overflow = content - scroller.ViewportWidth;
-
-        double needed = 0;
-
-        if (overflow > 0.5)
-        {
-            double remainder = overflow % card;
-
-            needed = remainder < 0.5 || card - remainder < 0.5 ? 0 : card - remainder;
-        }
-
-        if (Math.Abs(needed - padded) > 0.5)
-        {
-            ColorThemeGallery.Padding = new Thickness(0, 0, needed, 0);
+            _galleryPreview = null;
+            HighlightCard(null);
         }
     }
 

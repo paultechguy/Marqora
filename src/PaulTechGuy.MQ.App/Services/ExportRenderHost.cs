@@ -33,7 +33,7 @@ namespace PaulTechGuy.MQ.App.Services;
 public sealed class ExportRenderHost(
     IAppPaths paths,
     IWebAssetProvider assets,
-    ThemeCatalog themes,
+    Func<ThemeCatalog> themes,
     IMarkdownRenderer markdown,
     ILogger<ExportRenderHost> logger)
 {

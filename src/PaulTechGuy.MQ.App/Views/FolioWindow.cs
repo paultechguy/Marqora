@@ -16,6 +16,7 @@ using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.App.Controls;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Folio;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 
 namespace PaulTechGuy.MQ.App.Views;

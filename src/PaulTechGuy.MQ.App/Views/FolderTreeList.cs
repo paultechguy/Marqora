@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.App.ViewModels;
 using PaulTechGuy.MQ.Folders;
+using PaulTechGuy.MQ.Ui;
 
 namespace PaulTechGuy.MQ.App.Views;
 
@@ -34,7 +35,7 @@ internal sealed partial class FolderTreeList : ListView
     {
         SelectionMode = ListViewSelectionMode.Single;
         IsItemClickEnabled = false;
-        ItemContainerStyle = MqStyles.TreeRow;
+        ItemContainerStyle = MqRowStyles.TreeRow;
 
         ContainerContentChanging += OnContainerContentChanging;
     }

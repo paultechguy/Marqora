@@ -126,7 +126,7 @@ internal static class ExportVerb
         }
 
         SettingsSource settings = format.Apply(parse, await SettingsSource.LoadAsync(context).ConfigureAwait(false));
-        ResolvedTheme theme = ThemeResolver.Resolve(parse.GetValue(options.Theme), settings, context.Environment.Themes());
+        ResolvedTheme theme = context.Themes.Resolve(parse.GetValue(options.Theme), settings);
 
         (IReadOnlyList<InputFile> files, ExitCode resolved) = Documents.Resolve(context, parse, options.Inputs);
 
@@ -178,7 +178,7 @@ internal static class ExportVerb
 
         var setup = new RenderSetup(
             context.Environment.AppPaths(),
-            context.Environment.Themes(),
+            context.Themes.Catalog,
             theme.Theme.Id,
             PreviewPreferences.FromSettings(settings.Settings),
             TimeSpan.FromSeconds(seconds),
@@ -274,7 +274,7 @@ internal static class ExportVerb
         }
 
         ExportInput input = InputFor(document, settings, theme);
-        var run = new ExportContext(settings, context.Environment.Themes(), context.Environment.AppPaths(), context.Reporter);
+        var run = new ExportContext(settings, context.Themes.Catalog, context.Environment.AppPaths(), context.Reporter);
         bool toStandardOutput = planned.FullPath == StandardOutput;
 
         // Written beside its name and moved onto it; for stdout, written in the temp folder and copied out.

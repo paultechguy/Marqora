@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.App.Services;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 
 namespace PaulTechGuy.MQ.App.Views;
 

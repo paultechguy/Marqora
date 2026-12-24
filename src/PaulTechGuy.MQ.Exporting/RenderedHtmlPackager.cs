@@ -30,7 +30,7 @@ namespace PaulTechGuy.MQ.Exporting;
 /// </summary>
 public sealed partial class RenderedHtmlPackager(
     IAppPaths paths,
-    ThemeCatalog colorThemes,
+    Func<ThemeCatalog> colorThemes,
     ISettingsService settings,
     ILogger<RenderedHtmlPackager> logger)
 {
@@ -135,7 +135,7 @@ public sealed partial class RenderedHtmlPackager(
         AppSettings current = settings.Current;
 
         builder.AppendLine(ColorThemePayloads.LightDeclarations(
-            colorThemes.Find(colorThemes.Contains(current.ExportColorTheme) ? current.ExportColorTheme : current.ColorTheme)));
+            ThemeChoice.Resolve(colorThemes(), current.ColorTheme, current.ExportColorTheme).Export));
 
         // The token colors are theme slots too, so the one sheet serves every theme.
         if (renderedHtml.Contains("hljs", StringComparison.Ordinal))

@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Abstractions.Rendering;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.App.Views;
 using PaulTechGuy.MQ.Themes;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 
 namespace PaulTechGuy.MQ.App.Services;
@@ -19,7 +21,7 @@ public sealed class DiagramWindowService(
     IWebAssetProvider assets,
     IThemeService theme,
     ISettingsService settings,
-    ThemeCatalog colorThemes,
+    ThemeLibrary colorThemes,
     PopOutCascade cascade,
     ILoggerFactory loggerFactory,
     ILogger<DiagramWindowService> logger) : IDiagramWindowService

@@ -1810,10 +1810,7 @@
                                     <!--
                                         No horizontal scrolling at the presenter. Left on, as it is
                                         by default, the presenter measures its content at unlimited
-                                        width: the row of cards grew to its full length, the
-                                        presenter scrolled instead of the row, and the chevrons -
-                                        which follow the row - had nothing to do and stayed hidden.
-                                        The tab list's flyout turns it off for the same reason.
+                                        width, and the cards would never wrap.
                                     -->
                                     <Style TargetType="FlyoutPresenter">
                                         <Setter Property="Padding" Value="12" />
@@ -1824,7 +1821,8 @@
                                     </Style>
                                 </Flyout.FlyoutPresenterStyle>
 
-                                <StackPanel Spacing="8">
+                                <!-- A width of its own, so that filtering to one card does not shrink the gallery round it. -->
+                                <StackPanel Spacing="8" Width="614">
                                     <!--
                                         The heading, and on the same line the theme being
                                         previewed - named here because the card under the pointer
@@ -1867,54 +1865,42 @@
                                         a card is an action. The check mark on a card, not a
                                         selection highlight, says which theme is in force.
                                     -->
+                                    <!-- Shown once there are too many themes to take in at a glance. -->
+                                    <TextBox x:Name="ColorThemeFilter"
+                                             PlaceholderText="Filter themes"
+                                             AutomationProperties.Name="Filter the color themes"
+                                             Visibility="Collapsed" />
+
+                                    <TextBlock x:Name="ColorThemeNoMatch"
+                                               Visibility="Collapsed" />
+
                                     <!--
-                                        One row of cards between two chevrons. A chevron scrolls
-                                        by a visible width of cards, grays when there is nothing
-                                        further its way, and both go when every card fits - see
-                                        UpdateGalleryChevrons. The arrow keys and the scroll bar
-                                        go on working as they did.
+                                        Three rows, which is all of the themes that ship. No
+                                        taller: the document under the gallery is the preview,
+                                        and it has to stay in sight. The user's own themes come
+                                        first under a heading of their own - see ShowCards.
                                     -->
-                                    <Grid ColumnSpacing="4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <Button x:Name="ColorThemeGalleryBack"
-                                                Grid.Column="0"
-                                                Style="{StaticResource MqIconButtonStyle}"
-                                                VerticalAlignment="Center"
-                                                ToolTipService.ToolTip="Previous themes"
-                                                AutomationProperties.Name="Previous themes">
-                                            <FontIcon Glyph="&#xE76B;" Style="{StaticResource MqIconStyle}" />
-                                        </Button>
-
-                                        <GridView x:Name="ColorThemeGallery"
-                                                  Grid.Column="1"
-                                                  SelectionMode="None"
-                                                  IsItemClickEnabled="True"
-                                                  ScrollViewer.HorizontalScrollMode="Enabled"
-                                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                                  ScrollViewer.VerticalScrollMode="Disabled"
-                                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                                  AutomationProperties.Name="Color themes">
-                                            <GridView.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <ItemsStackPanel Orientation="Horizontal" />
-                                                </ItemsPanelTemplate>
-                                            </GridView.ItemsPanel>
-                                        </GridView>
-
-                                        <Button x:Name="ColorThemeGalleryForward"
-                                                Grid.Column="2"
-                                                Style="{StaticResource MqIconButtonStyle}"
-                                                VerticalAlignment="Center"
-                                                ToolTipService.ToolTip="More themes"
-                                                AutomationProperties.Name="More themes">
-                                            <FontIcon Glyph="&#xE76C;" Style="{StaticResource MqIconStyle}" />
-                                        </Button>
-                                    </Grid>
+                                    <GridView x:Name="ColorThemeGallery"
+                                              MaxHeight="360"
+                                              SelectionMode="None"
+                                              IsItemClickEnabled="True"
+                                              AutomationProperties.Name="Color themes">
+                                        <GridView.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <ItemsWrapGrid Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </GridView.ItemsPanel>
+                                        <GridView.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate x:DataType="views:ColorThemeGroup">
+                                                        <TextBlock Text="{x:Bind Title}"
+                                                                   Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </GridView.GroupStyle>
+                                    </GridView>
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>

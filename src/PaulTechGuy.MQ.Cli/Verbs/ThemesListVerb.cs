@@ -3,6 +3,8 @@
 
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using PaulTechGuy.MQ.Cli.Settings;
+using PaulTechGuy.MQ.Repositories;
 using PaulTechGuy.MQ.Themes;
 
 namespace PaulTechGuy.MQ.Cli.Verbs;
@@ -11,7 +13,8 @@ namespace PaulTechGuy.MQ.Cli.Verbs;
 /// themes list (CLI-TH-05): every color theme's id, name and description, in the gallery's order -
 /// Default first, then by name - read from the same catalog the gallery and the exports use, so it
 /// can never offer a theme an export would refuse. A theme file added to the app is a row here with
-/// no change to the CLI.
+/// no change to the CLI. The user's own themes are among them, marked, and one that cannot be used
+/// is a warning saying why.
 ///
 /// With --json, one array of objects rather than a line per theme: the list is one answer, not one
 /// per input.
@@ -28,12 +31,24 @@ internal static class ThemesListVerb
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IReadOnlyList<ColorTheme> themes = context.Environment.Themes().Themes;
+        (ThemeCatalog catalog, IReadOnlyList<RefusedTheme> refused) = context.Themes.All();
+        IReadOnlyList<ColorTheme> themes = catalog.Themes;
+
+        foreach (RefusedTheme theme in refused)
+        {
+            context.Reporter.Warning(null, $"This theme can't be used: {RunThemes.Describe(theme)}");
+        }
 
         if (context.Results.IsJson)
         {
             context.Results.Raw(JsonSerializer.Serialize(
-                themes.Select(theme => new { id = theme.Id, name = theme.Name, description = theme.Description }),
+                themes.Select(theme => new
+                {
+                    id = theme.Id,
+                    name = theme.Name,
+                    description = theme.Description,
+                    source = catalog.IsUserTheme(theme.Id) ? "user" : "builtin",
+                }),
                 Options));
 
             return Task.FromResult(ExitCode.Success);
@@ -44,7 +59,7 @@ internal static class ThemesListVerb
 
         foreach (ColorTheme theme in themes)
         {
-            context.Results.Line($"{theme.Id.PadRight(idWidth)}  {theme.Name.PadRight(nameWidth)}  {theme.Description}".TrimEnd());
+            context.Results.Line($"{theme.Id.PadRight(idWidth)}  {theme.Name.PadRight(nameWidth)}  {theme.Description}{(catalog.IsUserTheme(theme.Id) ? " (your theme)" : string.Empty)}".TrimEnd());
         }
 
         return Task.FromResult(ExitCode.Success);

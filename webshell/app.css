@@ -14,8 +14,8 @@
 
 /*
   The Compact chrome button tier, for the one button this page draws - the Comment button over a
-  selection in a review. Mirrors MqCompactToolButtonStyle in App.xaml and the same block in
-  diagram.css; build/Test-ButtonStandards.ps1 fails if either copy drifts from App.xaml.
+  selection in a review. Mirrors MqCompactToolButtonStyle in Buttons.xaml and the same block in
+  diagram.css; build/Test-ButtonStandards.ps1 fails if either copy drifts from Buttons.xaml.
 */
 :root {
   --mq-btn-height: 28px;
@@ -1889,7 +1889,7 @@ a.mq-blocked-media {
 /*
   The Comment button that appears over a selection. Compact chrome, the tier the diagram
   window's zoom strip uses and the only other button in the web layer; the metrics are the
-  tokens at the top of this file, which build/Test-ButtonStandards.ps1 holds to App.xaml.
+  tokens at the top of this file, which build/Test-ButtonStandards.ps1 holds to Buttons.xaml.
 
   Fixed rather than placed inside the preview, and hidden on scroll: inside the article it would
   be part of every export and copy taken from it.

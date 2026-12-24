@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The manager's logic, compiled in here rather than referenced: the program is WinUI, which a
+    test project cannot load, and these files have no window in them.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PaulTechGuy.MQ.ThemeManager.Tests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\PaulTechGuy.MQ.ThemeManager\ThemeDesk.cs" Link="ThemeDesk.cs" />
+    <Compile Include="..\..\src\PaulTechGuy.MQ.ThemeManager\ThemeEntry.cs" Link="ThemeEntry.cs" />
+    <Compile Include="..\..\src\PaulTechGuy.MQ.ThemeManager\ColorRow.cs" Link="ColorRow.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Abstractions\PaulTechGuy.MQ.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Rendering\PaulTechGuy.MQ.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Repositories\PaulTechGuy.MQ.Repositories.csproj" />
+    <ProjectReference Include="..\..\src\PaulTechGuy.MQ.Themes\PaulTechGuy.MQ.Themes.csproj" />
+  </ItemGroup>
+
+</Project>

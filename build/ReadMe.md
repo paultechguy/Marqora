@@ -67,7 +67,7 @@ the notes are written and committed.
 | Script | What it does |
 |---|---|
 | `Get-WebAssets.ps1` | Restores the third-party web assets the preview shell needs into `webshell\vendor\`, which is git-ignored. Run it after a fresh clone; the build scripts run it for you when it is missing. `-Force` re-downloads. |
-| `New-AppIcon.ps1` | Rebuilds `MarqoraLogo.ico` from `MarqoraLogo.png` at seven sizes. Only after the logo changes. |
+| `New-AppIcon.ps1` | Rebuilds `MarqoraLogo.ico` from `MarqoraLogo.png` at seven sizes. Only after the logo changes. For the theme manager's icon, pass its `ThemeManagerLogo.png` and `.ico` as `-Source` and `-Destination`. |
 | `Register-FileAssociation.ps1` | Registers Marqora for `.md` and friends under `HKCU`. The installer does this for you; running it by hand is for working in the source tree. `-Unregister` undoes it. |
 
 ## Shared

@@ -48,7 +48,10 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
 
     private readonly IWebAssetProvider _assets;
 
-    private readonly ThemeCatalog _themes;
+    private readonly Func<ThemeCatalog> _themes;
+
+    /// <summary>The catalog the shell has. The app's is replaced when the user's themes change.</summary>
+    private ThemeCatalog _sentThemes;
 
     private readonly IMarkdownRenderer _markdown;
 
@@ -77,7 +80,7 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
         CoreWebView2Controller controller,
         nint parentWindow,
         IWebAssetProvider assets,
-        ThemeCatalog themes,
+        Func<ThemeCatalog> themes,
         string themeId,
         IMarkdownRenderer markdown,
         TimeSpan renderTimeout,
@@ -88,6 +91,7 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
         _parentWindow = parentWindow;
         _assets = assets;
         _themes = themes;
+        _sentThemes = themes();
         _themeId = themeId;
         _markdown = markdown;
         _renderTimeout = renderTimeout;
@@ -132,13 +136,14 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
     /// Starts a browser in <paramref name="userDataFolder"/>, loads the shell, and waits until it
     /// reports ready and has its themes and paper spec.
     /// </summary>
+    /// <param name="themes">The themes there are, asked again for each render.</param>
     /// <param name="markdown">Turns a request's text into the markup the shell finishes.</param>
     /// <param name="renderTimeout">How long a document's render, its print markup or a Folio document's may take.</param>
     public static async Task<HeadlessRenderHost> StartAsync(
         nint parentWindow,
         IWebAssetProvider assets,
         string userDataFolder,
-        ThemeCatalog themes,
+        Func<ThemeCatalog> themes,
         string themeId,
         IMarkdownRenderer markdown,
         TimeSpan renderTimeout,
@@ -160,7 +165,7 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
                 CoreWebView2ControllerWindowReference.CreateFromWindowHandle((ulong)parentWindow));
 
             var host = new HeadlessRenderHost(
-                environment, controller, parentWindow, assets, themes, themes.Find(themeId).Id, markdown, renderTimeout, logger);
+                environment, controller, parentWindow, assets, themes, themes().Find(themeId).Id, markdown, renderTimeout, logger);
 
             await host.OpenShellAsync(cancellationToken).ConfigureAwait(true);
 
@@ -218,7 +223,7 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
 
         // What WebViewPreviewHost.OnShellReady sends ahead of everything else: the themes, then
         // the paper spec. One theme for screen and exports alike - there is no screen.
-        Post("setColorThemes", ColorThemePayloads.Catalog(_themes, _themeId, _themeId));
+        Post("setColorThemes", ColorThemePayloads.Catalog(_sentThemes, _themeId, _themeId));
         Post("setPaper", new { css = PaperSpec.Css() });
     }
 
@@ -380,7 +385,20 @@ public sealed class HeadlessRenderHost : IDocumentRenderer, IAsyncDisposable
     /// <summary>Tells the shell the theme a document leaves in, when it is not the one it has.</summary>
     private void UseTheme(string themeId)
     {
-        string id = _themes.Find(themeId).Id;
+        ThemeCatalog themes = _themes();
+        string id = themes.Find(themeId).Id;
+
+        // The palettes themselves, when they are not the ones the shell was given: a theme can
+        // be edited and keep its id.
+        if (!ReferenceEquals(themes, _sentThemes))
+        {
+            Post("setColorThemes", ColorThemePayloads.Catalog(themes, id, id));
+
+            _sentThemes = themes;
+            _themeId = id;
+
+            return;
+        }
 
         if (id == _themeId)
         {

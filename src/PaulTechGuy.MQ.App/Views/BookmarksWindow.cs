@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Ui;
 using Windows.Graphics;
 using Windows.System;
 
@@ -248,7 +249,7 @@ public sealed partial class BookmarksWindow : PaletteWindow
 
         // The folder panel's row: the teal bar marks the bookmark last gone to, which stays put
         // while the keyboard moves the selection through the list.
-        _list.ItemContainerStyle = MqStyles.TreeRow;
+        _list.ItemContainerStyle = MqRowStyles.TreeRow;
         _list.ItemsSource = _rows;
         _list.Background = null;
 
