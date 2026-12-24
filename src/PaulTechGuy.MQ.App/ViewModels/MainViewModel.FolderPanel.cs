@@ -197,6 +197,7 @@ public sealed partial class MainViewModel
         {
             case nameof(FolderPanelViewModel.HasRoot):
                 RaisePanelLayout();
+                OnPropertyChanged(nameof(CanFindAll));
                 CloseFolderCommand.NotifyCanExecuteChanged();
                 break;
 

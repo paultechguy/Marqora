@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using PaulTechGuy.MQ.Domain;
+using PaulTechGuy.MQ.Services;
 
 namespace PaulTechGuy.MQ.App.Views;
 
@@ -57,7 +58,10 @@ internal sealed partial class FindResultsList : ListView
     public FindResultsList()
     {
         SelectionMode = ListViewSelectionMode.Single;
-        IsItemClickEnabled = false;
+
+        // A click has to be told from an arrow key: in a folder's results a click opens a file
+        // that has no tab, and walking past its rows does not.
+        IsItemClickEnabled = true;
 
         // The same row as the outline: an accent plate and an accent edge, rather than the
         // stock 6% fill. A result picked here is a place in a document, and the row saying
@@ -87,10 +91,30 @@ internal sealed partial class FindResultsList : ListView
     public Brush? HighlightForeground { get; set; }
 
     /// <summary>
-    /// Documents that have been closed since the search ran. Held by the window and mutated
-    /// in place, so a rebuild is all it takes to show one graying out.
+    /// What the rows were found in. A heading asks it for its name and state as it is drawn,
+    /// rather than keeping what was true when the search ran, so one scrolled back into view
+    /// after its file was opened, closed or renamed is right as well.
     /// </summary>
-    public IReadOnlySet<Guid> ClosedDocuments { get; set; } = new HashSet<Guid>();
+    public FindSnapshot Snapshot { get; set; } = FindSnapshot.Empty;
+
+    /// <summary>
+    /// Draws one document's heading again where it stands. Replacing the items instead would drop
+    /// the selection's container, and the keyboard with it, each time a result opened its file.
+    /// </summary>
+    public void RedrawHeading(Guid rowId)
+    {
+        if (ItemsSource is not IReadOnlyList<FindRow> rows)
+        {
+            return;
+        }
+
+        // No container means it is not on screen, and it will be drawn from the snapshot when it is.
+        if (rows.FirstOrDefault(row => row is FindHeadingRow && row.DocumentId == rowId) is FindHeadingRow heading
+            && ContainerFromItem(heading) is ListViewItem container)
+        {
+            FillHeading(container, heading);
+        }
+    }
 
     /// <summary>
     /// Fills each row as it is realised, and again as containers are recycled past it.
@@ -128,15 +152,14 @@ internal sealed partial class FindResultsList : ListView
             return;
         }
 
-        bool closed = ClosedDocuments.Contains(row.DocumentId);
+        bool closed = Snapshot.StateOf(row.DocumentId)?.IsGone == true;
 
         container.Opacity = closed ? ClosedOpacity : 1;
 
         switch (row)
         {
             case FindHeadingRow heading:
-                container.Content = BuildHeading(heading, closed);
-                ToolTipService.SetToolTip(container, heading.Path);
+                FillHeading(container, heading);
                 break;
 
             case FindMatchRow match:
@@ -152,15 +175,25 @@ internal sealed partial class FindResultsList : ListView
         args.Handled = true;
     }
 
-    private static Grid BuildHeading(FindHeadingRow heading, bool closed)
+    private void FillHeading(ListViewItem container, FindHeadingRow heading)
+    {
+        FindRowState? state = Snapshot.StateOf(heading.DocumentId);
+
+        container.Content = BuildHeading(heading, state);
+        ToolTipService.SetToolTip(container, state?.Path ?? heading.Path);
+    }
+
+    private Grid BuildHeading(FindHeadingRow heading, FindRowState? state)
     {
         var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 2) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        // The name a tab search recorded stands: an untitled document's is its tab's.
+        string called = Snapshot.IsFolder && state is not null ? state.Name : heading.Name;
+
         var name = new TextBlock
         {
-            Text = closed ? $"{heading.Name} (closed)" : heading.Name,
             FontWeight = FontWeights.SemiBold,
             FontSize = 12.5,
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -173,6 +206,20 @@ internal sealed partial class FindResultsList : ListView
             Opacity = 0.7,
             VerticalAlignment = VerticalAlignment.Center,
         };
+
+        name.Inlines.Add(new Run { Text = state?.IsGone == true ? $"{called} (closed)" : called });
+
+        // In a folder many files share a name, README.md most of all, so its subfolder tells them
+        // apart. And a file with a tab says so, because the arrow keys show only those.
+        string beside = string.Join(
+            "  \u00B7  ",
+            new[] { state?.Subfolder, Snapshot.IsFolder && state?.DocumentId is not null ? "open" : null }
+                .Where(part => !string.IsNullOrEmpty(part)));
+
+        if (beside.Length > 0)
+        {
+            name.Inlines.Add(new Run { Text = $"   {beside}", FontWeight = FontWeights.Normal });
+        }
 
         Grid.SetColumn(name, 0);
         Grid.SetColumn(count, 1);

@@ -56,5 +56,14 @@ public static class FolderPaths
         return trimmed.Length == 2 && trimmed[1] == ':' ? trimmed + "\\" : trimmed;
     }
 
+    /// <summary>A folder's own name. A drive's root has none, so it is called by its path.</summary>
+    public static string NameOf(string folder)
+    {
+        string trimmed = TrimEnd(folder);
+        string name = Path.GetFileName(trimmed);
+
+        return name.Length == 0 ? trimmed : name;
+    }
+
     private static bool IsSeparator(char c) => c is '\\' or '/';
 }

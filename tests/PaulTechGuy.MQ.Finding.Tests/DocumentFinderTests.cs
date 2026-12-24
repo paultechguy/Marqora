@@ -9,6 +9,26 @@ namespace PaulTechGuy.MQ.Finding.Tests;
 
 public class DocumentFinderTests
 {
+    [Fact]
+    public void Documents_past_the_ceiling_are_never_asked_for()
+    {
+        int asked = 0;
+
+        IEnumerable<FindDocument> Source()
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                asked++;
+                yield return new FindDocument(Guid.NewGuid(), "n", "p", new string('x', DocumentFinder.MatchLimit));
+            }
+        }
+
+        FindResults results = DocumentFinder.Find(new FindQuery { Term = "x" }, Source(), TestContext.Current.CancellationToken);
+
+        results.Truncated.ShouldBeTrue();
+        asked.ShouldBe(2);
+    }
+
     // ------------------------------------------------------------------ literals
 
     [Fact]

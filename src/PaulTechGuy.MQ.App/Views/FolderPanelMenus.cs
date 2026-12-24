@@ -14,7 +14,7 @@ namespace PaulTechGuy.MQ.App.Views;
 /// | Markdown | Open, Open in File Explorer, Copy, Rename, Delete |
 /// | Image | Insert Link in Source, Open, Open in File Explorer, Copy, Rename, Delete |
 /// | Other file (Show all files) | Open in File Explorer, Copy |
-/// | Folder | New Document Here, Open All in Tabs, Set as Root, Open in File Explorer, Copy, Rename, Delete |
+/// | Folder | New Document Here, Open All in Tabs, Find in Folder, Set as Root, Open in File Explorer, Copy, Rename, Delete |
 ///
 /// The labels follow the tab menu's (P14): Open in File Explorer, and Copy with Name, Relative
 /// Path and Full Path. Relative Path is measured from the active document, which is what someone
@@ -40,6 +40,7 @@ internal sealed class FolderPanelMenus(MainViewModel main, Action<FolderRowViewM
         {
             menu.Items.Add(Item("New Document Here", () => main.NewDocumentHere(row.FullPath)));
             menu.Items.Add(Item("Open All in Tabs", () => _ = main.OpenAllInTabsAsync(row.FullPath)));
+            menu.Items.Add(Item("Find in Folder...", () => _ = main.FindInFolderAsync(row.FullPath)));
             menu.Items.Add(Item("Set as Root", () => _ = main.UseFolderAsRootFromPanelAsync(row.FullPath)));
             menu.Items.Add(new MenuFlyoutSeparator());
         }

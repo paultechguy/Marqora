@@ -15,14 +15,17 @@ using PaulTechGuy.MQ.Abstractions.Services;
 using PaulTechGuy.MQ.Abstractions.Ui;
 using PaulTechGuy.MQ.Domain;
 using PaulTechGuy.MQ.Finding;
+using PaulTechGuy.MQ.Folders;
+using PaulTechGuy.MQ.Services;
 using Windows.Graphics;
 using Windows.System;
 
 namespace PaulTechGuy.MQ.App.Views;
 
 /// <summary>
-/// Find All: every match in the active tab or across every open one, listed under the
-/// document it came from, with the source pane following whichever result is picked.
+/// Find All: every match in the active tab, across every open one, or in the folder panel's
+/// folder, listed under the document it came from, with the source pane following whichever
+/// result is picked.
 ///
 /// Built in code like the other secondary windows. It is a form rather than a document, so
 /// there is no markup worth having: a search box, three switches, a scope and a list.
@@ -35,6 +38,10 @@ namespace PaulTechGuy.MQ.App.Views;
 /// the editor, because that copy is already here: every open tab's text is in memory, so
 /// searching all of them costs nothing over the bridge. It trails the editor by a debounce
 /// interval, which cannot matter — reaching this window and typing a term takes far longer.
+///
+/// A folder's files are read from disk as they are searched, except those with a tab, which are
+/// searched as the tab has them. That can take seconds where the tabs take none, so a search can
+/// be overtaken by the box being emptied, the window being dismissed or a tab changing meanwhile.
 /// </summary>
 [SuppressMessage(
     "Design",
@@ -148,6 +155,14 @@ public sealed partial class FindAllWindow : PaletteWindow
     private readonly ToggleMenuFlyoutItem _scopeAll = new() { Text = "All open tabs" };
     private readonly ToggleMenuFlyoutItem _scopeActive = new() { Text = "Active tab" };
 
+    /// <summary>The folder panel's folder.</summary>
+    private readonly ToggleMenuFlyoutItem _scopeFolder = new();
+
+    /// <summary>The folder Find in Folder asked for. In the menu only while it is the scope.</summary>
+    private readonly ToggleMenuFlyoutItem _scopeSubfolder = new();
+
+    private readonly TextBlock _scopeLabel = new() { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 200 };
+
     private readonly TextBlock _summary = new();
     private readonly TextBlock _stale = new();
     private readonly FontIcon _staleGlyph = new() { Glyph = "" };
@@ -155,23 +170,44 @@ public sealed partial class FindAllWindow : PaletteWindow
     private readonly Button _clear = new();
     private readonly TextBlock _hint = new();
     private readonly Grid _replaceRow = new();
+
+    /// <summary>Why Replace All is down, and the way out of it. Shown only while a folder is the scope.</summary>
+    private readonly StackPanel _replaceNote = new();
+
+    /// <summary>What picking a row in a file with no tab takes. Under a folder's results only.</summary>
+    private readonly TextBlock _openHint = new();
     private readonly Border _frame = new();
     private readonly FindResultsList _results = new();
 
-    /// <summary>
-    /// The text each document held when it was searched, by document.
-    ///
-    /// The string reference is the version stamp. Documents are immutable records and an edit
-    /// allocates a new string, so reference equality answers "has this changed?" exactly,
-    /// for nothing.
-    /// </summary>
-    private readonly Dictionary<Guid, string> _searched = [];
-
-    /// <summary>Searched documents that have since been closed. Their rows go quiet.</summary>
-    private readonly HashSet<Guid> _closed = [];
+    /// <summary>What the rows on screen were found in, and whether they still hold.</summary>
+    private FindSnapshot _snapshot = FindSnapshot.Empty;
 
     /// <summary>Cancels the search in flight when a newer one starts.</summary>
     private CancellationTokenSource? _search;
+
+    /// <summary>A document has changed since the rows were found.</summary>
+    private bool _isStale;
+
+    /// <summary>The folder panel's folder when the search on screen ran.</summary>
+    private string? _rootSearched;
+
+    /// <summary>Set while a search is running, so that stopping one can say so.</summary>
+    private bool _isSearching;
+
+    /// <summary>
+    /// Whether this window is the one in front. Focusing a row of a window in the background
+    /// brings that window's keyboard with it, so nothing here does that unless it is.
+    /// </summary>
+    private bool _isActive;
+
+    /// <summary>When the last double-click was reported, for the release that follows it. See BuildResults.</summary>
+    private long _doubleTappedAt = long.MinValue / 2;
+
+    /// <summary>The row Enter was pressed on, until it is let go. See OnResultsKeyDown.</summary>
+    private FindMatchRow? _enterPressedOn;
+
+    /// <summary>How long a release may trail the double-click it belongs to.</summary>
+    private const long DoubleTapReleaseWindowMs = 1000;
 
     /// <summary>Set while the list is being refilled, so the rebuild is not read as a pick.</summary>
     private bool _isPopulating;
@@ -188,7 +224,8 @@ public sealed partial class FindAllWindow : PaletteWindow
     /// </summary>
     private TextBox? _termText;
 
-    private FindScope _selectedScope = FindScope.AllDocuments;
+    /// <summary>Where the search looks. What is stored of it is written by the Choose methods.</summary>
+    private readonly FindScopes _scopes;
 
     /// <summary>Whether the replace row is showing. Not remembered: it is a mode, not a
     /// preference.</summary>
@@ -223,6 +260,7 @@ public sealed partial class FindAllWindow : PaletteWindow
         _theme = theme;
         _ui = ui;
         _logger = logger;
+        _scopes = new FindScopes(settings.Current);
 
         Title = "Find All";
 
@@ -235,9 +273,12 @@ public sealed partial class FindAllWindow : PaletteWindow
 
         _theme.EffectiveThemeChanged += OnEffectiveThemeChanged;
         _workspace.Changed += OnWorkspaceChanged;
+        _settings.SettingsChanged += OnSettingsChanged;
 
-        Activated += (_, _) =>
+        Activated += (_, args) =>
         {
+            _isActive = args.WindowActivationState != WindowActivationState.Deactivated;
+
             if (_focusPending)
             {
                 FocusTerm();
@@ -264,9 +305,27 @@ public sealed partial class FindAllWindow : PaletteWindow
     /// True to open with the replace row showing. Only ever turns it on: coming back by Find
     /// All should not fold away a row that is being worked in.
     /// </param>
-    public void Present(string? seedTerm, bool replaceMode, RectInt32 nearby)
+    /// <param name="folder">A folder to search, until another scope is picked. Null leaves the scope alone.</param>
+    public void Present(string? seedTerm, bool replaceMode, string? folder, RectInt32 nearby)
     {
         RestorePlacement(nearby);
+
+        if (folder is not null)
+        {
+            _scopes.Ask(folder);
+        }
+        else if (replaceMode)
+        {
+            // Replace All works on tabs, so asking for it by name must not arrive on a folder with
+            // its button down. For now only: the scope that is stored is left as it was.
+            _scopes.AskTabs();
+        }
+        else
+        {
+            _scopes.DropMissing(Directory.Exists);
+        }
+
+        ShowScope();
 
         if (!string.IsNullOrEmpty(seedTerm))
         {
@@ -316,7 +375,20 @@ public sealed partial class FindAllWindow : PaletteWindow
         Grid.SetRow(status, 1);
         root.Children.Add(status);
 
-        Border results = BuildResults();
+        // The hint shares the results' row, so that while it is hidden it takes no spacing either.
+        var results = new Grid();
+        results.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        results.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        results.Children.Add(BuildResults());
+
+        _openHint.Margin = new Thickness(2, 8, 0, 0);
+        _openHint.Opacity = 0.7;
+        _openHint.FontSize = 12;
+        _openHint.TextTrimming = TextTrimming.CharacterEllipsis;
+        _openHint.Visibility = Visibility.Collapsed;
+        Grid.SetRow(_openHint, 1);
+        results.Children.Add(_openHint);
+
         Grid.SetRow(results, 2);
         root.Children.Add(results);
 
@@ -393,6 +465,7 @@ public sealed partial class FindAllWindow : PaletteWindow
 
         panel.Children.Add(grid);
         panel.Children.Add(BuildReplace());
+        panel.Children.Add(BuildReplaceNote());
 
         var lower = new Grid { ColumnSpacing = 8 };
         lower.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -416,22 +489,26 @@ public sealed partial class FindAllWindow : PaletteWindow
 
         Place(lower, options, 0, 0);
 
-        _selectedScope = current.FindScope;
-
         _scopeAll.Click += (_, _) => ChooseScope(FindScope.AllDocuments);
         _scopeActive.Click += (_, _) => ChooseScope(FindScope.ActiveDocument);
+        _scopeFolder.Click += (_, _) => ChooseFolder();
+
+        // It is there only while it is the scope, so all a click has to do is put its tick back.
+        _scopeSubfolder.Click += (_, _) => ShowScope();
 
         var scopes = new MenuFlyout();
         scopes.Items.Add(_scopeAll);
         scopes.Items.Add(_scopeActive);
+        scopes.Items.Add(new MenuFlyoutSeparator());
+        scopes.Items.Add(_scopeFolder);
+        scopes.Items.Add(_scopeSubfolder);
 
         _scope.Flyout = scopes;
         _scope.MinWidth = 150;
         _scope.Height = ControlHeight;
         _scope.FontSize = ControlFontSize;
         _scope.HorizontalContentAlignment = HorizontalAlignment.Left;
-        ToolTipService.SetToolTip(_scope, "Which documents to search");
-        AutomationProperties.SetName(_scope, "Search in");
+        _scope.Content = _scopeLabel;
 
         ShowScope();
 
@@ -537,6 +614,29 @@ public sealed partial class FindAllWindow : PaletteWindow
     }
 
     /// <summary>
+    /// Said on screen rather than in a tooltip: a disabled control shows none, and a button that is
+    /// down for a reason nobody can see is a button that looks broken.
+    /// </summary>
+    private StackPanel BuildReplaceNote()
+    {
+        _replaceNote.Orientation = Orientation.Horizontal;
+        _replaceNote.Spacing = 8;
+        _replaceNote.Visibility = Visibility.Collapsed;
+
+        _replaceNote.Children.Add(new TextBlock
+        {
+            Text = "Replace All works on open tabs, not on a folder.",
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var tabs = new HyperlinkButton { Content = "Search open tabs instead", Padding = new Thickness(0) };
+        tabs.Click += (_, _) => ChooseScope(FindScope.AllDocuments);
+        _replaceNote.Children.Add(tabs);
+
+        return _replaceNote;
+    }
+
+    /// <summary>
     /// What a replacement can say, stated once for the popup and for the screen reader.
     ///
     /// Only true in regular-expression mode, which is why the note at the end of the hint says
@@ -620,11 +720,11 @@ public sealed partial class FindAllWindow : PaletteWindow
         _staleGlyph.FontSize = 15;
         _staleGlyph.VerticalAlignment = VerticalAlignment.Center;
 
-        _stale.Text = "Documents have changed";
+        // The text can end in a folder's name, and the summary beside it needs room too.
+        _stale.MaxWidth = 280;
+        _stale.TextTrimming = TextTrimming.CharacterEllipsis;
         _stale.FontWeight = FontWeights.SemiBold;
         _stale.VerticalAlignment = VerticalAlignment.Center;
-
-        ToolTipService.SetToolTip(_staleNotice, "Search again (F5) to bring the results up to date");
 
         _staleNotice.Orientation = Orientation.Horizontal;
         _staleNotice.Spacing = 6;
@@ -668,15 +768,33 @@ public sealed partial class FindAllWindow : PaletteWindow
     {
         _results.Highlight = HighlightBrush(_theme.Effective);
         _results.HighlightForeground = HighlightForegroundBrush(_theme.Effective);
-        _results.ClosedDocuments = _closed;
         _results.Background = null;
         _results.SelectionChanged += OnResultSelectionChanged;
-        _results.KeyDown += OnResultsKeyDown;
+        _results.ItemClick += OnResultClick;
+
+        // Before the row hears it: with item clicks on, a row takes Enter as a click and marks it
+        // handled, and KeyDown never sees it.
+        _results.PreviewKeyDown += OnResultsKeyDown;
+        _results.PreviewKeyUp += OnResultsKeyUp;
+
+        // A double-click is reported on the second press, with the button still down. Handing the
+        // keyboard over then loses it again on the release, which lands in this window and puts it
+        // back on the row. So the press is noted and the release goes, as in the Bookmarks window.
         _results.DoubleTapped += (_, args) =>
         {
             args.Handled = true;
-            ActivateSelectedMatch(focusEditor: true);
+            _doubleTappedAt = Environment.TickCount64;
         };
+        _results.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) =>
+        {
+            bool go = Environment.TickCount64 - _doubleTappedAt < DoubleTapReleaseWindowMs;
+            _doubleTappedAt = long.MinValue / 2;
+
+            if (go)
+            {
+                ActivateSelectedMatch(focusEditor: true);
+            }
+        }), handledEventsToo: true);
 
         ShowEmptyState();
         _hint.Opacity = 0.55;
@@ -825,32 +943,82 @@ public sealed partial class FindAllWindow : PaletteWindow
         return null;
     }
 
-    /// <summary>Which scope the picker is on.</summary>
-    private FindScope SelectedScope => _selectedScope;
-
-    /// <summary>Records the chosen scope and moves the tick to it.</summary>
+    /// <summary>Searches the tabs from now on, and remembers it.</summary>
     private void ChooseScope(FindScope scope)
     {
-        _selectedScope = scope;
-        _settings.Update(s => s with { FindScope = scope });
+        _scopes.PickTabs(scope);
+        StoreScope();
         ShowScope();
     }
+
+    /// <summary>Searches the folder panel's folder from now on, and remembers it.</summary>
+    private void ChooseFolder()
+    {
+        _scopes.PickRoot();
+        StoreScope();
+        ShowScope();
+    }
+
+    private void StoreScope() =>
+        _settings.Update(s => s with { FindScope = _scopes.Tabs, FindInFolder = _scopes.InFolder });
+
+    /// <summary>
+    /// The folder panel's folder is in the settings, which is how this window follows it without
+    /// knowing the panel. Its own event would not do: a folder restored at start raises none.
+    /// </summary>
+    private void OnSettingsChanged(object? sender, AppSettings settings) =>
+        _ui.Post(() =>
+        {
+            if (!_isShuttingDown && _scopes.SetRoot(_settings.Current.FolderRoot))
+            {
+                ShowScope();
+                ShowNotice();
+            }
+        });
 
     /// <summary>
     /// Puts the tick on the chosen scope and names it on the button.
     ///
-    /// Both items are written every time, unconditionally: a ToggleMenuFlyoutItem flips its
+    /// Every item is written every time, unconditionally: a ToggleMenuFlyoutItem flips its
     /// own IsChecked the moment it is clicked, so clicking the one already ticked would
     /// otherwise untick it and leave the menu claiming no scope at all.
     /// </summary>
     private void ShowScope()
     {
-        bool all = _selectedScope == FindScope.AllDocuments;
+        string? folder = _scopes.Folder;
+        string? subfolder = folder is null ? null : _scopes.Subfolder;
 
-        _scopeAll.IsChecked = all;
-        _scopeActive.IsChecked = !all;
+        _scopeAll.IsChecked = folder is null && _scopes.Tabs == FindScope.AllDocuments;
+        _scopeActive.IsChecked = folder is null && _scopes.Tabs == FindScope.ActiveDocument;
 
-        _scope.Content = all ? _scopeAll.Text : _scopeActive.Text;
+        _scopeFolder.Text = _scopes.Root is { } root ? FolderLabel(root) : "Folder (none open)";
+        _scopeFolder.IsEnabled = _scopes.Root is not null;
+        _scopeFolder.IsChecked = folder is not null && subfolder is null;
+
+        _scopeSubfolder.Text = subfolder is null ? string.Empty : FolderLabel(subfolder);
+        _scopeSubfolder.IsChecked = subfolder is not null;
+        _scopeSubfolder.Visibility = subfolder is null ? Visibility.Collapsed : Visibility.Visible;
+
+        _scopeLabel.Text = folder is not null
+            ? FolderLabel(folder)
+            : _scopes.Tabs == FindScope.AllDocuments ? _scopeAll.Text : _scopeActive.Text;
+
+        ToolTipService.SetToolTip(_scope, folder is null ? "Which documents to search" : $"Searching {folder}");
+        AutomationProperties.SetName(_scope, $"Search in: {_scopeLabel.Text}");
+
+        ShowReplaceState();
+    }
+
+    private static string FolderLabel(string folder) => $"Folder: {FolderPaths.NameOf(folder)}";
+
+    /// <summary>Replace All is down while one is running, and while the scope is a folder, which it does not work on.</summary>
+    private void ShowReplaceState()
+    {
+        bool folder = _scopes.Folder is not null;
+
+        _replaceAll.IsEnabled = !_replacing && !folder;
+        _replaceNote.Visibility = _replaceMode && folder ? Visibility.Visible : Visibility.Collapsed;
+        ShowEmptyState();
     }
 
     // -------------------------------------------------------------------- search
@@ -875,6 +1043,22 @@ public sealed partial class FindAllWindow : PaletteWindow
     }
 
     /// <summary>
+    /// Stops the search in flight, if there is one. True when there was. Whoever calls this owns
+    /// the status line from here on; the search it stopped says nothing more.
+    /// </summary>
+    private bool StopSearch()
+    {
+        bool running = _isSearching;
+
+        _search?.Cancel();
+        _search?.Dispose();
+        _search = null;
+        _isSearching = false;
+
+        return running;
+    }
+
+    /// <summary>
     /// Runs the search and puts the results on screen, reporting whether it got that far.
     /// </summary>
     /// <param name="goToFirstMatch">
@@ -895,11 +1079,10 @@ public sealed partial class FindAllWindow : PaletteWindow
     private async Task<bool> SearchAsync(bool goToFirstMatch = true)
     {
         // Whatever was running is now answering a question nobody is asking.
-        _search?.Cancel();
-        _search?.Dispose();
-        _search = new CancellationTokenSource();
+        StopSearch();
 
-        CancellationToken cancellation = _search.Token;
+        string? folder = _scopes.Folder;
+        string? root = _scopes.Root;
 
         var query = new FindQuery
         {
@@ -907,7 +1090,7 @@ public sealed partial class FindAllWindow : PaletteWindow
             MatchCase = _matchCase.IsChecked == true,
             WholeWord = _wholeWord.IsChecked == true,
             UseRegex = _useRegex.IsChecked == true,
-            Scope = SelectedScope,
+            Scope = _scopes.Tabs,
         };
 
         // Nothing typed is not a complaint. The box says what it wants and the results area
@@ -919,9 +1102,12 @@ public sealed partial class FindAllWindow : PaletteWindow
             return false;
         }
 
-        List<FindDocument> documents = Gather(query.Scope);
+        // The documents are taken here, on the UI thread, so the search works from strings that
+        // cannot change under it rather than from the live workspace.
+        List<MarkdownDocument> tabs = folder is null ? Gather(query.Scope) : [.. _workspace.Documents];
+        FolderFindSource? source = folder is null ? null : new FolderFindSource(folder, tabs);
 
-        if (documents.Count == 0)
+        if (source is null && tabs.Count == 0)
         {
             Display(null, "There is nothing open to search.", EmptyState.BeforeSearch);
             return false;
@@ -929,19 +1115,58 @@ public sealed partial class FindAllWindow : PaletteWindow
 
         Remember(query.Term);
 
-        _summary.Text = "Searching…";
+        var mine = new CancellationTokenSource();
+        _search = mine;
+        _isSearching = true;
+
+        CancellationToken cancellation = mine.Token;
+
+        _summary.Text = source is null ? "Searching…" : Searching(source);
+
+        // Only a folder takes long enough to watch.
+        Microsoft.UI.Dispatching.DispatcherQueueTimer? progress = source is null ? null : DispatcherQueue.CreateTimer();
+
+        if (progress is not null)
+        {
+            progress.Interval = TimeSpan.FromMilliseconds(250);
+            progress.Tick += (_, _) =>
+            {
+                if (!cancellation.IsCancellationRequested)
+                {
+                    _summary.Text = Searching(source!);
+                }
+            };
+            progress.Start();
+        }
 
         FindResults results;
 
         try
         {
+            IEnumerable<FindDocument> documents = source?.Documents(cancellation) ?? tabs.Select(Snapshot);
+
             results = await Task
                 .Run(() => DocumentFinder.Find(query, documents, cancellation), cancellation)
                 .ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
-            // A newer search is already on its way, and it owns the summary line now.
+            // Whoever canceled it owns the summary line now.
+            return false;
+        }
+        finally
+        {
+            progress?.Stop();
+
+            if (ReferenceEquals(_search, mine))
+            {
+                _isSearching = false;
+            }
+        }
+
+        // Finished, and then overtaken before it got back here.
+        if (cancellation.IsCancellationRequested)
+        {
             return false;
         }
 
@@ -949,7 +1174,13 @@ public sealed partial class FindAllWindow : PaletteWindow
             "Find All: {Matches} matches for {Length} characters across {Documents} documents.",
             results.TotalMatches,
             query.Term.Length,
-            documents.Count);
+            source?.FilesSearched ?? tabs.Count);
+
+        if (source is { IsMissing: true })
+        {
+            Display(null, FindSummary.Missing(FolderPaths.NameOf(source.Folder)), EmptyState.NothingFound);
+            return false;
+        }
 
         if (results.Error is { } error)
         {
@@ -957,11 +1188,34 @@ public sealed partial class FindAllWindow : PaletteWindow
             return false;
         }
 
+        var snapshot = new FindSnapshot(
+            source?.Folder,
+            source?.Searched ?? tabs.Select(tab => new SearchedDocument(tab.Id, tab.Path, tab, null)),
+            results.Documents);
+
+        // Tabs may have opened, closed or changed while it ran, with no snapshot yet to hear of it.
+        bool stale = snapshot.Reconcile(_workspace.Documents);
+
         List<FindRow> rows = Rows(results);
 
-        Display(rows, Describe(results), EmptyState.NothingFound, documents);
+        Display(
+            rows,
+            source is null ? FindSummary.Tabs(results) : FindSummary.Folder(results, source.Coverage),
+            EmptyState.NothingFound,
+            snapshot);
 
-        if (goToFirstMatch && _settings.Current.FindSelectFirstResult)
+        // The panel may have moved on while it ran.
+        _rootSearched = root;
+        ShowNotice();
+
+        if (stale)
+        {
+            MarkStale();
+        }
+
+        // Only while this window is in front. A folder can take long enough that whoever asked is
+        // typing in the document again, and the keyboard is not this window's to take back.
+        if (goToFirstMatch && _isActive && _settings.Current.FindSelectFirstResult)
         {
             SelectFirstMatch(rows);
         }
@@ -970,6 +1224,9 @@ public sealed partial class FindAllWindow : PaletteWindow
         // "No matches." is already on the status line saying so.
         return rows.Count > 0;
     }
+
+    private static string Searching(FolderFindSource source) =>
+        $"Searching {FolderPaths.NameOf(source.Folder)}… {source.FilesSearched:N0} files";
 
     /// <summary>
     /// Picks the first match and hands the list the keyboard, which is what the preference
@@ -980,6 +1237,7 @@ public sealed partial class FindAllWindow : PaletteWindow
     /// That carries the whole of the behavior - activating the document the match is in,
     /// splitting the panes if the preview had them to itself, and selecting the match -
     /// rather than opening a second route to the same place that could drift from the first.
+    /// One thing a click does that this does not: a file with no tab is selected and not opened.
     ///
     /// Focus goes to the row's own container rather than to the list, so the arrow keys walk
     /// on from this match rather than from wherever the list last had focus. A container
@@ -1010,31 +1268,11 @@ public sealed partial class FindAllWindow : PaletteWindow
         }
     }
 
-    /// <summary>
-    /// A snapshot of what to search. Taken here, on the UI thread, so the background search
-    /// works from strings that cannot change under it rather than from the live workspace.
-    /// </summary>
-    private List<FindDocument> Gather(FindScope scope)
-    {
-        var documents = new List<FindDocument>();
-
-        if (scope == FindScope.ActiveDocument)
-        {
-            if (_workspace.Active is { } active)
-            {
-                documents.Add(Snapshot(active));
-            }
-
-            return documents;
-        }
-
-        foreach (MarkdownDocument document in _workspace.Documents)
-        {
-            documents.Add(Snapshot(document));
-        }
-
-        return documents;
-    }
+    /// <summary>The tabs a search of the tabs covers.</summary>
+    private List<MarkdownDocument> Gather(FindScope scope) =>
+        scope == FindScope.ActiveDocument
+            ? _workspace.Active is { } active ? [active] : []
+            : [.. _workspace.Documents];
 
     /// <summary>
     /// The documents the rows on screen came from, in tab order, holding the text they were
@@ -1083,7 +1321,7 @@ public sealed partial class FindAllWindow : PaletteWindow
             {
                 // Counted only if it was searched, so the number means "had matches you can
                 // see" rather than "happens to be open".
-                if (_searched.ContainsKey(document.Id))
+                if (_snapshot.TextOf(document.Id) is not null)
                 {
                     readOnlyWithMatches++;
                 }
@@ -1091,7 +1329,7 @@ public sealed partial class FindAllWindow : PaletteWindow
                 continue;
             }
 
-            if (_searched.TryGetValue(document.Id, out string? text))
+            if (_snapshot.TextOf(document.Id) is { } text)
             {
                 documents.Add(new FindDocument(
                     document.Id,
@@ -1128,48 +1366,26 @@ public sealed partial class FindAllWindow : PaletteWindow
         return rows;
     }
 
-    private static string Describe(FindResults results)
-    {
-        if (results.TotalMatches == 0)
-        {
-            return "No matches.";
-        }
-
-        string matches = results.TotalMatches == 1 ? "1 match" : $"{results.TotalMatches} matches";
-
-        string where = results.Documents.Count == 1
-            ? results.Documents[0].Name
-            : $"{results.Documents.Count} documents";
-
-        return results.Truncated
-            ? $"The first {matches} in {where}. Narrow the search to see the rest."
-            : $"{matches} in {where}.";
-    }
-
     /// <summary>
     /// Puts rows and a summary on screen together, so the two never disagree, and starts the
     /// staleness watch over again: what is on screen has just been stated afresh.
     ///
-    /// <paramref name="searched"/> is what the rows were found in, and null when there are no
+    /// <paramref name="snapshot"/> is what the rows were found in, and null when there are no
     /// rows to go stale.
     /// </summary>
     private void Display(
         IReadOnlyList<FindRow>? rows,
         string summary,
         EmptyState empty,
-        IReadOnlyList<FindDocument>? searched = null)
+        FindSnapshot? snapshot = null)
     {
         _empty = empty;
 
-        _searched.Clear();
-        _closed.Clear();
+        _snapshot = snapshot ?? FindSnapshot.Empty;
+        _results.Snapshot = _snapshot;
 
-        foreach (FindDocument document in searched ?? [])
-        {
-            _searched[document.Id] = document.Text;
-        }
-
-        _staleNotice.Visibility = Visibility.Collapsed;
+        _isStale = false;
+        _rootSearched = _scopes.Root;
 
         _isPopulating = true;
         _results.ItemsSource = rows;
@@ -1184,7 +1400,14 @@ public sealed partial class FindAllWindow : PaletteWindow
         ShowEmptyState();
         _hint.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
 
+        _openHint.Visibility = any && _snapshot.IsFolder ? Visibility.Visible : Visibility.Collapsed;
+        ShowOpenHint();
+
+        ShowNotice();
         _summary.Text = summary;
+
+        // A folder's summary can run past the end of a narrow line.
+        ToolTipService.SetToolTip(_summary, summary.Length == 0 ? null : summary);
     }
 
     /// <summary>
@@ -1200,7 +1423,7 @@ public sealed partial class FindAllWindow : PaletteWindow
     private void ShowEmptyState() =>
         _hint.Text = _empty switch
         {
-            EmptyState.BeforeSearch when _replaceMode => BeforeFirstReplace,
+            EmptyState.BeforeSearch when _replaceMode && _scopes.Folder is null => BeforeFirstReplace,
             EmptyState.BeforeSearch => BeforeFirstSearch,
             _ => NothingFound,
         };
@@ -1214,6 +1437,7 @@ public sealed partial class FindAllWindow : PaletteWindow
     /// </summary>
     private void ClearResults()
     {
+        StopSearch();
         _term.Text = string.Empty;
         Display(null, string.Empty, EmptyState.BeforeSearch);
         FocusTerm();
@@ -1223,6 +1447,8 @@ public sealed partial class FindAllWindow : PaletteWindow
     {
         if (_term.Text.Length == 0)
         {
+            // Or its results would land under an empty box.
+            StopSearch();
             Display(null, string.Empty, EmptyState.BeforeSearch);
         }
 
@@ -1290,8 +1516,8 @@ public sealed partial class FindAllWindow : PaletteWindow
         _replaceRow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
         // The placeholder under an empty list says something different in each mode, and the
-        // mode has just changed without a search having run.
-        ShowEmptyState();
+        // mode has just changed without a search having run. So does the note about a folder.
+        ShowReplaceState();
     }
 
     /// <summary>Chevron down while the row is showing, right while it is folded away.</summary>
@@ -1319,7 +1545,7 @@ public sealed partial class FindAllWindow : PaletteWindow
             // Down for the duration of something the user just started, which reads as work in
             // progress. That is the opposite of the button's old resting state, which was down
             // for a rule nothing on screen explained.
-            _replaceAll.IsEnabled = false;
+            ShowReplaceState();
 
             await ReplaceAllAsync().ConfigureAwait(true);
         }
@@ -1331,12 +1557,19 @@ public sealed partial class FindAllWindow : PaletteWindow
         finally
         {
             _replacing = false;
-            _replaceAll.IsEnabled = true;
+            ShowReplaceState();
         }
     }
 
     private async Task ReplaceAllAsync()
     {
+        // The button is down for a folder. This is what makes sure of it: nothing below may ever
+        // be handed files that nobody has open.
+        if (_scopes.Folder is not null)
+        {
+            return;
+        }
+
         var query = new ReplaceQuery
         {
             Find = new FindQuery
@@ -1345,7 +1578,7 @@ public sealed partial class FindAllWindow : PaletteWindow
                 MatchCase = _matchCase.IsChecked == true,
                 WholeWord = _wholeWord.IsChecked == true,
                 UseRegex = _useRegex.IsChecked == true,
-                Scope = SelectedScope,
+                Scope = _scopes.Tabs,
             },
             Replacement = _replaceWith.Text,
         };
@@ -1481,32 +1714,63 @@ public sealed partial class FindAllWindow : PaletteWindow
 
     private void NoteWorkspaceChange(WorkspaceChangedEventArgs e)
     {
-        if (!_searched.TryGetValue(e.DocumentId, out string? searched))
+        FindNote note = _snapshot.Note(e);
+
+        if (note.Rows.Count > 0)
         {
-            return;
+            if (_snapshot.IsFolder)
+            {
+                foreach (Guid row in note.Rows)
+                {
+                    _results.RedrawHeading(row);
+                }
+
+                ShowOpenHint();
+            }
+            else
+            {
+                // A closed tab's matches fade along with its heading.
+                Rebuild();
+            }
         }
 
-        switch (e.Change)
+        if (note.IsStale)
         {
-            case WorkspaceChange.Closed:
-                _closed.Add(e.DocumentId);
-                Rebuild();
-                MarkStale();
-                break;
-
-            // Reference equality is the whole test: an edit allocates a new string, and an
-            // edit that put the text back as it was leaves nothing to say.
-            case WorkspaceChange.Edited or WorkspaceChange.ReloadedFromDisk
-                when !ReferenceEquals(e.Document?.Text, searched):
-                MarkStale();
-                break;
-
-            default:
-                break;
+            MarkStale();
         }
     }
 
-    private void MarkStale() => _staleNotice.Visibility = Visibility.Visible;
+    private void MarkStale()
+    {
+        _isStale = true;
+        ShowNotice();
+    }
+
+    /// <summary>
+    /// Says why the rows may not be what they seem: the panel has gone to another folder since a
+    /// folder was searched, or a document has changed.
+    ///
+    /// The rows of the earlier folder are kept, because they still open their files and somebody
+    /// may be working through them. But the scope button names the new folder already, and the two
+    /// must not be read together. That comes first when both are true: searching again answers
+    /// both, and only this one says it will look somewhere else.
+    /// </summary>
+    private void ShowNotice()
+    {
+        bool elsewhere = _results.ItemsSource is IReadOnlyList<FindRow> { Count: > 0 }
+            && _snapshot.IsFolder
+            && _scopes.HasLeft(_rootSearched);
+
+        _staleNotice.Visibility = elsewhere || _isStale ? Visibility.Visible : Visibility.Collapsed;
+
+        _stale.Text = elsewhere
+            ? $"These results are from {FolderPaths.NameOf(_snapshot.Folder!)}"
+            : "Documents have changed";
+
+        ToolTipService.SetToolTip(_staleNotice, elsewhere
+            ? $"Found in {_snapshot.Folder}. The folder panel has changed since. F5 searches: {_scopeLabel.Text}"
+            : "Search again (F5) to bring the results up to date");
+    }
 
     private void Remember(string term) =>
         _settings.Update(s => s with
@@ -1558,10 +1822,46 @@ public sealed partial class FindAllWindow : PaletteWindow
             return;
         }
 
+        ShowOpenHint();
+
         // Moving through the list shows each match without taking the keyboard away from it,
-        // so the arrow keys keep working.
-        ActivateSelectedMatch(focusEditor: false);
+        // so the arrow keys keep working. In a file with no tab it only moves: walking past forty
+        // files must not open forty tabs. A click or Enter opens one.
+        if (_results.SelectedItem is FindMatchRow row && !IsClosedFile(row))
+        {
+            Activate(row, focusEditor: false);
+        }
     }
+
+    /// <summary>
+    /// A click on a match in a file with no tab opens it. Every other row has already been answered
+    /// by the selection it moved, and one already selected has nothing left to show.
+    /// </summary>
+    private void OnResultClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is FindMatchRow row && IsClosedFile(row))
+        {
+            Activate(row, focusEditor: false);
+        }
+    }
+
+    /// <summary>Whether a row is in a file that is there to be opened and has no tab.</summary>
+    private bool IsClosedFile(FindMatchRow row) =>
+        _snapshot.IsFolder && _snapshot.StateOf(row.DocumentId) is { DocumentId: null };
+
+    /// <summary>Says what the selected row will do, where the selection alone shows nothing.</summary>
+    private void ShowOpenHint() =>
+        _openHint.Text = _results.SelectedItem switch
+        {
+            FindMatchRow row when IsClosedFile(row) =>
+                $"Enter opens {_snapshot.StateOf(row.DocumentId)!.Name}.",
+            null => "Click a match, or press Enter on it, to open its file.",
+
+            FindMatchRow => "Enter goes to the text.",
+
+            // Kept rather than emptied, so the list does not change height as the selection moves.
+            _ => " ",
+        };
 
     /// <summary>
     /// Moves the selection to the next or previous match, stepping over the document headings.
@@ -1618,7 +1918,38 @@ public sealed partial class FindAllWindow : PaletteWindow
         }
 
         e.Handled = true;
-        ActivateSelectedMatch(focusEditor: true);
+
+        // Only noted here, and acted on when the key comes up. Going on the press moved the
+        // keyboard to the text with the key still down, and a key that repeats then typed line
+        // breaks over the match it had just selected.
+        if (!e.KeyStatus.WasKeyDown)
+        {
+            _enterPressedOn = _results.SelectedItem as FindMatchRow;
+        }
+    }
+
+    private void OnResultsKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is not VirtualKey.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        FindMatchRow? pressedOn = _enterPressedOn;
+        _enterPressedOn = null;
+
+        // Pressed and let go on the same row. Enter in the search box can move the keyboard here
+        // before it comes up, and that release is not an answer to any row.
+        if (pressedOn is not { } row || !ReferenceEquals(row, _results.SelectedItem))
+        {
+            return;
+        }
+
+        // In a file with no tab the first Enter only opens it, as a click does: the keyboard has no
+        // other way to look at one and walk on down the list. Once it is open, Enter goes there.
+        Activate(row, focusEditor: !IsClosedFile(row));
     }
 
     /// <summary>
@@ -1649,12 +1980,25 @@ public sealed partial class FindAllWindow : PaletteWindow
     /// </summary>
     private void ActivateSelectedMatch(bool focusEditor)
     {
-        if (_results.SelectedItem is not FindMatchRow row)
+        if (_results.SelectedItem is FindMatchRow row)
         {
-            return;
+            Activate(row, focusEditor);
         }
+    }
 
-        MatchActivated?.Invoke(this, new FindMatchActivatedEventArgs(row.DocumentId, row.Match, focusEditor));
+    /// <summary>
+    /// Asks for a match to be shown. The document is named as it is now, not as it was searched: a
+    /// file closed and opened again since has another id, and one with no tab goes by its path.
+    /// </summary>
+    private void Activate(FindMatchRow row, bool focusEditor)
+    {
+        FindRowState? state = _snapshot.IsFolder ? _snapshot.StateOf(row.DocumentId) : null;
+
+        MatchActivated?.Invoke(this, new FindMatchActivatedEventArgs(
+            state?.DocumentId ?? row.DocumentId,
+            row.Match,
+            focusEditor,
+            state?.Path));
     }
 
     // -------------------------------------------------------------------- window
@@ -1751,6 +2095,13 @@ public sealed partial class FindAllWindow : PaletteWindow
     private void Dismiss()
     {
         CapturePlacement();
+
+        // Nobody is waiting for it any more, and landing later it could move them to another tab.
+        if (StopSearch())
+        {
+            _summary.Text = "The search was stopped. F5 runs it again.";
+        }
+
         AppWindow.Hide();
     }
 
@@ -1777,12 +2128,11 @@ public sealed partial class FindAllWindow : PaletteWindow
 
         CapturePlacement();
 
-        _search?.Cancel();
-        _search?.Dispose();
-        _search = null;
+        StopSearch();
 
         _theme.EffectiveThemeChanged -= OnEffectiveThemeChanged;
         _workspace.Changed -= OnWorkspaceChanged;
+        _settings.SettingsChanged -= OnSettingsChanged;
         AppWindow.Changed -= OnAppWindowChanged;
 
         Close();

@@ -186,6 +186,9 @@ public sealed class AppSettingsTests : IDisposable
         // another tab - the moment a search finishes.
         settings.FindSelectFirstResult.ShouldBeFalse();
 
+        // Nor may it start searching a folder where it searched the open tabs.
+        settings.FindInFolder.ShouldBeFalse();
+
         // Go to Reference answers in the other half of a split source unless turned off.
         settings.GoToReferenceInOtherHalf.ShouldBeTrue();
 
@@ -272,6 +275,7 @@ public sealed class AppSettingsTests : IDisposable
             LogRetentionDays = 30,
             SpellCheckEnabled = false,
             FindSelectFirstResult = true,
+            FindInFolder = true,
             GoToReferenceInOtherHalf = false,
             UpdateReminderDays = 60,
 

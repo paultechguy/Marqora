@@ -1921,7 +1921,7 @@ this one is too small to give up the caption, so the caption is painted instead.
 does this appear?" rather than "take me to the next one" — and it is answered in C#, not in
 the editor.
 
-**The search never crosses the bridge.** Every open tab's text is already in memory:
+**The search never crosses the bridge.** A search of the tabs has every text in memory already:
 `IWorkspaceService.Documents` holds a `MarkdownDocument` per tab with its full `Text`.
 Searching all of them is therefore a loop over strings this process already has, with no
 round trip to the WebView and nothing to ask Monaco for. `PaulTechGuy.MQ.Finding` does the
@@ -1945,12 +1945,69 @@ second per regular expression per line. The finder collects one match *past* the
 throws it away, which is the difference between "exactly five thousand" and "more than we
 will show".
 
+### Searching a folder
+
+The third scope is the folder panel's folder, or one below it through *Find in Folder...*.
+`FolderFindSource` hands the finder its documents one at a time: `DocumentFinder.Find` takes an
+`IEnumerable`, so one file is in memory at once, and nothing past the match ceiling is read.
+
+`MarkdownFolderWalk` reads the disk for itself, because the panel's tree knows only the folders
+somebody has expanded. It keeps the panel's rules and order: folders first, natural name order,
+always-hidden folders not entered, `.gitignore`d files included. It differs in three ways. A link
+below the start is not followed, since one pointing back up would never end. A folder that cannot
+be read is counted rather than passed over in silence. And it stops at 100,000 entries, because a
+panel can be pointed at a drive.
+
+A file with a tab is searched as the tab has it, and that is asked *before* the rules that pass
+over a file: online-only, over 16 MB, unreadable. None of those may leave out text that is already
+in memory. Whatever is passed over is counted into the status line by `FindSummary`, because "no
+matches" means little if three files were never read. An online-only file is skipped because
+reading it downloads it, and nobody asked for that.
+
+`FindScopes` holds the choice. Whether a folder is searched is its own setting, `FindInFolder`,
+and not a third `FindScope` name: an older version cannot parse an enum name it does not know, and
+answers a settings file it cannot parse by starting again from defaults. The folder asked for by
+*Find in Folder...*, and the tabs `Ctrl+Shift+H` falls back to, last until something else is picked
+and are never stored.
+
+**Only a click or Enter opens a file.** Selection shows a match in a file that has a tab and does
+nothing for one that has not, or walking the list would open forty tabs. So the list has item
+clicks on, and Enter is taken in `PreviewKeyDown`: with item clicks on, a row takes Enter as a
+click and `KeyDown` never sees it. On a file with no tab, Enter leaves the keyboard in the list, as
+a click does, so the keyboard alone can open one and walk on; Enter again goes to the text. It acts when the key
+is let go: on the press, a held key went on repeating in the text and typed over the match. A double-click is noted when reported and acted on when the
+button comes up, as in the Bookmarks window, because the release would otherwise pull the keyboard
+back to the row.
+
+Handing the keyboard over also has to survive XAML's memory. It can still have the WebView down as
+focused after Windows took the keyboard from it, and focusing what is already focused does nothing.
+So when the main window is not in front, `FocusWebView` goes to the panel around the WebView first
+and then to the WebView, which makes it a real change.
+
+Opening takes as long as the disk does, and always brings the file forward. `FindPicks` keeps the
+newest pick, so a slow file picked first does not end up over the match picked after it, and files
+are opened one at a time so that a double-click cannot make two tabs of one file. A file that will
+not open is reported on the main window's status line, never in a dialog, which would come up
+underneath this window.
+
+**Replace All is not offered for a folder**, since it would rewrite files nobody has open and no
+`Ctrl+Z` would bring back. The button is down, and a line beneath it says why and offers the tabs.
+
 ### Results are a snapshot, and are checked before they are used
 
 Re-running the search on every keystroke would reshuffle the rows under the reader; clearing
 them would be worse. So the list stays put and says it is out of date, sourced from
 `IWorkspaceService.Changed` — and because documents are immutable records whose edits
 allocate a new string, reference equality on the text is an exact, free version stamp.
+
+`FindSnapshot` keeps that record. For a folder it also follows each file as it is opened, closed,
+saved elsewhere or renamed, since each opening gives it a new document id. A closed tab's rows lead
+nowhere and are grayed; a closed file is still in its folder, so its rows go on working. The rows
+are stale only when the text they came from is no longer what the file or the tab holds.
+
+Opening another folder in the panel keeps the rows too, since they still open their files. The scope
+button has changed to the new folder by then, so the same notice names the folder the rows are from,
+until the next search or until the panel goes back.
 
 That leaves the real hazard: a row recorded line 40, the user deleted a paragraph above it,
 and line 40 is now something else entirely. Selecting the recorded position blindly is how a
@@ -2102,7 +2159,7 @@ search part-way. The cancelled call returns quietly without touching the list, s
 that ignored the answer would rewrite whatever the *previous* search happened to leave behind.
 
 **What gets replaced is what was listed, not what is open.** `SearchedDocuments` rebuilds the
-set from `_searched` rather than calling `Gather`. `Gather` reads the live workspace, and the
+set from the snapshot rather than calling `Gather`. `Gather` reads the live workspace, and the
 live workspace is not what the list describes — with the scope on the active tab it would reach
 whichever tab is in front rather than the one searched, and with the scope on every tab it
 would sweep in a document opened since. Tab activation is not something the window marks stale

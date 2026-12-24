@@ -81,7 +81,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
     public bool HasRoot => Root is not null;
 
     /// <summary>The root's own name, shown in the header. A drive's root has no name, so it shows the path.</summary>
-    public string RootName => Root is null ? string.Empty : NameOf(Root);
+    public string RootName => Root is null ? string.Empty : FolderPaths.NameOf(Root);
 
     public string RootTooltip => Root ?? string.Empty;
 
@@ -189,7 +189,7 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
             else
             {
                 // Dropped quietly, with a line in the empty state saying which.
-                MissingRootName = NameOf(root);
+                MissingRootName = FolderPaths.NameOf(root);
                 _settings.Update(s => s with { FolderRoot = null });
             }
         }
@@ -1063,14 +1063,6 @@ public sealed partial class FolderPanelViewModel : ObservableObject, IDisposable
         {
             (asked ? SelectRequested : ScrollIntoViewRequested)?.Invoke(this, row);
         }
-    }
-
-    private static string NameOf(string folder)
-    {
-        string trimmed = FolderPaths.TrimEnd(folder);
-        string name = Path.GetFileName(trimmed);
-
-        return name.Length == 0 ? trimmed : name;
     }
 
     public void Dispose()

@@ -160,7 +160,9 @@ program asks before anything runs.
 **Find All.** `Ctrl+Shift+F` answers "where does this appear?" in one window: every match at
 once, across every open document, grouped by the file it came from. Select a row and the
 source pane switches tabs, scrolls to the line and selects the text. `F3` and `Shift+F3` walk
-the matches without leaving the window.
+the matches without leaving the window. Its scope menu can also search every markdown file in
+the folder panel's folder, open or not, and **Find in Folder...** on a folder's right-click menu
+searches just that one.
 
 **Replace All.** `Ctrl+Shift+H` is the same window with a *Replace with* box unfolded — or use
 the chevron beside the search box to fold it out yourself. Fill both boxes and press **Replace

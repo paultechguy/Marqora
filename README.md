@@ -210,7 +210,7 @@ would rather not reach for the mouse.
 | 🤖  | **Written with AI**                      | An [authoring guide for AI agents](docs/AI-Agent-Authoring-Guide.md) that tells your agent what Marqora renders, how to check its own work with `marqora-cli`, and how to act on your review comments, with a prompt you can paste into its instructions. It installs with Marqora, and `Help > AI Agent Authoring Guide` opens it |
 | ✍️  | **Monaco editing**                       | The editor from VS Code: real find and replace, go-to-line, multi-level undo, line numbers, word wrap and per-pane zoom                                                                                                                  |
 | 🎨  | **A formatting bar that pays attention** | Bold, lists, headings and the rest, one click away — and the buttons light up for whatever the caret is sitting inside                                                                                                                   |
-| 🔍  | **Find All**                             | Every match in one window, across one tab or all of them, grouped by document. Walk the list with the arrow keys and the editor follows along                                                                                            |
+| 🔍  | **Find All**                             | Every match in one window, across one tab, all of them, or every markdown file in a folder, grouped by document. Walk the list with the arrow keys and the editor follows along                                                         |
 | 🔁  | **Replace All**                          | The same window with a replacement box, across every open tab at once. Regular-expression capture groups, a count to confirm against, and one undo per document                                                                          |
 | ✂️  | **Split source**                         | The source twice, one half above the other, each scrolling on its own. Drag the grip down or press `Ctrl+\`; `F12` shows what the caret is on - a footnote, a reference link, an anchor's heading - in the other half          |
 | 🔖  | **Bookmarks**                            | `Ctrl+F2` marks a line, `F2` jumps between marks, and `Alt+F2` carries on into your other files. A window lists every bookmark in every file. Kept by Marqora, never written into your documents                                        |
@@ -467,6 +467,7 @@ folder is chosen.
 | Delete, to the Recycle Bin                 | `Delete`, or right-click > **Delete**                 |
 | Start a new document in a folder           | Right-click the folder > **New Document Here**        |
 | Open every document in a folder as tabs    | Right-click the folder > **Open All in Tabs**         |
+| Search every document below a folder       | Right-click the folder > **Find in Folder...**        |
 | Link an image into the document            | Drag it into the source pane, or right-click > **Insert Link in Source** |
 | Copy a name or path                        | Right-click > **Copy**                                |
 
@@ -556,14 +557,14 @@ the menu items would silently do nothing otherwise.
 **Find All**
 
 `Edit > Find All...` (`Ctrl+Shift+F`) opens a window listing *every* match at once, in the
-active tab or across every open one, grouped under the document each came from. `Ctrl+F` is
+active tab, across every open one, or in a whole folder, grouped under the document each came from. `Ctrl+F` is
 still the editor's own find bar for stepping through one match at a time; this is for the
 question "where does this appear?".
 
 |                  |                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Options          | Match case, whole word, regular expression — the same three the find bar offers                                    |
-| Scope            | Active tab, or all open tabs                                                                                       |
+| Scope            | All open tabs, the active tab, or the folder panel's folder                                                        |
 | Run it           | `Enter` in the search box, the **Find All** button, or `F5` to run it again                                        |
 | Step the results | `F3` and `Shift+F3` move to the next and previous match, skipping the document headings and wrapping at either end |
 | Go to a match    | Select a row. The source pane switches tabs if it has to, scrolls the line into view and selects the matched text  |
@@ -574,9 +575,24 @@ Selecting a row shows the match without taking the keyboard, so the arrow keys w
 list with the editor following along. `Enter` or a double-click goes there properly and hands
 the keyboard to the text.
 
+**Searching a folder** covers every markdown file in the folder panel's folder and the folders
+below it, open or not. To search one subfolder, right-click it in the panel and choose **Find in
+Folder...**; the `...` menu above the panel has the same command for the whole folder. That choice
+lasts until you pick another scope, and is not remembered.
+
+A file open in a tab is searched as the tab has it, unsaved changes included. For a file that is
+not open, a click or `Enter` opens it at the match and leaves you in the list, and a second `Enter`
+or a double-click goes to the text; the arrow keys and `F3` only move through the
+list, so reading the results never fills the tab strip. Files named in `.gitignore` are searched.
+Hidden folders such as `node_modules` are not, a linked folder is not followed, and a file that
+OneDrive keeps online only is skipped rather than downloaded. Opening another folder in the panel
+keeps the results, with an amber notice naming the folder they came from. The status line counts what was left
+out. **Replace All** works on open tabs only.
+
 Results are a snapshot. Editing a document that was searched puts an amber **Documents have
 changed** notice on the status line — search again to update it — rather than reshuffling the
-rows while you are reading them; closing a document grays its results out. Going to a match that has since moved still lands
+rows while you are reading them; closing a document grays its results out, except in a folder's
+results, where the file is still there to be opened again. Going to a match that has since moved still lands
 on the right text: the match is looked for again before anything is selected, so a row can
 never quietly select the wrong thing.
 

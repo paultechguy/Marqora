@@ -153,11 +153,21 @@ internal sealed partial class FolderPanelView : Grid
             }
         };
 
+        var findHere = new MenuFlyoutItem { Text = "Find in Folder..." };
+        findHere.Click += async (_, _) =>
+        {
+            if (_panel.Root is { } folder)
+            {
+                await _main.FindInFolderAsync(folder);
+            }
+        };
+
         // The panel's one menu (P26). The header has no right-click of its own: two menus on one
         // header, sharing half their items, was one more thing to learn.
         var menu = new MenuFlyout();
         menu.Items.Add(newHere);
         menu.Items.Add(openAll);
+        menu.Items.Add(findHere);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(_revealNowItem);
         menu.Items.Add(_revealItem);
@@ -185,6 +195,7 @@ internal sealed partial class FolderPanelView : Grid
             collapseAll.IsEnabled = _panel.HasRoot;
             newHere.IsEnabled = _panel.HasRoot;
             openAll.IsEnabled = _panel.HasRoot;
+            findHere.IsEnabled = _panel.HasRoot;
             gitProblem.Text = _panel.GitProblem ?? string.Empty;
             gitProblem.Visibility = _panel.GitProblem is null ? Visibility.Collapsed : Visibility.Visible;
             gitSeparator.Visibility = gitProblem.Visibility;

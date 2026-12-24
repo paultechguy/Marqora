@@ -1076,6 +1076,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool CanRedo => _shellCanRedo && HasDocument && !ActiveTabIsReadOnly;
 
     /// <summary>
+    /// Whether Find All has anywhere to look: a document, or the folder panel's folder, which it
+    /// can search with nothing open at all.
+    /// </summary>
+    public bool CanFindAll => HasContent || FolderPanel.HasRoot;
+
+    /// <summary>
     /// Whether Replace is worth offering: the Find family's <see cref="HasContent"/>, and not on
     /// a read-only document, where the editor opens its find widget without the replace row.
     ///
@@ -1568,7 +1574,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Open All in Tabs: every markdown file directly inside a folder, each in its own tab.
     ///
     /// What File, Open Folder did before the folder panel; the panel's folder right-click
-    /// offers it (WP-7), because Find All, Replace All and Format All work on open tabs.
+    /// offers it (WP-7), because Replace All and Format All work on open tabs.
     /// </summary>
     public async Task OpenFolderInTabsAsync(string folder)
     {
@@ -2712,6 +2718,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(NextBookmarkCommand))]
     [NotifyCanExecuteChangedFor(nameof(PreviousBookmarkCommand))]
     [NotifyPropertyChangedFor(nameof(CanEditText))]
+    [NotifyPropertyChangedFor(nameof(CanFindAll))]
     [NotifyPropertyChangedFor(nameof(CanReplace))]
     [NotifyPropertyChangedFor(nameof(CanToggleSourceSplit))]
     [NotifyCanExecuteChangedFor(nameof(ExportWordCommand))]
@@ -6887,6 +6894,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task ReplaceAllAsync() =>
         _findAll.Show(await SelectedTermAsync().ConfigureAwait(true), replaceMode: true);
 
+    /// <summary>The folder panel's Find in Folder: the same window, looking in one folder.</summary>
+    public async Task FindInFolderAsync(string folder) =>
+        _findAll.Show(await SelectedTermAsync().ConfigureAwait(true), folder: folder);
+
     /// <summary>
     /// Applies a Replace All, once the user has said so.
     ///
@@ -7067,28 +7078,101 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return end > start ? line[start..end] : null;
     }
 
+    /// <summary>Which result picked in Find All is the one that counts.</summary>
+    private readonly FindPicks _findPicks = new();
+
     /// <summary>
-    /// Takes the editor to a result picked in the Find All window.
+    /// One file opened from Find All at a time. The workspace looks for an existing tab before it
+    /// reads the file, so the two halves of a double-click, running together, would each find none
+    /// and make two.
+    /// </summary>
+    private readonly SemaphoreSlim _findOpens = new(1, 1);
+
+    /// <summary>Takes the editor to a result picked in the Find All window, opening its file if it has no tab.</summary>
+    private void OnFindMatchActivated(object? sender, FindMatchActivatedEventArgs e) => _ = GoToFindMatchAsync(e);
+
+    private async Task GoToFindMatchAsync(FindMatchActivatedEventArgs e)
+    {
+        FindPick pick = _findPicks.Begin((e.FilePath ?? e.DocumentId.ToString(), e.Match), e.FocusEditor);
+
+        if (TabForFindMatch(e) is { } open)
+        {
+            ShowFindMatch(open, e.Match, pick);
+            return;
+        }
+
+        if (e.FilePath is not { } path)
+        {
+            StatusText = "That document is no longer open";
+            return;
+        }
+
+        await _findOpens.WaitAsync().ConfigureAwait(true);
+
+        try
+        {
+            if (!_findPicks.IsNewest(pick))
+            {
+                return;
+            }
+
+            if (TabForFindMatch(e) is not { } document)
+            {
+                document = await _workspace.OpenAsync(path).ConfigureAwait(true);
+                await _recent.AddAsync(path).ConfigureAwait(true);
+            }
+
+            if (_findPicks.IsNewest(pick))
+            {
+                ShowFindMatch(document, e.Match, pick);
+            }
+            else if (_findPicks.Newest?.ShownIn is { } newest && _workspace.Find(newest) is not null)
+            {
+                // Opening brought this file to the front, over the result picked since.
+                _workspace.Activate(newest);
+            }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            StatusText = $"{Path.GetFileName(path)} is no longer there";
+        }
+        catch (Exception ex)
+        {
+            // On the status line and not in a dialog, which would open in this window, underneath
+            // Find All, where nobody could see it.
+            _logger.LogError(ex, "Could not open a file from Find All.");
+            StatusText = $"{Path.GetFileName(path)} could not be opened";
+        }
+        finally
+        {
+            _findOpens.Release();
+        }
+    }
+
+    private MarkdownDocument? TabForFindMatch(FindMatchActivatedEventArgs e) =>
+        _workspace.Find(e.DocumentId)
+        ?? (e.FilePath is { } path
+            ? _workspace.Documents.FirstOrDefault(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase))
+            : null);
+
+    /// <summary>
+    /// Shows a match in a document that has a tab.
     ///
     /// The reveal is queued behind whatever the activation queued rather than sent straight
     /// after it. Workspace changes are applied on a chain, so asking for another tab does not
     /// switch to it by the time this returns, and the shell drops a selection aimed at a tab
     /// it has not been given yet - which would make the click do nothing at all.
     /// </summary>
-    private void OnFindMatchActivated(object? sender, FindMatchActivatedEventArgs e)
+    private void ShowFindMatch(MarkdownDocument document, FindMatch match, FindPick pick)
     {
-        if (_workspace.Find(e.DocumentId) is null)
+        if (_workspace.Active?.Id != document.Id)
         {
-            StatusText = "That document is no longer open";
-            return;
+            _workspace.Activate(document.Id);
         }
 
-        if (_workspace.Active?.Id != e.DocumentId)
-        {
-            _workspace.Activate(e.DocumentId);
-        }
+        pick.Shown(document.Id);
 
-        _ui.Post(() => _workspaceChain = RevealAfterAsync(_workspaceChain, e));
+        _ui.Post(() => _workspaceChain = RevealAfterAsync(_workspaceChain, document.Id, match, pick.FocusEditor));
     }
 
     /// <summary>
@@ -7151,7 +7235,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Swallows its own failures, so the workspace chain can never fault.</summary>
-    private async Task RevealAfterAsync(Task previous, FindMatchActivatedEventArgs e)
+    private async Task RevealAfterAsync(Task previous, Guid documentId, FindMatch found, bool focusEditor)
     {
         await previous.ConfigureAwait(true);
 
@@ -7160,13 +7244,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_workspace.Find(e.DocumentId) is not { } document)
+        if (_workspace.Find(documentId) is not { } document)
         {
             StatusText = "That document is no longer open";
             return;
         }
 
-        if (Locate(document.Text, e.Match) is not { } match)
+        if (Locate(document.Text, found) is not { } match)
         {
             StatusText = $"That match is no longer in {document.DisplayName}";
             return;
@@ -7188,7 +7272,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             await _host
-                .SelectRangeAsync(e.DocumentId, match.Line, match.Column, match.Length, e.FocusEditor)
+                .SelectRangeAsync(documentId, match.Line, match.Column, match.Length, focusEditor)
                 .ConfigureAwait(true);
         }
         catch (Exception ex)

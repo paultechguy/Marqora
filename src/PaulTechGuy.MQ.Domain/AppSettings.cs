@@ -390,6 +390,16 @@ public sealed record AppSettings
     public FindScope FindScope { get; set; } = FindScope.AllDocuments;
 
     /// <summary>
+    /// Find All looks in the folder panel's folder rather than in the open tabs.
+    ///
+    /// A setting of its own rather than one more <see cref="FindScope"/>, for two reasons. A
+    /// version that does not know the name of an enum value cannot read the file at all, and
+    /// starts again from defaults; a property it does not know, it ignores. And the tab scope has
+    /// to survive beside it, as what is searched when no folder is open.
+    /// </summary>
+    public bool FindInFolder { get; set; }
+
+    /// <summary>
     /// Select the first match as soon as a Find All search finishes, and put the keyboard on
     /// it - exactly what clicking that row does: the document holding it is activated, the
     /// panes are split if the preview had them to itself, and the match is selected in the

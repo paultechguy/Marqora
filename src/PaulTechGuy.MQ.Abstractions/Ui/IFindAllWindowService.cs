@@ -10,9 +10,14 @@ namespace PaulTechGuy.MQ.Abstractions.Ui;
 ///
 /// <see cref="FocusEditor"/> separates looking from going: stepping through the list with the
 /// arrow keys shows each match in the source pane while the keyboard stays in the results,
-/// and pressing Enter or double-clicking hands the keyboard to the text.
+/// and pressing Enter or double-clicking hands the keyboard to the text. In a folder's results,
+/// Enter on a file with no tab opens it first and leaves the keyboard in the list.
 /// </summary>
-public sealed class FindMatchActivatedEventArgs(Guid documentId, FindMatch match, bool focusEditor) : EventArgs
+public sealed class FindMatchActivatedEventArgs(
+    Guid documentId,
+    FindMatch match,
+    bool focusEditor,
+    string? filePath = null) : EventArgs
 {
     public Guid DocumentId { get; } = documentId;
 
@@ -20,6 +25,12 @@ public sealed class FindMatchActivatedEventArgs(Guid documentId, FindMatch match
 
     /// <summary>True when the user asked to be taken to the match rather than shown it.</summary>
     public bool FocusEditor { get; } = focusEditor;
+
+    /// <summary>
+    /// The file the match is in, when a folder was searched: it may have no tab, and is opened if
+    /// so. Null for a search of the tabs, whose closed ones lead nowhere.
+    /// </summary>
+    public string? FilePath { get; } = filePath;
 }
 
 /// <summary>
@@ -76,7 +87,7 @@ public sealed class ReplaceAllRequestedEventArgs(
 /// are all still there the next time it is called up — which is what makes it usable as a
 /// list to work through rather than a dialog to dismiss.
 ///
-/// The window reads the workspace itself and searches it. All that comes back out is which
+/// The window reads the workspace itself, or a folder's files, and searches them. All that comes back out is which
 /// match the user picked; moving the editor there belongs to whoever owns the editor.
 /// </summary>
 public interface IFindAllWindowService
@@ -90,7 +101,11 @@ public interface IFindAllWindowService
     /// while the window is already open on a replace should not fold away a row the user is
     /// working in.
     /// </param>
-    void Show(string? seedTerm, bool replaceMode = false);
+    /// <param name="folder">
+    /// A folder to search, until another scope is picked there. Never remembered. Null leaves the
+    /// scope as it was.
+    /// </param>
+    void Show(string? seedTerm, bool replaceMode = false, string? folder = null);
 
     /// <summary>Raised when the user picks a result.</summary>
     event EventHandler<FindMatchActivatedEventArgs>? MatchActivated;

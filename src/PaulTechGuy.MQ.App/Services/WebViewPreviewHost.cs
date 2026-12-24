@@ -1618,8 +1618,43 @@ public sealed class WebViewPreviewHost : IPreviewHost, IDocumentRenderer, IDispo
     /// not hold XAML focus, Windows never routes a keystroke to the page at all and the keys
     /// go to whatever chrome was last clicked. After a toolbar button that is the button, so
     /// the arrow keys quietly do nothing until the user clicks back into the text.
+    ///
+    /// Asked from another window, such as Find All, there is one more way to end up with nothing.
+    /// XAML can still have the control down as focused from before, though Windows took the
+    /// keyboard from it long since, and focusing what is already focused does nothing: the window
+    /// comes forward and no key arrives. So focus goes to the panel around it first, which makes
+    /// the second step a real change. Only from another window: with this one in front it would
+    /// blur the page for a moment, and close whatever the editor had open.
     /// </summary>
-    private bool FocusWebView() => _webView.Focus(FocusState.Programmatic);
+    private bool FocusWebView()
+    {
+        FocusState before = _webView.FocusState;
+        bool detour = before != FocusState.Unfocused && !IsWindowInFront();
+
+        if (detour)
+        {
+            _surface.IsTabStop = true;
+            _ = _surface.Focus(FocusState.Programmatic);
+        }
+
+        bool took = _webView.Focus(FocusState.Programmatic);
+
+        if (detour)
+        {
+            // Never a stop for the Tab key.
+            _surface.IsTabStop = false;
+        }
+
+        return took;
+    }
+
+    /// <summary>Whether the window this preview is in is the one the user is working in.</summary>
+    private bool IsWindowInFront() =>
+        _surface.XamlRoot?.ContentIslandEnvironment is { } environment
+        && Microsoft.UI.Win32Interop.GetWindowFromWindowId(environment.AppWindowId) == GetForegroundWindow();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     public void WatchDiagrams(IReadOnlyCollection<DiagramWatch> diagrams) =>
         _ = SendAsync("watchDiagrams", new

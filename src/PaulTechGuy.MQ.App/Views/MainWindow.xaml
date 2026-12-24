@@ -726,7 +726,7 @@
                         <MenuFlyoutItem Text="Find All..."
                                         Command="{x:Bind ViewModel.EditActionCommand}"
                                         CommandParameter="findAll"
-                                        IsEnabled="{x:Bind ViewModel.HasContent, Mode=OneWay}"
+                                        IsEnabled="{x:Bind ViewModel.CanFindAll, Mode=OneWay}"
                                         KeyboardAcceleratorTextOverride="Ctrl+Shift+F" />
                         <MenuFlyoutItem Text="Replace..."
                                         Command="{x:Bind ViewModel.EditActionCommand}"

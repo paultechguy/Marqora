@@ -31,7 +31,7 @@ public sealed class FindAllWindowService(
 
     public event EventHandler<ReplaceAllRequestedEventArgs>? ReplaceAllRequested;
 
-    public void Show(string? seedTerm, bool replaceMode = false)
+    public void Show(string? seedTerm, bool replaceMode = false, string? folder = null)
     {
         try
         {
@@ -55,7 +55,7 @@ public sealed class FindAllWindowService(
                 logger.LogInformation("Opened the Find All window.");
             }
 
-            _window.Present(seedTerm, replaceMode, MainWindowBounds());
+            _window.Present(seedTerm, replaceMode, folder, MainWindowBounds());
         }
         catch (Exception ex)
         {

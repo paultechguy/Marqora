@@ -41,13 +41,16 @@ public static class DocumentFinder
     /// <summary>
     /// Runs <paramref name="query"/> over <paramref name="documents"/> in the order given.
     ///
+    /// They are taken one at a time, and none is taken after the ceiling is reached, so a source
+    /// that reads files as it goes holds one in memory and leaves the rest unread.
+    ///
     /// Never throws for a pattern the user got wrong; that comes back as
     /// <see cref="FindResults.Error"/>. Cancellation does throw, because a cancelled search
     /// has no result to report and the caller is throwing it away regardless.
     /// </summary>
     public static FindResults Find(
         FindQuery query,
-        IReadOnlyList<FindDocument> documents,
+        IEnumerable<FindDocument> documents,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);

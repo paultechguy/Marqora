@@ -1266,7 +1266,8 @@ internal sealed class PreferencesWindow : PaletteWindow
             + "arrow keys walk the results straight away and Enter goes to the text.\n\n"
             + "It is the same as clicking that first row, which means a search across all "
             + "open tabs can change which tab you are on: the first match is often not in the "
-            + "document you were reading."));
+            + "document you were reading. A search of a folder selects the row, but leaves a file "
+            + "that is not open closed until you press Enter."));
 
         panel.Children.Add(Divider());
         panel.Children.Add(Heading("GO TO REFERENCE"));
