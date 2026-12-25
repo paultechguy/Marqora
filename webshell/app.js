@@ -4664,6 +4664,14 @@
     var wrapper = box.tagName === 'TR' ? box.closest('.mq-table-scroll') : null;
     if (wrapper) { x += wrapper.scrollLeft; }
 
+    // A loose task item's text is a paragraph, with the checkbox pulled out to the left of it.
+    // Measured from the paragraph the bar landed on the box, so it is measured from the item,
+    // which is where a tight task's bar is measured from already.
+    if (box.tagName === 'P' && box.querySelector(':scope > input[type="checkbox"]')) {
+      var task = box.closest('.task-list-item');
+      if (task) { x = task.getBoundingClientRect().left; }
+    }
+
     var reach = 0.26 * bodyEm;
     var top = rect.top - reach;
     var bottom = rect.bottom + reach;
