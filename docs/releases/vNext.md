@@ -67,6 +67,7 @@ keyboard, until you did it a second time.
 **Holding `Enter` on a Find All result no longer types into the document.** The keyboard now moves to
 the text when you let go of the key, so it can't replace the match with blank lines.
 
-**The preview's line indicator no longer touches a checkbox.** In a task list with blank lines
-between its items, the bar that marks the caret's line was drawn against the box. It now stands
-clear of it, as it does in every other task list.
+**The preview's line indicator stands clear of list items.** The bar that marks the caret's line
+was drawn close against an item's bullet or number, and on the checkbox in a task list with blank
+lines between its items. It now keeps the same distance from a list, at any depth, as it does from
+a paragraph.
